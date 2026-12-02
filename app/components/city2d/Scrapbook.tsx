@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
 
 // One interest's photos as polaroids, large on its scrapbook page (city.css, "The interests' scrapbook pages").
 // Without scripts, and before hydration, they lie one under another, every
@@ -59,9 +59,32 @@ export default function Scrapbook({ photos }: { photos: ScrapbookPhoto[] }) {
     setAt(next);
   };
 
+  // Touch: a swipe across the stack flips it the way the finger went (to
+  // the left, the top photo tossed off; to the right, the last one pulled
+  // back on), a tap flips on, the same moves as the keys. Never
+  // prevents anything: the stack takes only sideways pans (touch-action,
+  // city.css), so the page still scrolls under a finger moving down
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swipe = stack && n > 1;
+  const onPointerUp = (e: PointerEvent) => {
+    const from = start.current;
+    start.current = null;
+    if (!from || e.pointerType === "mouse") return;
+    const dx = e.clientX - from.x;
+    const dy = e.clientY - from.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) flip(dx < 0 ? 1 : -1);
+    else if (Math.hypot(dx, dy) < 10) flip(1);
+  };
+
   return (
     <div className="grid min-w-0 justify-items-center gap-2" data-stack={stack ? "" : undefined}>
-      <ul role="list" className="polaroids">
+      <ul
+        role="list"
+        className="polaroids"
+        onPointerDown={swipe ? (e) => { start.current = { x: e.clientX, y: e.clientY }; } : undefined}
+        onPointerUp={swipe ? onPointerUp : undefined}
+        onPointerCancel={swipe ? () => { start.current = null; } : undefined}
+      >
         {photos.map((photo, i) => {
           const depth = (i - at + n) % n;
           const under = stack && depth !== 0;

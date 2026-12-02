@@ -809,9 +809,11 @@ a[data-resume][data-opening] {
 
 /* The grounds alternate down the line: About, Experience and Contact sit
    on a wash of the alternate paper, the crumple still showing through,
-   so each station reads as its own stop */
-.station:is(#about, #experience, #contact) {
-  --ground: color-mix(in srgb, var(--paper-2) 70%, transparent);
+   so each station reads as its own stop (phones: one sheet, below) */
+@media (min-width: 768px) {
+  .station:is(#about, #experience, #contact) {
+    --ground: color-mix(in srgb, var(--paper-2) 70%, transparent);
+  }
 }
 
 /* Stations, Skills and the page's content take focus only so a jump can
@@ -972,6 +974,21 @@ a[data-resume][data-opening] {
   column-gap: 1.5rem;
   row-gap: 0.5rem;
   margin-top: 1.25rem;
+}
+
+/* Phones (narrower than the journey's 768px): the page read top to
+   bottom on one crumpled sheet (no washes: Stations). No "Next"
+   links (the next section is just below) and no music; the hero given
+   more room above it */
+@media (max-width: 767px) {
+  .next-stop,
+  .top-bar-music {
+    display: none;
+  }
+
+  #home .station-body {
+    padding-top: 3rem;
+  }
 }
 
 /* A short screen (a phone on its side): a compact name and tight lines,
@@ -1774,10 +1791,12 @@ details[open] > summary.glass {
   text-align: center;
 }
 
-/* The stack: every polaroid in one cell, the top one first */
+/* The stack: every polaroid in one cell, the top one first. A sideways
+   swipe across it is the stack's (Scrapbook.tsx); down still scrolls */
 [data-stack] li {
   grid-area: 1 / 1;
   z-index: 3;
+  touch-action: pan-y;
 }
 
 [data-stack] [data-depth="1"] {
