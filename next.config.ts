@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { profile } from "./app/data/portfolio";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -48,6 +49,11 @@ const nextConfig: NextConfig = {
       { source: "/city/interests", destination: "/#interests", permanent: false },
       { source: "/city/contact", destination: "/#contact", permanent: false },
       { source: "/city/:path*", destination: "/", permanent: false },
+      // Short links to say aloud or print (richardlan.com/resume), read
+      // from the profile so they follow it.
+      { source: "/resume", destination: profile.resumeUrl, permanent: false },
+      { source: "/github", destination: profile.githubUrl, permanent: false },
+      { source: "/linkedin", destination: profile.linkedinUrl, permanent: false },
     ];
   },
   // public/ files are served with max-age=0, so every visit asked again

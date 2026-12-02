@@ -53,8 +53,8 @@ export const profile = {
   name: "Richard Lan",
   headline: "cs@uwaterloo",
   emails: [
+    { label: "Email", address: "hi@richardlan.com" },
     { label: "School email", address: "r6lan@uwaterloo.ca" },
-    { label: "Personal email", address: "lanrichard159@gmail.com" },
   ],
   githubUrl: "https://github.com/richardlancs",
   linkedinUrl: "https://www.linkedin.com/in/richard-lan-0312072a8",
@@ -142,7 +142,7 @@ export const projects: Project[] = [
       "Vercel",
     ],
     githubUrl: "https://github.com/richardlancs/marketlab",
-    liveUrl: "https://marketlab-theta.vercel.app",
+    liveUrl: "https://marketlab.richardlan.com",
     // Captured from the live demo
     screenshots: [
       {
