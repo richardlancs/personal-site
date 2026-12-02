@@ -367,6 +367,7 @@ export const projects: Project[] = [
     ],
     technologies: ["Rust (Axum, Tokio, SQLx)", "PostgreSQL", "TypeScript", "React", "Vite", "Whisper", "Vitest", "Playwright"],
     githubUrl: "https://github.com/richardlancs/languageapp",
+    liveUrl: "https://clearspeak.richardlan.com",
   },
 ];
 
