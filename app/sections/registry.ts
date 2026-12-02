@@ -97,5 +97,5 @@ export const sectionNumber = (s: Section): string => (s.listed ? String(listed.i
 // Where the site is published. Canonical addresses, the sitemap, robots.txt
 // and the share cards are all made absolute from this (layout.tsx sets it
 // as metadataBase). Change it here if the site moves to its own domain.
-export const siteUrl = "https://personal-site-flame-eight-52.vercel.app";
+export const siteUrl = "https://www.richardlan.com";
 export const siteName = "Richard Lan";

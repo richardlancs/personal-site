@@ -1,6 +1,6 @@
 # Richard Lan — Personal Portfolio
 
-My personal portfolio site: <https://personal-site-flame-eight-52.vercel.app>
+My personal portfolio site: <https://www.richardlan.com>
 
 I'm a Computer Science student at the University of Waterloo looking for software engineering internship and co-op roles. The site covers who I am, what I've built, my background, what I do away from the keyboard, and how to reach me.
 
