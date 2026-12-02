@@ -355,6 +355,19 @@ export const projects: Project[] = [
       },
     ],
   },
+  {
+    title: "Clearspeak",
+    summary: "An AI pronunciation coach for English learners whose first language is Asian, in progress and not deployed yet.",
+    features: [
+      "The learner speaks, and it hears exactly which sounds, stresses and rhythms differ from target English.",
+      "A learning engine decides what to practise next.",
+      "Built for learners of Mandarin, Cantonese, Japanese, Korean, Vietnamese, Thai, Tagalog, Hindi and others.",
+      "A web app that works offline, with iOS and Android shells; a Rust core scores on the phone exactly as the server does.",
+      "Free speech is transcribed with Whisper.",
+    ],
+    technologies: ["Rust (Axum, Tokio, SQLx)", "PostgreSQL", "TypeScript", "React", "Vite", "Whisper", "Vitest", "Playwright"],
+    githubUrl: "https://github.com/richardlancs/languageapp",
+  },
 ];
 
 export const experience: Experience[] = [

@@ -8,6 +8,7 @@ import { section } from "../../../sections/registry";
 import { NextStop, StationHead, order } from "../Station";
 import Tilt from "../Tilt";
 import { IndexNote, PaperClip } from "../Decor";
+import ProjectReveal from "../ProjectReveal";
 
 const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -116,21 +117,20 @@ export default function Projects() {
         <nav aria-label="Projects">
         <ol className="mt-6 grid grid-cols-1 border-t border-line">
           {projects.map((project, index) => (
-            <li key={project.title} className="min-w-0 border-b border-line">
-              <a
-                href={`#${slug(project.title)}`}
-                className="group flex min-h-11 items-baseline gap-3 py-3"
-              >
-                <span aria-hidden="true" className="text-sm text-muted tabular-nums">
-                  {String(index + 1).padStart(2, "0")}
+            <li key={project.title} className="flex min-w-0 items-center gap-3 border-b border-line py-2">
+              <span aria-hidden="true" className="self-baseline pt-1 text-sm text-muted tabular-nums">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              {/* The gloss wraps under a long title, never cut short */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span className="max-w-full shrink-0 break-words font-display text-lg font-semibold text-text">
+                  {project.title}
                 </span>
-                {/* The gloss wraps under a long title, never cut short */}
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <span className="max-w-full shrink-0 break-words font-display text-lg font-semibold text-text underline decoration-accent-2 decoration-1 underline-offset-4 group-hover:decoration-2">
-                    {project.title}
-                  </span>
-                  <span className="min-w-0 text-muted"> {gloss(project.summary)}</span>
-                </span>
+                <span className="min-w-0 text-muted"> {gloss(project.summary)}</span>
+              </span>
+              {/* Shows the project's panel (ProjectReveal.tsx) and goes there */}
+              <a href={`#${slug(project.title)}`} data-reveal={slug(project.title)} aria-controls={slug(project.title)} aria-expanded="false" className="glass shrink-0">
+                See more<span className="sr-only"> of {project.title}</span>
               </a>
             </li>
           ))}
@@ -181,6 +181,7 @@ export default function Projects() {
               key={project.title}
               id={slug(project.title)}
               aria-labelledby={titleId}
+              hidden
               className="panel project @container reveal"
               style={order(index + 1)}
             >
@@ -327,6 +328,11 @@ export default function Projects() {
                     </div>
                   </details>
               )}
+              <p className={`min-w-0 ${side ? "@min-[27.5rem]:col-[1/-1]" : "@min-[45.5rem]:col-[1/-1]"}`}>
+                <a href="#projects" data-close="" className="glass">
+                  <span aria-hidden="true">←</span> Back to projects
+                </a>
+              </p>
               </div>
             </article>
           );
@@ -352,6 +358,13 @@ export default function Projects() {
             of a stop of one panel) */}
         <NextStop section={section("projects")} />
       </section>
+
+      {/* (after the panels: the index stays the row's first child, city-track.css) */}
+      <ProjectReveal />
+      {/* Without scripts nothing would show them: every project shows */}
+      <noscript>
+        <style>{"article.project[hidden]{display:block!important}"}</style>
+      </noscript>
     </>
   );
 }

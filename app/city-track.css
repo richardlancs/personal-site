@@ -504,6 +504,7 @@
 }
 
 :root:not([data-track="on"]) .decor,
+.station:not(:has(.project:not([hidden]))) [data-gap],
 [data-paper="charcoal"] .decor .d,
 :root:not([data-paper="charcoal"]) .decor .n {
   display: none;

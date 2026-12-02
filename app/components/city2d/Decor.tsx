@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { marginNotes, projects } from "../../data/portfolio";
+import { marginNotes } from "../../data/portfolio";
 
 // Doodles on the paper (city-track.css, "Doodles"): line drawings in one
 // hand, each with a day version (pencil and ink on cream, `.d`) and a night
@@ -23,7 +23,8 @@ type Place = {
   sp?: string; // its width there
 };
 
-function Doodle({ place, children, viewBox }: { place: Place; children: ReactNode; viewBox: string }) {
+// (`gap`: only while a project is shown, the screen it adds: city-track.css)
+function Doodle({ place, children, viewBox, gap }: { place: Place; children: ReactNode; viewBox: string; gap?: boolean }) {
   const style = {
     "--x": place.x,
     "--y": place.y,
@@ -38,6 +39,7 @@ function Doodle({ place, children, viewBox }: { place: Place; children: ReactNod
     <svg
       className="decor"
       data-phone={place.xp ? "" : undefined}
+      data-gap={gap ? "" : undefined}
       style={style}
       viewBox={viewBox}
       aria-hidden="true"
@@ -553,7 +555,10 @@ export function ProjectGaps() {
   // every one after it a stage further along)
   const first = "(100cqw + min(100cqw - 2 * var(--peek), 50rem)) / 2";
   const s = `min(8rem, 10cqw - 1rem, ${gate("10cqw", "7rem")})`;
-  const halves = (projects.length + 1) * 2; // the cards after the index, and Skills
+  // The row is the index, the one project shown (ProjectReveal.tsx), if
+  // any, then Skills: the gap after the index, and the one after the
+  // project while it shows
+  const halves = 4;
   return (
     <>
       {gapEquations.slice(0, halves - 1).map((eq, i) => {
@@ -565,7 +570,7 @@ export function ProjectGaps() {
         // be cut at the screen's edge, so it waits for the room)
         const size = half === 1 ? `min(${s}, ${gate("(100cqw - min(100cqw - 2 * var(--peek), 50rem)) / 2", "20cqw")})` : s;
         return (
-          <Doodle key={half} place={{ x: `calc(${centre} - var(--s) / 2)`, y: eq.y, s: size, r: eq.r }} viewBox={eq.box}>
+          <Doodle key={half} gap={half > 1} place={{ x: `calc(${centre} - var(--s) / 2)`, y: eq.y, s: size, r: eq.r }} viewBox={eq.box}>
             {eq.draw}
           </Doodle>
         );

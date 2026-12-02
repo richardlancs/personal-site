@@ -108,7 +108,7 @@ test("every interest has its placeholder photos until real ones go in", () => {
     const photos = interestPhotos(interest.scene, interest.name);
     assert.ok(photos.length > 0, interest.name);
   }
-  assert.ok(interestPhotos("basketball", "Basketball").some((p) => p.placeholder && p.file.endsWith(".svg")));
+  assert.ok(interestPhotos("chess", "Chess").some((p) => p.placeholder && p.file.endsWith(".svg")));
 });
 
 test("no canvas, no 3D, no place names", () => {

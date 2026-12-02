@@ -138,4 +138,8 @@
   .hero-arrive {
     animation: none !important;
   }
+  /* (every project, not only one shown: ProjectReveal.tsx) */
+  article.project[hidden] {
+    display: block !important;
+  }
 }

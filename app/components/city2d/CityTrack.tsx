@@ -23,7 +23,7 @@ import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYFor
 // scroll-driven animations the move is CSS (the runway's view timeline);
 // elsewhere its scroll listener writes the track's transform each frame.
 //
-// The places: one per panel (each stop's, each project's, Skills'), where
+// The places: one per panel shown (each stop's, the project open, Skills'), where
 // that panel stands in the middle of the screen (trackMath.ts). They are
 // the page's snap targets (a zero-size .snap-mark in the runway at each:
 // city-track.css snaps near one on a wide screen, onto one on the narrow
@@ -71,6 +71,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     const html = document.documentElement;
     const stops = [...track.querySelectorAll<HTMLElement>(":scope > .station")];
     const panels = [...track.querySelectorAll<HTMLElement>(".panel")];
+    // (a project put away behind the index, ProjectReveal.tsx, has no place)
+    const shown = (p: HTMLElement) => p.getClientRects().length > 0;
     const cssDriven = CSS.supports("animation-timeline: view()");
     const narrow = matchMedia("(max-aspect-ratio: 1 / 1)");
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -246,20 +248,21 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       marks = stops.map((_, k) => top + scrollYForStop(k, offsets, vw));
       // Each panel's place along the track (--at), where its arrival is
       // drawn on the runway's timeline (city-track.css, "Arrivals")
-      for (const p of panels) {
+      const showing = panels.filter(shown);
+      for (const p of showing) {
         let x = 0;
         for (let e: HTMLElement | null = p; e && e !== track; e = e.offsetParent as HTMLElement | null) x += e.offsetLeft;
         p.style.setProperty("--at", `${x}px`);
       }
       // The places, from the panels' --at, and a snap target at each
       const rows = new Map<number, HTMLElement[]>();
-      places = panels.map((p) => {
+      places = showing.map((p) => {
         const stop = stopOf(p);
         const s = pageSections[stop];
         const sub = s.subsections?.find((u) => u.href === `/#${p.id}`);
         const at: TrackPlace = { section: s.id, title: sub?.title ?? s.title };
         if (p.matches("article")) {
-          const row = rows.get(stop) ?? [...stops[stop].querySelectorAll<HTMLElement>("article.panel")];
+          const row = rows.get(stop) ?? [...stops[stop].querySelectorAll<HTMLElement>("article.panel")].filter(shown);
           rows.set(stop, row);
           // (its name as read: the heading less its number, hidden from assistive technology)
           const name = [...(p.querySelector("h3")?.childNodes ?? [])].filter((c) => !(c instanceof Element && c.getAttribute("aria-hidden") === "true"));
@@ -427,6 +430,9 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     addEventListener("pointerdown", takeOver, passive);
     addEventListener("keydown", onKey, { signal });
     addEventListener("hashchange", onHash, { signal });
+    // A project shown or put away (ProjectReveal.tsx): measured again at
+    // once, so a glide to it that follows goes to its place
+    addEventListener("trackchange", measure, { signal });
     addEventListener("popstate", onHash, { signal });
     document.addEventListener("click", onClick, { signal });
     document.addEventListener("focusin", onFocus, { signal });

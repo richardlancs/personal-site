@@ -426,9 +426,15 @@ an index of every project, then one `article` per project with a level-3
 heading, cover screenshot (never cropped), summary, features (or "My
 part" when it lists contributions), the stack as one muted line, GitHub
 and an optional live demo, the rest in a native `<details>` whose summary
-is a full-width "Show more" / "Show less" key with a turning chevron. On
-the journey: the index as the row's first panel, then one panel per
-project, each centred in its own screen, Skills after, inside Projects.
+is a full-width "Show more" / "Show less" key with a turning chevron.
+The projects wait behind the index (round 14, 2 December 2026: "make the
+projects not show by default but reveal on click"): each index row has a
+"See more" key (a link to the project's anchor) that shows that one
+project (`ProjectReveal.tsx`; the rest stay `hidden`), and its "Back to
+projects" key puts it away once the page is at rest on the index. On the
+journey the row is the index, the project shown (if any) in its own
+screen, then Skills; CityTrack measures again on `trackchange` and skips
+hidden panels. Without scripts and in print every project shows.
 
 Do not invent projects. Keep them polished but restrained: soft surfaces,
 hairlines, gentle hover; no huge shadows, heavy animation or badge
