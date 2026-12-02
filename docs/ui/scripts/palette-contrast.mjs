@@ -34,7 +34,7 @@ const contrast = (a, b) => {
 // The texture's crease (darker) and ridge (lighter): a scale on each channel, or a colour
 const shade = (hex, k) => (typeof k === "string" ? k : scale(hex, k));
 const scale = (hex, k) => `#${[1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, "0")).join("")}`;
-const EXTREMES = { cream: [0.97, 1.04], charcoal: [1, "#3c3c3c"] };
+const EXTREMES = { cream: [0.93, 1.1], charcoal: [1, "#3c3c3c"] };
 
 // The primary key's textured face (app/city.css: --key-grain over
 // --accent-fill, and the hover's wash of --accent-hover): its darkest and

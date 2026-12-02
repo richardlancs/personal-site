@@ -121,7 +121,10 @@ code. An inline SVG: two noises of creases (`feTurbulence`, type
 turbulence, a large and a middle scale) inverted so their seams fold up
 into ridges, a fine grain added, all lit from the upper left as a surface
 (`feDiffuseLighting`). The result is a grey relief, laid over the paper's
-own colour in `soft-light` (on `body::before`, inside the body's own
+own colour in `overlay` (round 15, 2 December 2026, "a strong focus on
+the texture": relief `surfaceScale` 20, light at 40°; most of the sheet
+within 1.00 to 1.05 of the paper, its deepest crease 0.93, its brightest
+ridge 1.09; `soft-light` had moved it barely 1%) (on `body::before`, inside the body's own
 stacking context), serving cream. Charcoal is near-black, where
 a shadow has nowhere to go: its sheet is the same relief lit for shine
 (`feSpecularLighting`, a tight highlight on each ridge) with a little

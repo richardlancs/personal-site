@@ -120,7 +120,10 @@ saves, sets `data-paper` and the `theme-color` at once, with a cross-fade
 The texture (`app/paper.css`): one inline SVG drawn in code (crease noise
 lit as a surface, a fine grain, fixed seeds, about 1.3 KB gzip), on a
 fixed `body::before` (body is `isolation: isolate`), never moving: the
-stops travel over one still sheet. Cream takes it in `soft-light`;
+stops travel over one still sheet. Cream takes it in `overlay`, strongly
+(round 15, 2 December 2026, my words: "right now it is just a flat colour
+i want a strong focus on the texture"; deepest crease 0.93 of the paper,
+the contrast floor);
 charcoal its own specular sheet in `screen` (light on the ridges). Its
 strength per paper is `--crumple`. Gone under `prefers-contrast: more` and
 forced colours.
