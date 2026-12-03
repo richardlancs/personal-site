@@ -32,8 +32,10 @@ const dir = process.argv[2] || ".next";
 // the old home is a decision, not an accident.
 // Raised to 203,000 at Richard's ruling, 23 November 2026, for the UX
 // panel's 22 fixes (snap, dissolving jumps, the place label, the résumé on
-// phones: 202,609 when ruled). Only goes down from here.
-const HOME_JS_LIMIT = 203_000;
+// phones: 202,609 when ruled). Raised to 205,000 at his ruling, 3 December
+// 2026, for the mind map on laptops and desktops (203,933 when ruled).
+// Only goes down from here.
+const HOME_JS_LIMIT = 205_000;
 // About 5% over the city's measurement after round 2 (10,247, round 2's
 // finish pass, 20 November 2026), set only after its dead CSS was gone:
 // the unused interest-card rules, and the utilities Tailwind made for the
@@ -49,9 +51,10 @@ const HOME_JS_LIMIT = 203_000;
 // Richard's "finish whatever is needed and deploy", and to 13,200 on 26
 // November 2026 for the interests' scrapbook (13,127 when ruled), at his
 // word, and to 13,300 on 27 November 2026 for the Oleo Script headings
-// (their @font-face and fallback: 13,248 when ruled), at his word. Only
-// goes down from here.
-const TOTAL_CSS_LIMIT = 13_300;
+// (their @font-face and fallback: 13,248 when ruled), at his word, and to
+// 14,100 on 3 December 2026 for the mind map (map.css: 14,019 when ruled),
+// at his word. Only goes down from here.
+const TOTAL_CSS_LIMIT = 14_100;
 // About 5% over the city's measurement (203,727, the whole build's JS
 // except the résumé viewer's, finish pass, 19 November 2026)
 const TOTAL_JS_LIMIT = 214_000;

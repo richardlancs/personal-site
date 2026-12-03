@@ -333,7 +333,7 @@
       view-timeline: --runway block;
     }
 
-    :root[data-track="on"] .track {
+    :root[data-track="on"]:not([data-map]) .track {
       /* linear: the scroll's own pace, one pixel along for one down */
       animation: track-move linear both;
       animation-timeline: --runway;
@@ -349,7 +349,7 @@
        Transform and opacity only (translate, scale); none in still view or with
        reduced motion. Where there's no timeline, arrive.ts's arrivals. */
     @media (prefers-reduced-motion: no-preference) {
-      :root[data-track="on"]:not([data-still="on"]) :is(.track .panel, .panel :is(.reveal, .station-head, h3, figure, p, .points > li)) {
+      :root[data-track="on"]:not([data-still="on"], [data-map]) :is(.track .panel, .panel :is(.reveal, .station-head, h3, figure, p, .points > li)) {
         animation: arrive var(--ease-out) both;
         animation-timeline: --runway;
         animation-range: contain calc(var(--at) - 100vw + var(--k, 0) * 4vw) contain calc(var(--at) - 50vw + var(--k, 0) * 4vw);

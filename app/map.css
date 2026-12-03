@@ -1,0 +1,330 @@
+/* ---------- The mind map (laptops and desktops; docs/mindmap/plan.md) ----------
+   With <html data-track="on" data-map> the journey's stage holds a board
+   instead of a row: CityTrack places each station on it (--bx, --by, its
+   top-left in px) and moves the board itself (.track's transform: a
+   translate and a scale from 0 0). The cards keep the journey's glass and
+   widths; the string (MapString.tsx) runs under them. Every rule here
+   comes after city-track.css and outranks it by one attribute. */
+
+.map-string,
+.map-zoom,
+.map-back {
+  display: none;
+}
+
+@media screen {
+  :root[data-map][data-track] {
+    /* A card fits between the bar and the map at close-up */
+    --card-max: calc(100svh - var(--stop-top) - var(--foot));
+  }
+
+  :root[data-map][data-track] .track {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block;
+    width: 0;
+    height: 0;
+    overflow: visible;
+    transform-origin: 0 0;
+    will-change: transform;
+    animation: none;
+  }
+
+  /* A station: its card's own size, at its place on the board ([id]: over
+     the journey's last stop and row) */
+  :root[data-map][data-track] .track > .station[id] {
+    position: absolute;
+    top: var(--by, 0);
+    left: var(--bx, 0);
+    z-index: 1;
+    width: max-content;
+    height: auto;
+  }
+
+  :root[data-map][data-track] .track .station-body {
+    position: relative;
+    inset: auto;
+    height: auto;
+    margin: 0;
+  }
+
+  :root[data-map][data-track] .track .station-row {
+    align-items: center;
+    gap: 4rem;
+    height: auto;
+    padding: 0;
+  }
+
+  /* Cards scroll inside past the screen's room (data-open, as on the
+     journey); they simply show, no arrivals */
+  /* ...and are paper pinned over the string, not clear glass: the string
+     passes under them, out of sight */
+  :root[data-map][data-track] .track .panel {
+    max-height: var(--card-max);
+    background-color: color-mix(in srgb, var(--paper) 96%, transparent);
+  }
+
+  :root[data-map][data-track] .track :is(.panel, .panel :is(.reveal, .station-head, h3, figure, p, .points > li)) {
+    animation: none;
+  }
+
+  /* The card the camera rests at stands a little off the paper */
+  :root[data-map][data-track] .track [data-here] {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--hi) 80%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--hi) 22%, transparent),
+      0 2px 4px color-mix(in srgb, var(--shadow) 26%, transparent),
+      0 1.75rem 3rem -1.25rem color-mix(in srgb, var(--shadow) 55%, transparent);
+  }
+
+  /* The whole map: every card a way in, none scrolling inside */
+  :root[data-map][data-overview] .track .panel {
+    overflow-y: hidden;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    :root[data-map][data-overview] .track .panel:hover {
+      border-color: var(--accent-2);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-map]:not([data-still="on"]) .track .panel {
+      transition: translate var(--t-base) var(--ease-out);
+    }
+
+    :root[data-map]:not([data-still="on"]) .track [data-here] {
+      translate: 0 -2px;
+    }
+
+    @media (hover: hover) {
+      :root[data-map][data-overview]:not([data-still="on"]) .track .panel:hover {
+        translate: 0 -0.75rem;
+      }
+    }
+  }
+
+  /* The doodles stand in a stop's own terms (a screen wide): on the board
+     they would fall on the cards, so only those on a card stay (the index's
+     clip and note) */
+  :root[data-map] .track > .station > .decor {
+    display: none;
+  }
+
+  /* "Whole map": in the stage's corner right of the metro map, in the
+     margin it leaves (--peek) */
+  :root[data-map][data-track] .map-zoom {
+    --tint: var(--panel);
+    position: absolute;
+    right: calc(var(--peek) / 2 - 22px);
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 0.375rem);
+    z-index: 5;
+    display: inline-flex;
+  }
+
+  /* The branches: marker strokes, each a closed tapered shape filled in
+     its ink (ink, bronze, teal; at night chalk, gold, cyan), a wobble at
+     its edge; its word along it in the headings' brush script, the
+     projects' names on their twigs in Fredoka */
+  :root[data-map] .map-string {
+    position: absolute;
+    z-index: 0;
+    display: block;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .map-string .limb {
+    fill: var(--ink-c);
+    opacity: 0.88;
+  }
+
+  .map-string .twig {
+    opacity: 0.75;
+  }
+
+  .map-string .ink-0 {
+    --ink-c: var(--text);
+  }
+
+  .map-string .ink-1 {
+    --ink-c: var(--accent);
+  }
+
+  .map-string .ink-2 {
+    --ink-c: var(--accent-2);
+  }
+
+  /* The ropes between sections: a cord of --muted, twisted (short light
+     slants along it) */
+  .map-string .rope {
+    fill: var(--muted);
+    opacity: 0.9;
+  }
+
+  /* A rope is a way across: a click travels it (CityTrack). Its wide,
+     unseen band takes the pointer; on hover it warms a touch */
+  .map-string .rope-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 36;
+    pointer-events: stroke;
+    cursor: pointer;
+  }
+
+  .map-string .rope {
+    transition: fill var(--t-base) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .map-string .rope-link:hover .rope {
+      fill: color-mix(in srgb, var(--muted) 78%, var(--accent-2));
+    }
+  }
+
+  .map-string .twist {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 9;
+    stroke-dasharray: 2 5;
+    opacity: 0.45;
+  }
+
+  .map-string .grain {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 1 7 3 4 1 11 2 5;
+    opacity: 0.55;
+  }
+
+  .map-string .grain.twig {
+    stroke-width: 2;
+    stroke-dasharray: 1 5 2 7;
+  }
+}
+
+/* More contrast: every branch and word in the text's colour, no wobble;
+   forced colours, the system's */
+@media (prefers-contrast: more) {
+  :root[data-map][data-track] .track [data-here] {
+    box-shadow: none;
+  }
+
+  .map-string .limb {
+    --ink-c: var(--text);
+    opacity: 1;
+  }
+
+  .map-string .rope {
+    fill: var(--text);
+    opacity: 1;
+  }
+
+  .map-string :is(.grain, .twist) {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .map-string :is(.grain, .twist) {
+    display: none;
+  }
+
+  .map-string .limb {
+    --ink-c: CanvasText;
+  }
+
+  .map-string .rope {
+    fill: CanvasText;
+  }
+}
+
+@media screen {
+  /* The projects: each a card of its own on the board, a branch off
+     Projects (CityTrack: --px, --py), every one shown */
+  :root[data-map][data-track] .station-row > article.project {
+    position: absolute;
+    left: var(--px, 0);
+    top: var(--py, 0);
+    /* small off the branch; the camera zooms in to read one (CityTrack: TWIG_SCALE) */
+    scale: 0.5;
+    transform-origin: 0 0;
+  }
+
+  /* The whole board: the stations drawn in close (CityTrack: --wx, --wy),
+     their branches redrawn to match; back apart as you zoom in */
+  :root[data-map][data-track] .track > .station {
+    transition: translate var(--t-morph) var(--ease-in-out);
+  }
+
+  :root[data-map][data-overview] .track > .station {
+    translate: var(--wx, 0) var(--wy, 0);
+  }
+
+  .map-string [data-string] {
+    transition: opacity var(--t-slow) var(--ease-out);
+  }
+
+  :root[data-map]:not([data-overview]) .map-string [data-string="whole"],
+  :root[data-map][data-overview] .map-string [data-string="branches"] {
+    opacity: 0;
+  }
+
+  :root[data-map][data-still="on"] :is(.track > .station, .map-string [data-string]) {
+    transition: none;
+  }
+
+  /* On a project's branch, the way back: a key at the stage's top left */
+  :root[data-map][data-branch] .map-back {
+    position: absolute;
+    top: var(--stop-top);
+    left: calc(var(--peek) / 2);
+    z-index: 5;
+    display: inline-flex;
+    --tint: var(--panel);
+  }
+
+  /* A zoom under way (CityTrack: data-zooming): no soft shadows to
+     repaint at every scale */
+  :root[data-map][data-zooming] .track .panel {
+    box-shadow: none;
+    transition: none;
+  }
+
+  /* The whole board: the stations drawn in close (CityTrack: --wx, --wy),
+     their branches redrawn to match; back apart as you zoom in */
+  :root[data-map][data-track] .track > .station {
+    transition: translate var(--t-morph) var(--ease-in-out);
+  }
+
+  :root[data-map][data-overview] .track > .station {
+    translate: var(--wx, 0) var(--wy, 0);
+  }
+
+  .map-string [data-string] {
+    transition: opacity var(--t-slow) var(--ease-out);
+  }
+
+  :root[data-map]:not([data-overview]) .map-string [data-string="whole"],
+  :root[data-map][data-overview] .map-string [data-string="branches"] {
+    opacity: 0;
+  }
+
+  :root[data-map][data-still="on"] :is(.track > .station, .map-string [data-string]) {
+    transition: none;
+  }
+
+  /* On a project's branch, the way back: a key at the stage's top left */
+  :root[data-map][data-branch] .map-back {
+    position: absolute;
+    top: var(--stop-top);
+    left: calc(var(--peek) / 2);
+    z-index: 5;
+    display: inline-flex;
+    --tint: var(--panel);
+  }
+}
+

@@ -153,6 +153,7 @@ test("the head script turns the journey on before the first paint, only on / wit
     const timers = [];
     const html = {
       setAttribute: (k, v) => (attrs[k] = v),
+      removeAttribute: (k) => delete attrs[k],
       hasAttribute: (k) => k in attrs || (k === "data-track-ready" && ready),
     };
     const listeners = {};
@@ -236,7 +237,7 @@ test("the CSS: a sticky stage that can't be scrolled sideways, the move on the r
   assert.match(body, /\.track \[data-open\] \{\s*overflow-y: auto;\s*\}/);
   assert.deepEqual(body.match(/overscroll-behavior[\w-]*: \w+/g), ["overscroll-behavior-x: none"], "an open panel at its end hands the scroll on; only the page's sideways overscroll is off");
   const src2 = code(read("app/components/city2d/CityTrack.tsx"));
-  assert.match(src2, /p\.toggleAttribute\("data-open", scrolls && Math\.abs\(x - px\) <= 2\)/, "each panel, at its place, with more than it shows");
+  assert.match(src2, /const here = Math\.abs\(x - px\) <= 2 && !wide\(\);\s*p\.toggleAttribute\("data-open", scrolls && here\)/, "each panel, at its place, with more than it shows (not on the mind map's whole board)");
   // A stop of a row of panels is as wide as its row
   assert.match(body, /\.track > \.station:has\(> \.station-row\) \{\s*width: auto;/);
   // Phones: the words a sheet below the bar's strip
@@ -249,10 +250,11 @@ test("the CSS: a sticky stage that can't be scrolled sideways, the move on the r
 test("Task 12: no city behind the journey: no panorama, sky, parallax, weather or motion blur, only the track moves", () => {
   const body = code(read("app/city-track.css"));
   for (const gone of [".pano", ".band", ".track-sky", ".track-weather", "#contact::before", ".track::before", "@keyframes track-sky", "@keyframes track-hold", "@keyframes haze", "@keyframes beam", "@keyframes lights-on"]) assert.ok(!body.includes(gone), `city-track.css still has ${gone}`);
-  assert.match(body, /:root\[data-track="on"\] \.track \{\s*animation: track-move linear both;/, "the track alone rides the runway");
+  assert.match(body, /:root\[data-track="on"\]:not\(\[data-map\]\) \.track \{\s*animation: track-move linear both;/, "the track alone rides the runway (not the mind map: its camera is CityTrack\'s)");
   const src = code(read("app/components/city2d/CityTrack.tsx"));
   for (const gone of ["pano", "WeatherOverlay", "track-sky", "feGaussianBlur", "blur", "parallax", "trackjump", "city"]) assert.ok(!src.includes(gone), `CityTrack still has ${gone}`);
-  assert.match(src, /<div className="track-stage">\s*<div className="track">\{children\}<\/div>\s*<\/div>/);
+  // (the stage holds the track, and in it the mind map's string; the map's zoom key beside it)
+  assert.match(src, /<div className="track-stage">\s*<div className="track">\s*<MapString \/>\s*\{children\}\s*<\/div>/);
   const math = code(read("app/components/city2d/trackMath.ts"));
   for (const gone of ["parallax", "SKY_DEPTH", "panoKeys", "panoAt", "trackXForPano"]) assert.ok(!math.includes(gone), `trackMath still has ${gone}`);
   for (const f of ["DistrictBand.tsx", "panorama.ts", "panoramaImages.ts", "homePlate.ts", "WeatherOverlay.tsx", "citySky.ts", "CityDriver.tsx", "useNear.ts"]) assert.ok(!existsSync(`${root}app/components/city2d/${f}`), `${f} is still there`);
@@ -267,7 +269,7 @@ test("Task 12: no city behind the journey: no panorama, sky, parallax, weather o
 test("arrivals: each panel and its pieces enter on the runway's timeline from the panel's place, reversing with the scroll; none in still view", () => {
   const body = code(read("app/city-track.css"));
   const block = body.slice(body.indexOf("@supports (animation-timeline: view())"));
-  assert.match(block, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root\[data-track="on"\]:not\(\[data-still="on"\]\) :is\(\.track \.panel, \.panel :is\(/);
+  assert.match(block, /@media \(prefers-reduced-motion: no-preference\) \{\s*:root\[data-track="on"\]:not\(\[data-still="on"\], \[data-map\]\) :is\(\.track \.panel, \.panel :is\(/);
   assert.match(block, /animation: arrive var\(--ease-out\) both;\s*animation-timeline: --runway;/);
   assert.match(block, /animation-range: contain calc\(var\(--at\) - 100vw \+ var\(--k, 0\) \* 4vw\) contain calc\(var\(--at\) - 50vw/);
   assert.match(block, /@supports \(order: sibling-index\(\)\) \{\s*\.panel \* \{\s*--k: min\(sibling-index\(\) - 1, 5\);/, "pieces in sequence");

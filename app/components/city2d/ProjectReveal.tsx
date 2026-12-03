@@ -28,7 +28,8 @@ export default function ProjectReveal() {
     const show = (id: string | null) => {
       let changed = false;
       for (const p of projects) {
-        const hide = p.id !== id;
+        // (on the mind map every project is a branch of its own, always shown: CityTrack.tsx)
+        const hide = p.id !== id && !document.documentElement.hasAttribute("data-map");
         if (p.hidden !== hide) {
           p.hidden = hide;
           changed = true;

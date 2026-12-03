@@ -212,17 +212,56 @@ anything, nothing smooths the wheel, nothing traps.
 - Without scripts, under the sizes above, in print, or after the
   fallback, the page reads top to bottom.
 
+### The mind map (laptops and desktops)
+
+Round 16 (2–3 December 2026), my words: "only on the laptop version i
+want it to have a full mind map style design with the same folded paper
+background"; "i want it to look real to life of what a mind map would
+look like". `<html data-map>` (with `data-track="on"`), set before the
+first paint by the head script on landscape screens 1024px wide or more
+with a mouse or trackpad (`(hover: hover) and (pointer: fine)`), and by
+`CityTrack` as the screen changes (`mapMath.ts: mapFits`). Tablets keep
+the sideways journey, phones the stacked page. Plan and history:
+`docs/mindmap/plan.md`.
+
+- Same engine (`CityTrack.tsx`), same runway and scroll: the track is a
+  board. Home's card at the centre; the other five clockwise from 1
+  o'clock, far apart (`ringLayout`, `ringAngle`); `map.css` places each
+  station (`--bx`, `--by`).
+- Drawn in code (`MapString.tsx`, filled by `CityTrack`): a tapered,
+  rough-edged branch from the name to each section in its own ink
+  (`--text`, `--accent`, `--accent-2` in turn), no words on them; a twisted
+  rope from each section to the next, and from Contact back to the name.
+- Scrolling goes out along About's branch, then along each rope to the
+  next section; the address follows (`history.replaceState`, `#about`…,
+  bare `/` at Home). A rope is clickable: a subtle hover, and a click
+  travels it to its far end, easing out.
+- Projects: each its own card on a twig off Projects, drawn at half size
+  (`TWIG_SCALE`), off the scroll; "See more" glides out and zooms so it
+  reads at its own size; "← All projects" (`.map-back`), Back to projects,
+  Esc or a scroll return.
+- Opens zoomed out, eases in to Home. The "Whole map" key zooms out to a
+  compact layout (stations drawn in close: `--wx`, `--wy`, their own
+  drawing); a card, the key, Esc or a scroll zoom back in.
+- The paper stays fixed behind the board (it never moves). Cards are near
+  solid paper so the branches pass under them. No arrivals on the map; the
+  card you rest at lifts (`data-here`). The doodles are hidden on the map
+  (placed for full-screen stops), but for the index card's clip and note.
+- Still view cuts every zoom and travel.
+
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
-Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 203,000;
-`totalJs` ≤ 214,000; `totalCss` ≤ 13,300; `resumeJs` ≤ 470,000;
+Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 205,000;
+`totalJs` ≤ 214,000; `totalCss` ≤ 14,100; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
 these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
 (Newsreader, its italic and Hanken Grotesk were 118.5 KB). Latest reading
 (round 13, 27 November 2026): `totalCss` 13,248 (the scrapbook's rules
 folded into `city.css`: one stylesheet compresses smaller),
-`homeInitialJs` 198,608, `totalJs` 204,243.
+`homeInitialJs` 198,608, `totalJs` 204,243. The mind map (3 December
+2026, both limits raised at my word): `homeInitialJs` 203,933,
+`totalJs` 209,568, `totalCss` 14,019.
 
 ### Standing rules
 

@@ -3,6 +3,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { pageSections, type SectionId } from "../../sections/registry";
 import { focusPanel, panelOf } from "./jump";
+import MapString from "./MapString";
+import { arcTable, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, pointAt, ringAngle, ringLayout, taper, type Pt } from "./mapMath";
 import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
 
 // The horizontal journey (city-track.css): the six stations side by side,
@@ -39,6 +41,18 @@ import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYFor
 // way but never past 1.6 s: trackMath.ts, glideMs), and gives way at once
 // to your own scroll; with reduced motion (still view) every one cuts. A
 // jump (a link, a key) takes focus to the panel it lands on.
+//
+// The mind map (laptops and desktops: <html data-map>, set with
+// data-track="on" by the head script, and here as the screen changes;
+// map.css): the same runway and the same scroll, but the track is a board.
+// Home sits at its centre, the other stations on a ring around it
+// (mapMath.ts: ringLayout), and one string (MapString.tsx) runs through
+// every panel in order. How far you have scrolled is how far along the
+// string you are: each frame the board moves so that point is the middle
+// of the screen. It opens zoomed out on the whole board and eases in to
+// Home; the "Whole map" key (and Esc, a card, a scroll to come back)
+// zooms out and in again. No scroll timeline drives it: its arrivals are
+// none, the panel you rest at lifts (data-here).
 
 let marks: number[] | null = null;
 // Each stop's scroll position (the page's, not the runway's), while the
@@ -51,6 +65,18 @@ let place: TrackPlace | null = null;
 // The last one announced, for a listener that comes after it
 export const trackPlace = () => place;
 
+// The mind map's spacing: between the ring's stations, between a project's branch cards
+const RING_GAP = 720;
+// (the projects hang small off Projects, and read at their own size when the camera goes out to one)
+const TWIG_SCALE = 0.5;
+const FAN_GAP = 40;
+// (the whole board: the stations drawn in close, so it reads large)
+const WHOLE_GAP = 140;
+// (how far a rope between two sections bows)
+const ROPE_SAG = 0.1;
+// (room above a project's card for the bar and the way back)
+const BACK_ROOM = 150;
+const FAN_SPREAD = 24;
 const SETTLE_MS = 150; // still this long, the journey has stopped
 // Where the arrows are someone else's: a field, a dialog, a menu
 const SKIP = "input, textarea, select, [contenteditable], dialog, [popover]";
@@ -76,6 +102,9 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     const cssDriven = CSS.supports("animation-timeline: view()");
     const narrow = matchMedia("(max-aspect-ratio: 1 / 1)");
     const calm = matchMedia("(prefers-reduced-motion: reduce)");
+    const fine = matchMedia("(hover: hover) and (pointer: fine)");
+    const svg = stage.querySelector<SVGSVGElement>(".map-string");
+    const zoomKey = stage.querySelector<HTMLButtonElement>(".map-zoom");
     let offsets = [0];
     let places: Place[] = [];
     let top = 0;
@@ -91,6 +120,36 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     let wrote = -1;
 
     const on = () => html.dataset.track === "on";
+    const map = () => on() && html.hasAttribute("data-map");
+    const wide = () => html.hasAttribute("data-overview");
+    // The map's string (a polyline, its arc lengths), the camera that shows
+    // the whole board, and a camera other than the string's while one is
+    // shown (the whole board, the opening, a zoom under way)
+    let poly: Pt[] = [];
+    let table: number[] = [];
+    let whole = { p: { x: 0, y: 0 }, k: 1 };
+    let view: { p: Pt; k: number } | null = null;
+    let zoomRaf = 0;
+    let opening = false;
+    // The projects' branches: each card's centre on the board, and the one shown
+    const branchy = (p: Element) => p.matches("article.project");
+    const branchAt = new Map<HTMLElement, Pt>();
+    const branchBox = new Map<HTMLElement, { x: number; y: number; w: number; h: number }>();
+    // Where the camera looks to read a project: its card at its own size,
+    // in the middle, or one taller than the room hung from just under the
+    // way back (map.css: .map-back), its foot clear of the metro map
+    const reading = (card: HTMLElement) => {
+      const r = branchBox.get(card)!;
+      const k = 1 / TWIG_SCALE;
+      const vh = stage.clientHeight;
+      const room = vh - BACK_ROOM - 120;
+      const y = r.h * k <= room ? r.y + r.h / 2 : r.y + (vh / 2 - BACK_ROOM) / k;
+      return { p: { x: r.x + r.w / 2, y }, k };
+    };
+    let branch: HTMLElement | null = null;
+    // The ropes between sections: each end's point, station and panel
+    type Rope = { a: Pt; sa: number; pa: HTMLElement; b: Pt; sb: number; pb: HTMLElement };
+    let ropes: Rope[] = [];
     const still = () => html.dataset.still === "on";
     const along = () => Math.min(Math.max(scrollY - top, 0), travel);
     const xs = () => places.map((p) => p.x);
@@ -139,6 +198,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // shifted by its arrival)
     const xFor = (el: Element, i: number) => {
       const p = panelOf(el);
+      if (map()) return (places.find((q) => q.panel === p) ?? places.find((q) => q.stop === i))?.x ?? 0;
       const x = parseFloat(p.style.getPropertyValue("--at"));
       return Number.isNaN(x) ? offsets[i] : Math.max(offsets[i], x - (vw - Math.min(p.offsetWidth, vw)) / 2);
     };
@@ -150,6 +210,13 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const el = document.getElementById(decodeURIComponent(hash.slice(1)) || "home");
       const i = el ? stopOf(el) : -1;
       if (!el || i < 0) return;
+      const card = map() ? el.closest<HTMLElement>("article.project") : null;
+      if (card) {
+        toBranch(card);
+        if (focus) focusPanel(el);
+        return;
+      }
+      leave();
       glide(xFor(el, i), instant);
       if (focus) focusPanel(el);
     };
@@ -183,13 +250,29 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       for (const { x: px, panel: p } of places) {
         const scrolls = p.scrollHeight > p.clientHeight + 1;
         mark(p, scrolls);
-        p.toggleAttribute("data-open", scrolls && Math.abs(x - px) <= 2);
+        const here = Math.abs(x - px) <= 2 && !wide();
+        p.toggleAttribute("data-open", scrolls && here);
+        p.toggleAttribute("data-here", here && map());
         const r = p.getBoundingClientRect();
         if (r.right < -vw || r.left > 2 * vw) p.scrollTop = 0;
+      }
+      if (now >= 0 && !opening) stamp(now);
+      if (branch && !zoomRaf) {
+        mark(branch, branch.scrollHeight > branch.clientHeight + 1);
+        branch.toggleAttribute("data-open", branch.scrollHeight > branch.clientHeight + 1);
       }
     };
     // The place you're at, for the bar's label: announced as it changes
     let now = -1;
+    // On the mind map the address follows you: the place you're at (its
+    // section, or #skills), written over the current entry (no new history,
+    // no jump); Home is the bare page
+    const stamp = (k: number) => {
+      if (!map() || branch || !places[k]) return;
+      const id = places[k].panel.id || stops[places[k].stop].id;
+      const url = id === "home" ? location.pathname + location.search : `#${id}`;
+      if (`#${id}` !== location.hash && !(id === "home" && !location.hash)) history.replaceState(history.state, "", url);
+    };
     const announce = () => {
       if (!places.length) return;
       const k = nearestPlace(along(), xs());
@@ -197,10 +280,19 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       now = k;
       place = places[k].at;
       dispatchEvent(new CustomEvent("trackplace", { detail: place }));
+      if (!glideRaf && !opening) stamp(k);
     };
+    // The map's camera: the point on the string you've scrolled to, at reading size
+    const cam = () => view ?? { p: pointAt(poly, table, along()), k: 1 };
     const frame = () => {
       raf = 0;
       announce();
+      if (map()) {
+        if (!poly.length) return;
+        const c = cam();
+        track.style.transform = camera(c.p, c.k, vw, stage.clientHeight);
+        return;
+      }
       if (cssDriven) return;
       track.style.transform = `translateX(${-along()}px)`;
     };
@@ -218,6 +310,311 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       }, SETTLE_MS);
     };
 
+    // A zoom from the camera now to `to` (null: back to the string, at
+    // reading size): eased, the scale on a log scale; a cut in still view
+    const zoomTo = (to: { p: Pt; k: number } | null, ms = 560) => {
+      cancelAnimationFrame(zoomRaf);
+      zoomRaf = 0;
+      const from = cam();
+      const end = () => to ?? { p: pointAt(poly, table, along()), k: 1 };
+      const done = () => {
+        zoomRaf = 0;
+        html.removeAttribute("data-zooming");
+        opening = false;
+        view = to;
+        frame();
+        settle();
+      };
+      if (still() || calm.matches || document.hidden || ms <= 0) return done();
+      html.setAttribute("data-zooming", "");
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const u = glideEase((t - t0) / ms);
+        const e = end();
+        view = { p: { x: from.p.x + (e.p.x - from.p.x) * u, y: from.p.y + (e.p.y - from.p.y) * u }, k: from.k * (e.k / from.k) ** u };
+        frame();
+        if (u < 1) zoomRaf = requestAnimationFrame(step);
+        else done();
+      };
+      zoomRaf = requestAnimationFrame(step);
+    };
+    // The whole board (the key, aria-pressed) or back to the string
+    const overview = (open: boolean) => {
+      if (!map() || open === wide()) return;
+      html.toggleAttribute("data-overview", open);
+      zoomKey?.setAttribute("aria-pressed", String(open));
+      if (open) for (const p of panels) p.removeAttribute("data-open");
+      zoomTo(open ? whole : null);
+    };
+    // A project's branch, off the string: the camera goes out to its card
+    // (the string's place stays at Projects, so a scroll goes on from there)
+    const toBranch = (card: HTMLElement) => {
+      const q = branchAt.get(card);
+      if (!map() || !q) return;
+      html.removeAttribute("data-overview");
+      zoomKey?.setAttribute("aria-pressed", "false");
+      const index = places.find((p) => p.stop === stopOf(card));
+      if (index) glide(index.x, true);
+      branch = card;
+      html.setAttribute("data-branch", "");
+      zoomTo(reading(card));
+    };
+    const leave = () => {
+      if (!branch) return;
+      branch.removeAttribute("data-open");
+      branch = null;
+      html.removeAttribute("data-branch");
+      zoomTo(null);
+    };
+    // A rope clicked: the camera travels along it to its far end (the end
+    // farther from where you are), quick at first and slowing as it
+    // arrives (ease out), then the page is set at that end's place. From
+    // the whole board it zooms in on the way.
+    const travelRope = (i: number) => {
+      const r = ropes[i];
+      if (!map() || !r) return;
+      const from = cam();
+      const far = Math.hypot(from.p.x - r.a.x, from.p.y - r.a.y) > Math.hypot(from.p.x - r.b.x, from.p.y - r.b.y);
+      const line = limbTo(r.a, r.b, ROPE_SAG);
+      if (far) line.reverse();
+      const panel = far ? r.pa : r.pb;
+      const goal = places.find((q) => q.panel === panel);
+      if (!goal) return;
+      if (branch) {
+        branch.removeAttribute("data-open");
+        branch = null;
+        html.removeAttribute("data-branch");
+      }
+      html.removeAttribute("data-overview");
+      zoomKey?.setAttribute("aria-pressed", "false");
+      cancelAnimationFrame(zoomRaf);
+      opening = false;
+      const end = () => {
+        zoomRaf = 0;
+        html.removeAttribute("data-zooming");
+        view = null;
+        glide(goal.x, true);
+        frame();
+        settle();
+        focusPanel(panel);
+      };
+      const path = [from.p, ...line];
+      const lengths = arcTable(path);
+      const length = lengths[lengths.length - 1] ?? 0;
+      if (still() || calm.matches || document.hidden) return end();
+      html.setAttribute("data-zooming", "");
+      const ms = Math.min(1600, Math.max(700, length / 2));
+      const t0 = performance.now();
+      const step = (t: number) => {
+        const u = Math.min(1, (t - t0) / ms);
+        const e = glideOn(u);
+        view = { p: pointAt(path, lengths, length * e), k: from.k * (1 / from.k) ** e };
+        frame();
+        if (u < 1) zoomRaf = requestAnimationFrame(step);
+        else end();
+      };
+      zoomRaf = requestAnimationFrame(step);
+    };
+    // The opening cut short (a wheel, a key, a press): straight to Home
+    const interrupt = () => {
+      if (!opening) return;
+      cancelAnimationFrame(zoomRaf);
+      zoomRaf = 0;
+      opening = false;
+      view = null;
+      frame();
+    };
+
+    // The map's board, measured: the stations on the ring, the string
+    // through every panel shown, the places along it (their arc lengths)
+    const placeOf = (p: HTMLElement, stop: number, rows: Map<number, HTMLElement[]>): TrackPlace => {
+      const s = pageSections[stop];
+      const sub = s.subsections?.find((u) => u.href === `/#${p.id}`);
+      const at: TrackPlace = { section: s.id, title: sub?.title ?? s.title };
+      if (p.matches("article")) {
+        const row = rows.get(stop) ?? [...stops[stop].querySelectorAll<HTMLElement>("article.panel")].filter(shown);
+        rows.set(stop, row);
+        // (its name as read: the heading less its number, hidden from assistive technology)
+        const name = [...(p.querySelector("h3")?.childNodes ?? [])].filter((c) => !(c instanceof Element && c.getAttribute("aria-hidden") === "true"));
+        Object.assign(at, { title: name.map((c) => c.textContent).join("").trim() || s.title, n: row.indexOf(p) + 1, of: row.length });
+      }
+      return at;
+    };
+    const measureMap = () => {
+      const x = along();
+      const was = places.findIndex((p) => Math.abs(p.x - x) <= 2);
+      vw = stage.clientWidth;
+      const vh = stage.clientHeight;
+      // (every project shows on the map: ProjectReveal.tsx leaves them be)
+      for (const c of panels.filter(branchy)) c.hidden = false;
+      const boxes = stops.map((s) => ({ w: s.offsetWidth, h: s.offsetHeight }));
+      // The projects, each a branch of its own fanned out beyond Projects
+      // (map.css lays them on the board, out of the row); the ring counts
+      // Projects and its fan as one, so nothing lands on them
+      const cards = panels.filter(branchy);
+      const pi = cards.length ? stopOf(cards[0]) : -1;
+      const fan = pi > 0 ? fanLayout(cards.map((c) => ({ w: c.offsetWidth * TWIG_SCALE, h: c.offsetHeight * TWIG_SCALE })), ringAngle(pi, stops.length - 1), boxes[pi], FAN_GAP, FAN_SPREAD) : [];
+      const own = pi > 0 ? { x: -boxes[pi].w / 2, y: -boxes[pi].h / 2, w: boxes[pi].w, h: boxes[pi].h } : null;
+      const u = own ? bounds([own, ...fan.map((q, j) => ({ ...q, w: cards[j].offsetWidth * TWIG_SCALE, h: cards[j].offsetHeight * TWIG_SCALE }))], 0) : null;
+      // Two layouts: far apart to read (close up), and drawn in close for
+      // the whole board (map.css moves each station there: --wx, --wy)
+      const ringAt = (gap: number) =>
+        ringLayout(own && u ? boxes.map((b, k) => (k === pi ? { w: u.w, h: u.h } : b)) : boxes, gap).map((q, k) =>
+          own && u && k === pi ? { x: q.x + own.x - u.x, y: q.y + own.y - u.y } : q,
+        );
+      const at = ringAt(RING_GAP);
+      const near = ringAt(WHOLE_GAP).map((q, k) => ({ x: q.x - at[k].x, y: q.y - at[k].y }));
+      const moved = (q: Pt, k: number): Pt => ({ x: q.x + near[k].x, y: q.y + near[k].y });
+      stops.forEach((s, k) => {
+        s.style.setProperty("--bx", `${at[k].x}px`);
+        s.style.setProperty("--by", `${at[k].y}px`);
+        s.style.setProperty("--wx", `${near[k].x}px`);
+        s.style.setProperty("--wy", `${near[k].y}px`);
+      });
+      branchAt.clear();
+      branchBox.clear();
+      const cardRects = cards.map((c, j) => {
+        const r = { x: at[pi].x - own!.x + fan[j].x, y: at[pi].y - own!.y + fan[j].y, w: c.offsetWidth * TWIG_SCALE, h: c.offsetHeight * TWIG_SCALE };
+        c.style.setProperty("--px", `${r.x - at[pi].x}px`);
+        c.style.setProperty("--py", `${r.y - at[pi].y}px`);
+        branchAt.set(c, { x: r.x + r.w / 2, y: r.y + r.h / 2 });
+        branchBox.set(c, r);
+        return r;
+      });
+      // (the projects are off the string: a "See more" reaches each)
+      const showing = panels.filter((p) => shown(p) && !branchy(p));
+      // A panel's centre on the board (offsets: no transform counts)
+      const centre = (p: HTMLElement): Pt => {
+        let px = p.offsetWidth / 2;
+        let py = p.offsetHeight / 2;
+        let e: HTMLElement | null = p;
+        for (; e && !stops.includes(e); e = e.offsetParent as HTMLElement | null) {
+          px += e.offsetLeft;
+          py += e.offsetTop;
+        }
+        const k = e ? stops.indexOf(e) : 0;
+        return { x: px + at[k].x, y: py + at[k].y };
+      };
+      const pts = showing.map(centre);
+      // The way a scroll goes: out from the name along each section's
+      // branch to its card (Projects: on to Skills beside it, and back),
+      // and back along the branch to the name for the next; ending at the last
+      const home = pts[0];
+      const route: Pt[] = [home];
+      const at0 = new Map<HTMLElement, number>([[showing[0], 0]]);
+      const limbs: { stop: number; poly: Pt[] }[] = [];
+      // A rope from each section's last card to the next one's first (its
+      // ends and their stations, so the whole board's drawing can move them)
+      ropes = [];
+      let last: { q: Pt; stop: number; p: HTMLElement } | null = null;
+      for (let k = 1; k < stops.length; k++) {
+        const mine = showing.map((p, j) => [p, pts[j]] as const).filter(([p]) => stopOf(p) === k);
+        if (!mine.length) continue;
+        limbs.push({ stop: k, poly: limbTo(home, mine[0][1]) });
+        // The way a scroll goes: out from the name along the first
+        // section's branch, then along each rope straight to the next
+        const way = last ? limbTo(last.q, mine[0][1], ROPE_SAG) : limbs[limbs.length - 1].poly;
+        if (last) ropes.push({ a: last.q, sa: last.stop, pa: last.p, b: mine[0][1], sb: k, pb: mine[0][0] });
+        route.push(...way.slice(1));
+        at0.set(mine[0][0], route.length - 1);
+        for (const [p, q] of mine.slice(1)) {
+          route.push(q);
+          at0.set(p, route.length - 1);
+        }
+        last = { q: mine[mine.length - 1][1], stop: k, p: mine[mine.length - 1][0] };
+      }
+      // ...and the circle closed: from the last section (Contact) back to
+      // the name (off the scroll's way: a click on it travels it)
+      if (last && last.stop > 1) ropes.push({ a: last.q, sa: last.stop, pa: last.p, b: home, sb: 0, pb: showing[0] });
+      poly = route;
+      table = arcTable(poly);
+      travel = table[table.length - 1] ?? 0;
+      run.style.setProperty("--travel", `${travel}px`);
+      top = run.getBoundingClientRect().top + scrollY;
+      const rows = new Map<number, HTMLElement[]>();
+      places = showing.map((p) => {
+        const stop = stopOf(p);
+        return { x: table[at0.get(p) ?? 0] ?? 0, panel: p, stop, at: placeOf(p, stop, rows) };
+      });
+      offsets = stops.map((_, k) => places.find((q) => q.stop === k)?.x ?? 0).concat(travel);
+      marks = stops.map((_, k) => top + offsets[k]);
+      // The drawing: each branch, tapered, in its own ink (one of three, in
+      // turn); a twig off Projects to each project; the ropes
+      const rects = [...stops.map((_, k) => ({ x: at[k].x, y: at[k].y, w: boxes[k].w, h: boxes[k].h })), ...cardRects];
+      // (the same, drawn in close: each station's rect moved by its own shift; the projects with Projects)
+      const nearRects = rects.map((r, j) => ({ ...r, ...moved(r, j < stops.length ? j : pi) }));
+      const bw = bounds(nearRects, 80);
+      const b = bounds([...rects, ...nearRects], 80);
+      if (svg) {
+        Object.assign(svg.style, { left: `${b.x}px`, top: `${b.y}px` });
+        svg.setAttribute("width", `${b.w}`);
+        svg.setAttribute("height", `${b.h}`);
+        svg.setAttribute("viewBox", `0 0 ${Math.round(b.w)} ${Math.round(b.h)}`);
+        const o = { x: b.x, y: b.y };
+        const ns = "http://www.w3.org/2000/svg";
+        const shapes: Element[] = [];
+        // A branch: its tapered shape, and over it a dry-brush streak in
+        // the paper's colour, so it reads as a rough marker or a frayed cord
+        const draw = (line: Pt[], w0: number, w1: number, ink: number, twig: boolean) => {
+          const shape = document.createElementNS(ns, "path");
+          shape.setAttribute("d", taper(line, w0, w1, o));
+          shape.setAttribute("class", `limb ink-${ink}${twig ? " twig" : ""}`);
+          const grain = document.createElementNS(ns, "path");
+          grain.setAttribute("d", pathD(line, o));
+          grain.setAttribute("class", `grain${twig ? " twig" : ""}`);
+          shapes.push(shape, grain);
+        };
+        // A rope: an even cord in the paper's dark, its twist a run of short
+        // light slants (a dashed stroke over it), its fibres the grain's
+        const rope = (line: Pt[], i: number) => {
+          const link = document.createElementNS(ns, "g");
+          link.setAttribute("class", "rope-link");
+          link.setAttribute("data-rope", `${i}`);
+          // (a wide, unseen band along it, so it is easy to point at)
+          const hit = document.createElementNS(ns, "path");
+          hit.setAttribute("d", pathD(line, o));
+          hit.setAttribute("class", "rope-hit");
+          const cord = document.createElementNS(ns, "path");
+          cord.setAttribute("d", taper(line, 11, 9, o));
+          cord.setAttribute("class", "rope");
+          const twist = document.createElementNS(ns, "path");
+          twist.setAttribute("d", pathD(line, o));
+          twist.setAttribute("class", "twist");
+          link.append(hit, cord, twist);
+          shapes.push(link);
+        };
+        // Each layout's drawing: close up's, then the whole board's
+        const index = showing.find((p) => stopOf(p) === pi);
+        for (const [group, shift] of [["branches", (q: Pt) => q], ["whole", moved]] as const) {
+          shapes.length = 0;
+          ropes.forEach((r, i) => rope(limbTo(shift(r.a, r.sa), shift(r.b, r.sb), ROPE_SAG), i));
+          limbs.forEach(({ stop }, j) => {
+            const tip = pts[showing.findIndex((p) => stopOf(p) === stop)];
+            draw(limbTo(shift(pts[0], 0), shift(tip, stop)), 24, 6, j % 3, false);
+            if (stop !== pi || !index) return;
+            const from = shift(pts[showing.indexOf(index)], pi);
+            for (const q of branchAt.values()) draw(limbTo(from, shift(q, pi), 0.08), 10, 3, j % 3, true);
+          });
+          svg.querySelector(`[data-string="${group}"]`)?.replaceChildren(...shapes);
+        }
+      }
+      whole = { p: { x: bw.x + bw.w / 2, y: bw.y + bw.h / 2 }, k: fitScale(bw, vw * 0.94, vh * 0.8) };
+      if (wide()) view = whole;
+      else if (branch && branchAt.has(branch)) view = reading(branch);
+      return was;
+    };
+
+    // A snap target at each place
+    const markSnaps = () => {
+      while (snaps.children.length < places.length) snaps.append(Object.assign(document.createElement("div"), { className: "snap-mark" }));
+      while (snaps.children.length > places.length) snaps.lastElementChild!.remove();
+      places.forEach((p, k) => {
+        const m = snaps.children[k] as HTMLElement;
+        m.dataset.for = p.panel.id || stops[p.stop].id;
+        m.style.top = `${p.x}px`;
+      });
+    };
+
     let first = true;
     const measure = () => {
       // The journey needs room; a fallback (the head script gave up) stays
@@ -226,12 +623,52 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         if (fits) html.dataset.track = "on";
         else delete html.dataset.track;
       }
+      const mapped = on() && mapFits(innerWidth, innerHeight, parseFloat(getComputedStyle(html).fontSize), fine.matches);
+      if (mapped !== html.hasAttribute("data-map")) {
+        html.toggleAttribute("data-map", mapped);
+        if (!mapped) {
+          html.removeAttribute("data-overview");
+          cancelAnimationFrame(zoomRaf);
+          view = null;
+          opening = false;
+          poly = [];
+          for (const s of stops) for (const v of ["--bx", "--by", "--wx", "--wy"]) s.style.removeProperty(v);
+          track.style.removeProperty("transform");
+          for (const p of panels) p.removeAttribute("data-here");
+          for (const p of panels) for (const v of ["--px", "--py"]) p.style.removeProperty(v);
+          branch = null;
+          html.removeAttribute("data-branch");
+          // (off the map, the projects wait behind the index again)
+          for (const p of panels.filter(branchy)) p.hidden = true;
+          places = [];
+        }
+      }
       if (!on()) {
         marks = null;
         places = [];
         snaps.replaceChildren();
         run.style.removeProperty("--travel");
         return dispatchEvent(new Event("trackmeasure"));
+      }
+      if (map()) {
+        const was = measureMap();
+        markSnaps();
+        html.setAttribute("data-track-ready", "");
+        dispatchEvent(new Event("trackmeasure"));
+        if (first) {
+          first = false;
+          if (location.hash.length > 1) toHash(location.hash, true);
+          else if (!still() && !calm.matches) {
+            // The opening: the whole board, then in to Home
+            opening = true;
+            view = whole;
+            setTimeout(() => opening && zoomTo(null, 1400), 350);
+          }
+        } else if (was >= 0 && places[was]) glide(places[was].x, true);
+        now = -1;
+        frame();
+        settle();
+        return;
       }
       // Where you were, in the old measure: at a place (kept), or which
       // stop and how far in
@@ -258,25 +695,9 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const rows = new Map<number, HTMLElement[]>();
       places = showing.map((p) => {
         const stop = stopOf(p);
-        const s = pageSections[stop];
-        const sub = s.subsections?.find((u) => u.href === `/#${p.id}`);
-        const at: TrackPlace = { section: s.id, title: sub?.title ?? s.title };
-        if (p.matches("article")) {
-          const row = rows.get(stop) ?? [...stops[stop].querySelectorAll<HTMLElement>("article.panel")].filter(shown);
-          rows.set(stop, row);
-          // (its name as read: the heading less its number, hidden from assistive technology)
-          const name = [...(p.querySelector("h3")?.childNodes ?? [])].filter((c) => !(c instanceof Element && c.getAttribute("aria-hidden") === "true"));
-          Object.assign(at, { title: name.map((c) => c.textContent).join("").trim() || s.title, n: row.indexOf(p) + 1, of: row.length });
-        }
-        return { x: Math.min(Math.max(xFor(p, stop), 0), travel), panel: p, stop, at };
+        return { x: Math.min(Math.max(xFor(p, stop), 0), travel), panel: p, stop, at: placeOf(p, stop, rows) };
       });
-      while (snaps.children.length < places.length) snaps.append(Object.assign(document.createElement("div"), { className: "snap-mark" }));
-      while (snaps.children.length > places.length) snaps.lastElementChild!.remove();
-      places.forEach((p, k) => {
-        const m = snaps.children[k] as HTMLElement;
-        m.dataset.for = p.panel.id || stops[p.stop].id;
-        m.style.top = `${p.x}px`;
-      });
+      markSnaps();
       html.setAttribute("data-track-ready", "");
       dispatchEvent(new Event("trackmeasure"));
       if (first) {
@@ -299,12 +720,17 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // PageDown and Space (Shift+Space back), which first scroll a long
     // panel that holds the focus, to its end; focus goes with the step
     const onKey = (e: KeyboardEvent) => {
+      interrupt();
+      if (e.key === "Escape" && wide()) return overview(false);
+      if (e.key === "Escape" && branch) return leave();
       if (!on() || e.altKey || e.ctrlKey || e.metaKey || !places.length) return;
       const arrow = e.key === "ArrowLeft" || e.key === "ArrowRight";
       const page = e.key === "PageDown" || e.key === "PageUp" || e.key === " ";
       if (!(arrow || page) || (e.shiftKey && e.key !== " ")) return;
       const t = e.target as Element;
       if (t.closest?.(SKIP) || (e.key === " " && t.closest?.(PRESS))) return;
+      if (wide()) overview(false);
+      leave();
       const dir = e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !e.shiftKey) ? 1 : -1;
       if (page) {
         const box = t.closest?.(".panel") as HTMLElement | null;
@@ -332,7 +758,24 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // after it.
     const onClick = (e: MouseEvent) => {
       if (!on() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
+      const t = e.target as Element;
+      if (t.closest?.(".map-zoom")) return overview(!wide());
+      const rope = t.closest?.("[data-rope]");
+      if (rope) return travelRope(Number(rope.getAttribute("data-rope")));
+      const a = t.closest?.("a[href]") as HTMLAnchorElement | null;
+      // On the whole board, a card (not a link or a key in it) zooms in to it
+      if (wide()) {
+        const card = t.closest?.(".track .panel") as HTMLElement | null;
+        const q = card && places.find((p) => p.panel === card);
+        if (!a) {
+          if (q && !t.closest?.("button, summary, label, input")) {
+            glide(q.x, true);
+            overview(false);
+          }
+          return;
+        }
+        overview(false);
+      }
       if (!a || (a.target && a.target !== "_self")) return;
       const url = new URL(a.href);
       if (url.origin === location.origin && url.pathname === location.pathname && url.hash.length > 1) requestAnimationFrame(() => toHash(url.hash, undefined, true));
@@ -344,10 +787,12 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // Focus moved into a stop that isn't on the screen (Tab, a jump)
     const onFocus = (e: FocusEvent) => {
       const el = e.target as Element;
-      if (!on() || !(el instanceof HTMLElement) || !track.contains(el)) return;
+      if (!on() || wide() || !(el instanceof HTMLElement) || !track.contains(el)) return;
+      const card = map() ? el.closest<HTMLElement>("article.project") : null;
+      if (card) return card !== branch && toBranch(card);
       const r = el.getBoundingClientRect();
       const i = stopOf(el);
-      if (i >= 0 && (r.left < 0 || r.right > vw)) glide(xFor(el, i), still());
+      if (i >= 0 && (r.left < 0 || r.right > vw || (map() && (r.top < 0 || r.bottom > stage.clientHeight)))) glide(xFor(el, i), still());
     };
 
     // Sideways input, which the page's own scroll (down) would never
@@ -428,6 +873,19 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     const takeOver = () => glideRaf && stopGlide();
     addEventListener("wheel", takeOver, passive);
     addEventListener("pointerdown", takeOver, passive);
+    // The map: the opening gives way to a wheel or a press, and a wheel on
+    // the whole board goes back in to the string, where you are
+    addEventListener(
+      "wheel",
+      (e) => {
+        interrupt();
+        if (e.ctrlKey) return;
+        if (wide()) overview(false);
+        if (branch && !branch.contains(e.target as Node)) leave();
+      },
+      passive,
+    );
+    addEventListener("pointerdown", interrupt, passive);
     addEventListener("keydown", onKey, { signal });
     addEventListener("hashchange", onHash, { signal });
     // A project shown or put away (ProjectReveal.tsx): measured again at
@@ -446,7 +904,10 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       sizes.disconnect();
       cancelAnimationFrame(raf);
       cancelAnimationFrame(glideRaf);
+      cancelAnimationFrame(zoomRaf);
       for (const t of [aimTimer, settleTimer, wheelTimer]) clearTimeout(t);
+      for (const s of stops) for (const v of ["--bx", "--by"]) s.style.removeProperty(v);
+      track.style.removeProperty("transform");
       for (const p of panels) {
         const [tab, role, label] = had.get(p)!;
         for (const [a, v] of [["tabindex", tab], ["role", role], ["aria-labelledby", label]] as const) {
@@ -461,14 +922,32 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       // Gone from the page (another route): the page there reads as any
       // page does (a fallback, the head script's for the visit, stays)
       if (on()) delete html.dataset.track;
-      for (const a of ["data-track-ready", "data-free"]) html.removeAttribute(a);
+      for (const a of ["data-track-ready", "data-free", "data-map", "data-overview", "data-branch", "data-zooming"]) html.removeAttribute(a);
     };
   }, []);
 
   return (
     <div ref={runway} className="track-runway">
       <div className="track-stage">
-        <div className="track">{children}</div>
+        <div className="track">
+          <MapString />
+          {children}
+        </div>
+        {/* On the mind map, from a project's branch back to all of them (map.css: only there) */}
+        <a href="#projects" data-close="" className="glass map-back">
+          <span aria-hidden="true">&larr;&nbsp;</span>All projects
+        </a>
+        {/* The mind map's zoom (map.css: only there) */}
+        <button type="button" className="glass glass-icon map-zoom" aria-pressed="false" aria-label="Whole map">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="2.5" />
+            <path d="M12 9.5V4M12 14.5V20M9.5 12H4M14.5 12H20" />
+            <circle cx="12" cy="4" r="1.2" />
+            <circle cx="12" cy="20" r="1.2" />
+            <circle cx="4" cy="12" r="1.2" />
+            <circle cx="20" cy="12" r="1.2" />
+          </svg>
+        </button>
       </div>
       {/* The snap targets, one at each place (measure fills it) */}
       <div className="track-snaps" aria-hidden="true" />

@@ -11,6 +11,7 @@ import "./city.css";
 import "./motion.css";
 import "./reveal.css";
 import "./city-track.css";
+import "./map.css";
 
 // Headings, station names and the name: Fredoka, a round, bouncy display
 // face with soft terminals: cheerful, a little childlike, still easy to
