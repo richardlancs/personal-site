@@ -72,6 +72,8 @@ const TWIG_SCALE = 0.5;
 const FAN_GAP = 40;
 // (the whole board: the stations drawn in close, so it reads large)
 const WHOLE_GAP = 140;
+// (and Home, your name, drawn larger there, round its centre: map.css)
+const HOME_GROW = 1.7;
 // (how far a rope between two sections bows)
 const ROPE_SAG = 0.1;
 // (room above a project's card for the bar and the way back)
@@ -359,6 +361,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       if (index) glide(index.x, true);
       branch = card;
       html.setAttribute("data-branch", "");
+      if (location.hash !== `#${card.id}`) history.replaceState(history.state, "", `#${card.id}`);
       zoomTo(reading(card));
     };
     const leave = () => {
@@ -480,12 +483,14 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const u = own ? bounds([own, ...fan.map((q, j) => ({ ...q, w: cards[j].offsetWidth * TWIG_SCALE, h: cards[j].offsetHeight * TWIG_SCALE }))], 0) : null;
       // Two layouts: far apart to read (close up), and drawn in close for
       // the whole board (map.css moves each station there: --wx, --wy)
-      const ringAt = (gap: number) =>
-        ringLayout(own && u ? boxes.map((b, k) => (k === pi ? { w: u.w, h: u.h } : b)) : boxes, gap).map((q, k) =>
-          own && u && k === pi ? { x: q.x + own.x - u.x, y: q.y + own.y - u.y } : q,
-        );
+      // (the whole board's has Home grown, HOME_GROW, round its own centre)
+      const ringAt = (gap: number, grow = 1) =>
+        ringLayout(
+          boxes.map((b, k) => (own && u && k === pi ? { w: u.w, h: u.h } : k === 0 ? { w: b.w * grow, h: b.h * grow } : b)),
+          gap,
+        ).map((q, k) => (own && u && k === pi ? { x: q.x + own.x - u.x, y: q.y + own.y - u.y } : q));
       const at = ringAt(RING_GAP);
-      const near = ringAt(WHOLE_GAP).map((q, k) => ({ x: q.x - at[k].x, y: q.y - at[k].y }));
+      const near = ringAt(WHOLE_GAP, HOME_GROW).map((q, k) => (k === 0 ? { x: 0, y: 0 } : { x: q.x - at[k].x, y: q.y - at[k].y }));
       const moved = (q: Pt, k: number): Pt => ({ x: q.x + near[k].x, y: q.y + near[k].y });
       stops.forEach((s, k) => {
         s.style.setProperty("--bx", `${at[k].x}px`);
@@ -571,8 +576,12 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       // turn); a twig off Projects to each project; the ropes
       const rects = [...stops.map((_, k) => ({ x: at[k].x, y: at[k].y, w: boxes[k].w, h: boxes[k].h })), ...cardRects];
       // (the same, drawn in close: each station's rect moved by its own shift; the projects with Projects)
-      const nearRects = rects.map((r, j) => ({ ...r, ...moved(r, j < stops.length ? j : pi) }));
+      const nearRects = rects.map((r, j) =>
+        j === 0 ? { x: r.x - (r.w * (HOME_GROW - 1)) / 2, y: r.y - (r.h * (HOME_GROW - 1)) / 2, w: r.w * HOME_GROW, h: r.h * HOME_GROW } : { ...r, ...moved(r, j < stops.length ? j : pi) },
+      );
       const bw = bounds(nearRects, 80);
+      // (the whole board centred on the name: as far out each way as its farthest side)
+      const reach = { x: Math.max(-bw.x, bw.x + bw.w), y: Math.max(-bw.y, bw.y + bw.h) };
       const b = bounds([...rects, ...nearRects], 80);
       if (svg) {
         Object.assign(svg.style, { left: `${b.x}px`, top: `${b.y}px` });
@@ -650,7 +659,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           svg.querySelector(`[data-string="${group}"]`)?.replaceChildren(...shapes);
         }
       }
-      whole = { p: { x: bw.x + bw.w / 2, y: bw.y + bw.h / 2 }, k: fitScale(bw, vw * 0.94, vh * 0.8) };
+      whole = { p: { x: 0, y: 0 }, k: fitScale({ x: -reach.x, y: -reach.y, w: 2 * reach.x, h: 2 * reach.y }, vw * 0.96, vh * 0.82) };
       if (wide()) view = whole;
       else if (branch && branchAt.has(branch)) view = reading(branch);
       return was;
@@ -820,6 +829,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         const card = t.closest?.(".track .panel") as HTMLElement | null;
         const q = card && places.find((p) => p.panel === card);
         if (!a) {
+          // (a project, off the scroll: out to its own card, at its own size)
+          if (card && branchy(card) && !t.closest?.("button, summary, label, input")) return toBranch(card);
           if (q && !t.closest?.("button, summary, label, input")) {
             glide(q.x, true);
             overview(false);

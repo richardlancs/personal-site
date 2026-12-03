@@ -275,11 +275,17 @@
   /* The whole board: the stations drawn in close (CityTrack: --wx, --wy),
      their branches redrawn to match; back apart as you zoom in */
   :root[data-map][data-track] .track > .station {
-    transition: translate var(--t-morph) var(--ease-in-out);
+    transition: translate var(--t-morph) var(--ease-in-out), scale var(--t-morph) var(--ease-in-out);
   }
 
   :root[data-map][data-overview] .track > .station {
     translate: var(--wx, 0) var(--wy, 0);
+  }
+
+  /* ...and Home, your name, larger there, round its centre (CityTrack:
+     HOME_GROW); its own size again close up */
+  :root[data-map][data-overview] .track > #home.station {
+    scale: 1.7;
   }
 
   .map-string [data-string] {
@@ -315,11 +321,17 @@
   /* The whole board: the stations drawn in close (CityTrack: --wx, --wy),
      their branches redrawn to match; back apart as you zoom in */
   :root[data-map][data-track] .track > .station {
-    transition: translate var(--t-morph) var(--ease-in-out);
+    transition: translate var(--t-morph) var(--ease-in-out), scale var(--t-morph) var(--ease-in-out);
   }
 
   :root[data-map][data-overview] .track > .station {
     translate: var(--wx, 0) var(--wy, 0);
+  }
+
+  /* ...and Home, your name, larger there, round its centre (CityTrack:
+     HOME_GROW); its own size again close up */
+  :root[data-map][data-overview] .track > #home.station {
+    scale: 1.7;
   }
 
   .map-string [data-string] {
