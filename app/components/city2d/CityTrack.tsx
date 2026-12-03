@@ -841,7 +841,17 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       }
       if (!a || (a.target && a.target !== "_self")) return;
       const url = new URL(a.href);
-      if (url.origin === location.origin && url.pathname === location.pathname && url.hash.length > 1) requestAnimationFrame(() => toHash(url.hash, undefined, true));
+      if (url.origin !== location.origin || url.pathname !== location.pathname || url.hash.length < 2) return;
+      // On the mind map a section's place on the page isn't where it sits on
+      // the board, so the browser's own move to the anchor would fight the
+      // glide (and land short): the link's address is written here, a new
+      // entry as a link's is, and only the glide moves you
+      if (map()) {
+        e.preventDefault();
+        if (url.hash !== location.hash) history.pushState(history.state, "", url.hash);
+        return toHash(url.hash, undefined, true);
+      }
+      requestAnimationFrame(() => toHash(url.hash, undefined, true));
     };
     // (a frame later: after the browser's own move to the anchor, which
     // the glide's first frame then overrides)
