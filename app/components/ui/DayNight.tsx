@@ -1,28 +1,34 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore, type PointerEvent } from "react";
 import { DEFAULT_PAPER, NIGHT_PAPER, PAPER_KEY, currentPaper, type Paper } from "../../lib/paper";
 import { REDUCED_MOTION } from "../../lib/still";
 
-// The day/night key: one square glass key on the bar, beside Sections and
-// the music (the same .glass-icon), pressed at night (aria-pressed). Day is
-// the cream paper, night the charcoal (lib/paper.ts).
+// The day/night key: a lamp's pull-cord (city.css, "The day/night cord").
+// A thin cord comes down from the top of the screen through the bar, in
+// the key's old place beside Sections, and ends in a brass bead hanging
+// just under the bar. Pull the bead down and let go, and the paper turns:
+// day (cream) to night (charcoal) and back (lib/paper.ts). A short pull
+// springs back and changes nothing; a click, a tap, Enter or Space give
+// the cord one tug of its own and turn it. It is a real toggle button
+// ("Night mode", pressed at night), in the bar's tab order.
 //
-// Its icon is an outline sun that turns into an outline crescent moon
-// (city.css, "The day/night key"): the rays draw in and turn away, the disc
-// grows, and a second circle slides over it from the upper right, carving
-// the crescent (a mask cuts the disc's edge where it passes, and the same
-// circle's own edge, clipped to the disc, draws the crescent's inner
-// curve). Back again for day. Which one is drawn follows data-paper on
-// <html>, which the head script sets before the first paint, so a night
-// visitor sees the moon at once and nothing turns on load. Hover gives a
-// small part of the turn and takes it back. Still view and reduced
-// motion: the other icon at once, nothing on hover.
+// The pull is the cord moving down as a whole (translate only), with some
+// give: the further it goes, the harder it pulls. Let go and it springs
+// back on --ease-spring. The new paper spreads from the bead as a circle
+// of light (or of dark) over --t-morph, a view transition; in still view
+// and with reduced motion it changes at once and the cord never tugs
+// itself (a drag still follows the finger: that is the visitor's motion).
 //
 // A press applies at once, no reload: data-paper on <html>, saved in
-// localStorage for the head script. The colours cross-fade where the
-// browser can (a view transition over --t-slow, city.css); in still view,
-// at once. The browser's theme-color follows the paper's own ground.
+// localStorage for the head script. The browser's theme-color follows the
+// paper's own ground.
+
+// How far the cord gives (px) and how far it must go to turn the paper
+const GIVE = 56;
+const TURN_AT = 22;
+// Less than this is a click, not a pull
+const SLOP = 4;
 
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
@@ -37,7 +43,15 @@ function syncThemeColor() {
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) meta.content = paper;
 }
 
-function choose(paper: Paper) {
+const isStill = () => document.documentElement.getAttribute("data-still") === "on" || matchMedia(REDUCED_MOTION).matches;
+
+// A motion token from city.css, in milliseconds
+function token(name: string) {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000) || 0;
+}
+
+function choose(paper: Paper, from?: { x: number; y: number }) {
   const html = document.documentElement;
   try {
     localStorage.setItem(PAPER_KEY, paper);
@@ -48,51 +62,115 @@ function choose(paper: Paper) {
     html.setAttribute("data-paper", paper);
     syncThemeColor();
   };
-  const still = html.getAttribute("data-still") === "on" || matchMedia(REDUCED_MOTION).matches;
-  if (!still && typeof document.startViewTransition === "function") document.startViewTransition(apply);
-  else apply();
+  if (isStill() || typeof document.startViewTransition !== "function") {
+    apply();
+    return;
+  }
+  if (!from) {
+    document.startViewTransition(apply);
+    return;
+  }
+  // The new paper spreads from the bead: a circle grows over the old one
+  html.setAttribute("data-cord-turn", "");
+  const turn = document.startViewTransition(apply);
+  const reach = Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y));
+  turn.ready
+    .then(() => {
+      html.animate(
+        { clipPath: [`circle(0px at ${from.x}px ${from.y}px)`, `circle(${reach}px at ${from.x}px ${from.y}px)`] },
+        { duration: token("--t-morph"), easing: getComputedStyle(html).getPropertyValue("--ease-in-out").trim() || "ease-in-out", pseudoElement: "::view-transition-new(root)" },
+      );
+    })
+    .catch(() => {});
+  turn.finished.finally(() => html.removeAttribute("data-cord-turn"));
 }
 
 export default function DayNight() {
-  // (on the server the paper isn't known: drawn as day, unpressed, until
-  // the page is here; the icon itself already follows data-paper)
+  // (on the server the paper isn't known: drawn unpressed until the page
+  // is here; the cord looks the same on either paper)
   const paper = useSyncExternalStore<Paper | null>(subscribe, currentPaper, () => null);
   const night = paper === NIGHT_PAPER;
   // The saved paper's theme-color, once the page is here
   useEffect(syncThemeColor, []);
 
+  const key = useRef<HTMLButtonElement>(null);
+  const bead = useRef<HTMLSpanElement>(null);
+  const drag = useRef<{ id: number; y: number; pull: number; moved: boolean } | null>(null);
+  // A pull already did (or didn't) turn the paper: the click after it is spent
+  const spent = useRef(false);
+
+  const beadCentre = () => {
+    const box = bead.current?.getBoundingClientRect();
+    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : undefined;
+  };
+  const turn = () => choose(currentPaper() === NIGHT_PAPER ? DEFAULT_PAPER : NIGHT_PAPER, beadCentre());
+
+  const setPull = (px: number) => key.current?.style.setProperty("--pull", `${px}px`);
+
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { id: event.pointerId, y: event.clientY, pull: 0, moved: false };
+    spent.current = false;
+    event.currentTarget.setAttribute("data-pulling", "");
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const now = drag.current;
+    if (!now || now.id !== event.pointerId) return;
+    const down = event.clientY - now.y;
+    if (Math.abs(down) > SLOP) now.moved = true;
+    // The cord gives less the further it goes
+    now.pull = down > 0 ? GIVE * (1 - Math.exp(-down / GIVE)) : 0;
+    setPull(now.pull);
+  };
+
+  const letGo = (event: PointerEvent<HTMLButtonElement>, cancelled = false) => {
+    const now = drag.current;
+    if (!now || now.id !== event.pointerId) return;
+    drag.current = null;
+    event.currentTarget.removeAttribute("data-pulling");
+    if (now.moved) {
+      spent.current = true;
+      if (!cancelled && now.pull >= TURN_AT) turn();
+    }
+    // Back up, with a little bounce (the transition in city.css)
+    setPull(0);
+  };
+
+  const onClick = () => {
+    if (spent.current) {
+      spent.current = false;
+      return;
+    }
+    // A click, a tap or a key: the cord tugs itself, then the paper turns
+    const button = key.current;
+    if (button && !isStill()) {
+      button.removeAttribute("data-tug");
+      void button.offsetWidth;
+      button.setAttribute("data-tug", "");
+    }
+    turn();
+  };
+
   return (
     <button
+      ref={key}
       type="button"
-      className="glass glass-icon day-night"
+      className="day-night"
       aria-label="Night mode"
       aria-pressed={night}
-      title="Night mode"
-      onClick={() => choose(night ? DEFAULT_PAPER : NIGHT_PAPER)}
+      title={night ? "Pull for day" : "Pull for night"}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={(event) => letGo(event)}
+      onPointerCancel={(event) => letGo(event, true)}
+      onClick={onClick}
+      onAnimationEnd={(event) => event.currentTarget.removeAttribute("data-tug")}
     >
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-        <defs>
-          {/* The carving circle: where it covers the disc, the disc's edge goes */}
-          <mask id="day-night-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
-            <rect x="0" y="0" width="24" height="24" fill="#fff" />
-            <circle className="day-night-cutter" cx="14.5" cy="9.5" r="4.5" fill="#000" stroke="none" />
-          </mask>
-          {/* The disc: the carving circle's edge is drawn only inside it */}
-          <clipPath id="day-night-disc">
-            <circle cx="12" cy="12" r="5" />
-          </clipPath>
-        </defs>
-        <g className="day-night-rays">
-          <path d="M12 2.75v1.9M12 19.35v1.9M2.75 12h1.9M19.35 12h1.9M5.46 5.46l1.34 1.34M17.2 17.2l1.34 1.34M5.46 18.54l1.34-1.34M17.2 6.8l1.34-1.34" />
-        </g>
-        <g className="day-night-body">
-          <circle cx="12" cy="12" r="5" mask="url(#day-night-cut)" />
-          {/* (the clip on a group of its own, so it stays on the disc while the circle moves) */}
-          <g clipPath="url(#day-night-disc)">
-            <circle className="day-night-cutter" cx="14.5" cy="9.5" r="4.5" />
-          </g>
-        </g>
-      </svg>
+      <span className="day-night-cord" aria-hidden="true">
+        <span ref={bead} className="day-night-bead" />
+      </span>
     </button>
   );
 }

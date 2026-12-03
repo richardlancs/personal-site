@@ -107,7 +107,7 @@
   --t-base: 200ms;
   --t-slow: 280ms;
   --stagger: 60ms;
-  /* The day/night key's sun turning into the moon (DayNight.tsx) */
+  /* The day/night cord's tug and the new paper spreading from it (DayNight.tsx) */
   --t-morph: 460ms;
 
   /* The top bar's height and where the Sections menu opens: SectionsMenu
@@ -665,88 +665,125 @@ body::after {
   border: 0;
 }
 
-/* ---------- The day/night key (components/ui/DayNight.tsx) ----------
-   A square key of the bar's glass (.glass-icon), pressed at night. Its
-   icon is drawn from data-paper on <html> (set before the first paint),
-   so it is right from the start and only turns when the paper changes.
-   Day: an outline sun, its rays out, the carving circle off the disc
-   (up and to the right). Night: the rays drawn in, turned and gone, the
-   disc grown (its stroke thinned to match, so the line stays the bar's
-   weight), the carving circle over it: an outline crescent. The turn is
-   --t-morph on --ease-in-out; hover (a pointer that hovers) gives a small
-   part of it, the rays drawing in a little and the circle peeking over
-   the sun's edge (at night, the circle backing off the moon a little and
-   the disc easing back toward the sun's size; the rays stay away), over
-   --t-base, and takes it back. Transforms, opacity and the stroke only.
-   Still view and reduced motion: no transition, nothing on hover. */
-.day-night svg {
-  overflow: visible;
+/* ---------- The day/night cord (components/ui/DayNight.tsx) ----------
+   A lamp's pull-cord in the key's old place on the bar: a 44px slot (the
+   bar's row keeps its height and width) that a thin ink cord passes
+   through, from above the top of the screen to a brass bead (the accent's
+   own fill: bronze by day, gold leaf by night) hanging under the bar. The
+   whole cord moves (translate only) by --pull, which the drag writes; let
+   go and it springs back on --ease-spring over --t-slow. A click, a tap or
+   a key gives it one tug (cord-tug, once, --t-morph). Hover (a pointer
+   that hovers) swings it a little. The bead's hit area is 44px square.
+   Still view and reduced motion: no spring, no tug, no swing. */
+.day-night {
+  --pull: 0px;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.day-night :is(.day-night-rays, .day-night-body, .day-night-cutter) {
-  transform-box: view-box;
-  transform-origin: 12px 12px;
+.day-night[data-pulling] {
+  cursor: grabbing;
 }
 
-.day-night-body {
-  stroke-width: 1.75;
+.day-night:focus-visible {
+  outline: none;
 }
 
-.day-night-cutter {
-  transform: translate(4.5px, -4.5px);
+.day-night-cord {
+  position: absolute;
+  top: -6rem;
+  bottom: -2.625rem;
+  left: 50%;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: color-mix(in srgb, var(--text) 75%, transparent);
+  translate: 0 var(--pull);
+  transform-origin: 50% 0;
+  pointer-events: none;
 }
 
-:root[data-paper="charcoal"] .day-night-rays {
-  opacity: 0;
-  transform: rotate(90deg) scale(0.5);
+.day-night-bead {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 14px;
+  height: 18px;
+  margin-left: -7px;
+  border-radius: 7px 7px 8px 8px;
+  background: var(--accent-fill, none), var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent);
+  pointer-events: auto;
 }
 
-:root[data-paper="charcoal"] .day-night-body {
-  stroke-width: 1.2;
-  transform: scale(1.45);
+/* The bead's own 44px target, centred on it */
+.day-night-bead::before {
+  content: "";
+  position: absolute;
+  inset: -13px -15px;
 }
 
-:root[data-paper="charcoal"] .day-night-cutter {
-  transform: none;
+.day-night:focus-visible .day-night-bead {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--paper) 80%, transparent);
+}
+
+@keyframes cord-tug {
+  0% {
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 1.25rem;
+  }
+  70% {
+    translate: 0 -0.25rem;
+  }
+  100% {
+    translate: 0 0;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-still="on"]) .day-night :is(.day-night-rays, .day-night-body, .day-night-cutter) {
+  :root:not([data-still="on"]) .day-night:not([data-pulling]) .day-night-cord {
     transition:
-      transform var(--t-morph) var(--ease-in-out),
-      opacity var(--t-morph) var(--ease-in-out),
-      stroke-width var(--t-morph) var(--ease-in-out);
+      translate var(--t-slow) var(--ease-spring),
+      rotate var(--t-base) var(--ease-out);
+  }
+
+  :root:not([data-still="on"]) .day-night[data-tug] .day-night-cord {
+    animation: cord-tug var(--t-morph) var(--ease-out);
+  }
+
+  /* The new paper spreads from the bead (DayNight.tsx): no cross-fade */
+  :root[data-cord-turn]::view-transition-old(root),
+  :root[data-cord-turn]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
   }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-still="on"]) .day-night:hover :is(.day-night-rays, .day-night-body, .day-night-cutter) {
-    transition-duration: var(--t-base);
-    transition-timing-function: var(--ease-out);
-  }
-
-  :root:not([data-still="on"], [data-paper="charcoal"]) .day-night:hover .day-night-rays {
-    transform: rotate(20deg) scale(0.82);
-  }
-
-  :root:not([data-still="on"], [data-paper="charcoal"]) .day-night:hover .day-night-body {
-    transform: scale(1.08);
-  }
-
-  :root:not([data-still="on"], [data-paper="charcoal"]) .day-night:hover .day-night-cutter {
-    transform: translate(3.2px, -3.2px);
-  }
-
-  :root[data-paper="charcoal"]:not([data-still="on"]) .day-night:hover .day-night-body {
-    transform: scale(1.36);
-  }
-
-  :root[data-paper="charcoal"]:not([data-still="on"]) .day-night:hover .day-night-cutter {
-    transform: translate(1.1px, -1.1px);
+  :root:not([data-still="on"]) .day-night:hover:not([data-pulling]) .day-night-cord {
+    rotate: 2deg;
   }
 }
 
-/* Without JavaScript (no data-paper from the head script) the key
+@media (forced-colors: active) {
+  .day-night-cord,
+  .day-night-bead {
+    background: CanvasText;
+  }
+}
+
+/* Without JavaScript (no data-paper from the head script) the cord
    couldn't work: none */
 :root:not([data-paper]) .day-night {
   display: none;
