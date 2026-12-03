@@ -5,7 +5,7 @@ import type { WeatherResponse } from "../../lib/sky";
 import { forecastUrl, parseForecast } from "../../lib/weather";
 
 // GET /api/weather: Waterloo's current weather and the days' sun, for
-// the corner display and the world (components/weather/useRichmondHill.ts).
+// the bar's time and weather (components/weather/useRichmondHill.ts).
 //
 // Caching. The handler only reads a `use cache` function, so with Cache
 // Components the route is prerendered at build time and then kept like an

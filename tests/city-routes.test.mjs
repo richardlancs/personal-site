@@ -1,5 +1,4 @@
-// The one-page city: six stations on `/`, in order, each in its own
-// district, and the old one-page-per-section addresses sent to their
+// The one page: six stations on `/`, in order, and the old one-page-per-section addresses sent to their
 // anchors. Source-level checks, no server (the smoke tests check the same
 // against a running build).
 import assert from "node:assert/strict";
@@ -10,7 +9,7 @@ import { pageSections, sectionNumber, sections } from "../app/sections/registry.
 const root = new URL("..", import.meta.url).pathname;
 const read = (path) => readFileSync(`${root}${path}`, "utf8");
 
-test("six sections, in order, each with a district painted above it", () => {
+test("six sections, in order", () => {
   assert.equal(sections, pageSections, "sections is the same array");
   assert.deepEqual(
     pageSections.map((s) => s.id),
@@ -20,11 +19,6 @@ test("six sections, in order, each with a district painted above it", () => {
     pageSections.map((s) => s.title),
     ["Home", "About", "Projects", "Background", "Interests", "Contact"],
   );
-  assert.deepEqual(
-    pageSections.map((s) => s.district),
-    ["lujiazui", "longtang", "towers", "metro", "nanjing-road", "bund"],
-  );
-  assert.equal(new Set(pageSections.map((s) => s.district)).size, 6, "six distinct districts");
   for (const s of pageSections) {
     assert.equal(s.hash, s.id === "home" ? "" : s.id, `${s.id}: hash`);
     assert.equal(s.href, s.id === "home" ? "/" : `/#${s.id}`, `${s.id}: href`);

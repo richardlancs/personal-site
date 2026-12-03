@@ -1,5 +1,5 @@
-// The papers (app/city.css, from docs/city/style.md): three themes chosen
-// by the picker on <html data-paper>, never by the system's appearance;
+// The papers (app/city.css, from docs/city/style.md): two, day and night,
+// chosen by the day/night key on <html data-paper>, never by the system's appearance;
 // every palette token is defined in its paper's block with the hex the
 // style names; the texture is code (app/paper.css), glow is never relied
 // on for contrast, and no Chinese or Japanese characters are in the source.

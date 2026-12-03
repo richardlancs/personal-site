@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { WeatherIconId } from "../../lib/sky";
 
-// The weather in the corner, drawn the way the site's other small icons are
-// (WorldControls.tsx, StillViewToggle.tsx): a 24-unit grid, 1.75 strokes,
+// The weather in the bar, drawn the way the site's other small icons are
+// (DayNight.tsx, the Sections key): a 24-unit grid, 1.75 strokes,
 // round ends and joins, in the text's colour. Always beside words that say
 // the same thing, so it is hidden from screen readers.
 
@@ -95,4 +95,3 @@ export default function WeatherIcon({ id, size = 18, className }: { id: WeatherI
   );
 }
 
-export const WEATHER_ICON_IDS = Object.keys(ICONS) as WeatherIconId[];

@@ -1,6 +1,5 @@
 // The sections of the site, and everything the rest of the site needs to
-// know about each one: its anchor on the one page, its name and the
-// stretch of the city it stands in. The Sections menu and the metro map
+// know about each one: its anchor on the one page and its name. The Sections menu and the metro map
 // are generated from this list, and both name a section by its title.
 //
 // The words themselves (projects, experience, the notebook) stay in
@@ -9,10 +8,6 @@
 // on the server: this module is in every page's first load.
 
 export type SectionId = "home" | "about" | "projects" | "experience" | "interests" | "contact";
-
-// The six stretches of the city, one per section, in the panorama's
-// order (docs/city/style.md, "The panorama")
-export type DistrictId = "lujiazui" | "longtang" | "towers" | "metro" | "nanjing-road" | "bund";
 
 export type Section = {
   id: SectionId;
@@ -23,7 +18,6 @@ export type Section = {
   // In the menu and the lists. A section that isn't listed is still on
   // the page; it's just not pointed at.
   listed: boolean;
-  district: DistrictId; // its stretch of the panorama (never named on the page)
   // Deeper anchors inside the section, for the menu
   subsections?: { title: string; href: `/#${string}` }[];
 };
@@ -36,7 +30,6 @@ export const pageSections: Section[] = [
     href: "/",
     title: "Home",
     listed: true,
-    district: "lujiazui",
   },
   {
     id: "about",
@@ -44,7 +37,6 @@ export const pageSections: Section[] = [
     href: "/#about",
     title: "About",
     listed: true,
-    district: "longtang",
   },
   {
     id: "projects",
@@ -52,7 +44,6 @@ export const pageSections: Section[] = [
     href: "/#projects",
     title: "Projects",
     listed: true,
-    district: "towers",
     subsections: [{ title: "Skills", href: "/#skills" }],
   },
   {
@@ -61,7 +52,6 @@ export const pageSections: Section[] = [
     href: "/#experience",
     title: "Background",
     listed: true,
-    district: "metro",
   },
   {
     id: "interests",
@@ -69,7 +59,6 @@ export const pageSections: Section[] = [
     href: "/#interests",
     title: "Interests",
     listed: true,
-    district: "nanjing-road",
   },
   {
     id: "contact",
@@ -77,7 +66,6 @@ export const pageSections: Section[] = [
     href: "/#contact",
     title: "Contact",
     listed: true,
-    district: "bund",
   },
 ];
 

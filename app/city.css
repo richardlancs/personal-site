@@ -795,10 +795,9 @@ a[data-resume][data-opening] {
 
 /* ---------- Stations (components/city2d/Station.tsx) ----------
    The page is six sections, the journey's six stops (city-track.css lays
-   them side by side). Read top to bottom (no scripts, a tiny screen,
-   print), each opens with its own stretch of the panorama across the full
-   width, then a centred column: the section's number beside its heading,
-   and the section. */
+   them side by side; on laptops and desktops the mind map, map.css). Read
+   top to bottom (no scripts, a phone, print), each is a centred column:
+   the section's number beside its heading, and the section. */
 
 .station {
   position: relative;

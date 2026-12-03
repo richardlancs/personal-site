@@ -1,5 +1,6 @@
-// The interests (components/city2d/sections/Interests.tsx): one <details>
-// per interest from app/data/portfolio.ts, the first open, with the
+// The interests (components/city2d/sections/Interests.tsx): a picker, one
+// key (a hidden radio's label) per interest from app/data/portfolio.ts, the
+// first chosen, with the
 // interest's photos from public/interests/<scene>/ (lib/interestPhotos.ts)
 // as polaroids on a scrapbook page (Scrapbook.tsx; city.css, "The interests' scrapbook pages")
 import assert from "node:assert/strict";

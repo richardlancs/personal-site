@@ -1,7 +1,7 @@
 // Where the weather and the clock in the corner are for: always Waterloo,
 // Ontario, wherever the visitor is (no geolocation is ever asked for).
-// The sky's sunrise and sunset (lib/time.ts, lib/platePreload.ts) follow
-// these same coordinates.
+// The day's sunrise and sunset (lib/time.ts) follow these same
+// coordinates.
 //
 // Coordinates verified once with Open-Meteo's geocoding API
 // (https://geocoding-api.open-meteo.com/v1/search?name=Waterloo&country=CA):
@@ -15,11 +15,6 @@ export const waterloo = {
   timeZone: "America/Toronto",
   geonamesId: 6176823,
 } as const;
-
-// The old name, still read by app/layout.tsx (the head script's sun) and
-// pinned by tests/city-band.test.mjs; the same place. Remove once those
-// say `waterloo`.
-export const richmondHill = waterloo;
 
 // The data comes from Open-Meteo (free, no key; CC BY 4.0). Attribution
 // is in each page's footer (components/ui/Colophon.tsx).

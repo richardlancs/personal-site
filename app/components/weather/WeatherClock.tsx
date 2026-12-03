@@ -16,7 +16,7 @@ import WeatherIcon from "./WeatherIcon";
 // (components/ui/Colophon.tsx).
 //
 // Nothing moves or shifts as values arrive: every field keeps its room
-// (globals.css, "The Waterloo display"), and until the clock and the
+// (city.css), and until the clock and the
 // weather are known the room is drawn as a faint blank, never as a guess.
 // The minute tick isn't announced: there is no live region here.
 export default function WeatherClock() {

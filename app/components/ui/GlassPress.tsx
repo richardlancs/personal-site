@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-// The press on every glass button (.glass in globals.css), from one pair
+// The press on every glass button (.glass in city.css), from one pair
 // of listeners for the whole page, so any .glass element gets it, however
 // it got onto the page. A pointer press starts the ripple where it landed;
 // a keyboard (or assistive tech) activation, a click with no pointer

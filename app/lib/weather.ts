@@ -1,6 +1,6 @@
 // Waterloo's weather, as pure functions: the Open-Meteo request, the
 // strict reading of its response, what a WMO weather code is called and
-// how the world draws it, and how old a reading may be before it's shown
+// which icon shows it, and how old a reading may be before it's shown
 // as stale or not at all. No fetching or React here; the route
 // (app/api/weather/route.ts), the client hook and the tests all use it.
 //

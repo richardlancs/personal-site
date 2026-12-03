@@ -92,8 +92,8 @@ const h4 = "font-display text-xl font-semibold text-text";
 const h5 = "font-display text-lg font-semibold text-text break-after-avoid";
 
 // The projects section (the site's most important content), then Skills:
-// a row of panels along the towers (Station's `row`), each its own stop on
-// the street. First the index, under the section's heading, each project a
+// a row of panels (Station's `row`), each its own stop on the journey (on
+// the mind map, each project a card on its own twig: CityTrack.tsx). First the index, under the section's heading, each project a
 // link to its panel. Then one panel per project, in the document in the
 // order a phone reads it: the title, the keys, the summary and role, the
 // cover (whole, never cropped, no empty bands), then what I did ("My

@@ -16,10 +16,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Every image asks for the default, 75, except the panorama's home
-    // tile by night, the page's largest paint (components/city2d/homePlate.ts:
-    // HOME_QUALITY): 60
-    qualities: [60, 75],
+    // Every image asks for the default, 75
+    qualities: [75],
     formats: ["image/avif", "image/webp"],
     // Optimized copies are kept a month rather than 4 hours: the sources
     // (screenshots, the painting) change only with a deploy, which starts
@@ -28,8 +26,8 @@ const nextConfig: NextConfig = {
   },
   // One page now (app/page.tsx): the old one-page-per-section addresses
   // go to their station's anchor, so links already shared keep working.
-  // Temporary, so the addresses stay free. The map is gone; it goes to
-  // the top. (A fragment such as
+  // Temporary, so the addresses stay free. The old /map page is gone;
+  // it goes to the top. (A fragment such as
   // /projects#skills never reaches the server: it lands on #projects.)
   async redirects() {
     return [

@@ -59,7 +59,7 @@ const RAD = Math.PI / 180;
 // and the sun's declination from the fractional year, and the hour angle
 // at which the sun's centre is 0.833° below the horizon (refraction and
 // the sun's radius). Good to a minute or two at Waterloo's latitude,
-// which is all the world's daylight needs. Used only when there's no
+// which is all the day and night of the label needs. Used only when there's no
 // reading: it's astronomy, so it never stands in for weather.
 export function solarSun(date: string, latitude: number, longitude: number): Sun {
   const [y, m, d] = date.split("-").map(Number);
@@ -104,7 +104,7 @@ export function sunOn(date: string, reading: WeatherReading | null, latitude: nu
 // --- Daylight ------------------------------------------------------------
 
 // Dawn and dusk run from 40 minutes before to 40 minutes after sunrise and
-// sunset: long enough for the sky to change gently, and about what civil
+// sunset: the hour around each, about what civil
 // twilight plus the low-sun golden light last at this latitude
 export const TWILIGHT_SECONDS = 40 * 60;
 
@@ -151,8 +151,7 @@ export function richmondHillClock(
 }
 
 // Whether to word the weather for day or night ("Sunny" or "Clear"): by
-// Waterloo's own sun, the same clock the world's daylight follows,
-// so the label and the scene agree at sunrise and sunset. The reading's
+// Waterloo's own sun, so the label turns at sunrise and sunset. The reading's
 // is_day is only used when the day's sun isn't known.
 export function isDaytime(nowSeconds: number, sun: Sun, fallback: boolean): boolean {
   if (!(sun.sunrise > 0 && sun.sunset > sun.sunrise)) return fallback;

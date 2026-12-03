@@ -59,7 +59,7 @@ export function NextStop({ section }: { section: Section }) {
 export default function Station({ section, heading, row, decor, children }: { section: Section; heading?: ReactNode; row?: boolean; decor?: ReactNode; children?: ReactNode }) {
   const id = section.hash || "home";
   return (
-    <section id={id} aria-labelledby={`${id}-title`} tabIndex={-1} className="station" data-district={section.district}>
+    <section id={id} aria-labelledby={`${id}-title`} tabIndex={-1} className="station">
       {decor}
       {row ? (
         <div className="station-row">{children}</div>

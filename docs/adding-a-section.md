@@ -1,10 +1,10 @@
 # Adding a section
 
-The site is one page, `/`: six sections, the six stops of one journey
-along a continuous panorama of the city, each stop standing in its own
-stretch of it (never named on the page) (`app/page.tsx`,
-`app/components/city2d/`, `CLAUDE.md`, "The journey"). A section is two
-things:
+The site is one page, `/`: six sections on one crumpled sheet of paper,
+the six stops of one journey: read top to bottom on phones, side by side
+on tablets, and a mind map on laptops and desktops (`app/page.tsx`,
+`app/components/city2d/`, `CLAUDE.md`, "The journey" and "The mind map").
+A section is two things:
 
 - one entry in `app/sections/registry.ts`, and
 - one component in `app/components/city2d/sections/`, mounted inside its
@@ -32,7 +32,6 @@ place in the page's order (the sections are numbered by it):
   href: "/#reading",
   title: "Reading",                 // the section's h2, and its name in lists
   listed: false,                    // true once it's ready to be pointed at
-  district: "yuyuan",               // its stretch of the panorama (DistrictId)
 }
 ```
 
@@ -51,29 +50,14 @@ Skills).
 The words in `title` and `summary` are interface words;
 anything about Richard belongs in `app/data/portfolio.ts`.
 
-## 2. Give it its stretch of the city
+## 2. Its place on the mind map
 
-Each section stands in its own stretch of the one panorama: add it to
-`DistrictId` in the registry, then:
-
-1. Paint its segment, day and night, following `docs/city/style.md`
-   ("The panorama": the same camera, horizon and empty ground) and the
-   method in `docs/city/prompts.md` (last section): the new segment
-   continues the right third of the one before it, and the one after it
-   (if any) is painted again from the new one, so the city stays one
-   strip. Record the prompts there.
-2. Save every segment as `real-{day,night}-0N.png` in one folder, in
-   order, set `N` at the top of `scripts/city-panorama.mjs` to the new
-   count, and run `node scripts/city-panorama.mjs <folder> [preview folder]`.
-   It writes the tiles to `app/assets/city/panorama/` (one per segment,
-   each at most 600 KB) and `app/components/city2d/panorama.ts`, with
-   each stop's stretch.
-3. Import the new tile's two pictures in
-   `app/components/city2d/panoramaImages.ts` and add them to `pictures`,
-   in order.
-
-Until it has its segment, a section has no stretch of the city of its
-own: don't list it.
+On laptops and desktops the sections sit around the name, clockwise from
+1 o'clock (`app/components/city2d/mapMath.ts`: `ringAngle`). The five
+today have hand-set angles (`FIVE`); with any other count they are spread
+evenly, so give a sixth its own angle there. The branch from the name,
+the rope from the section before and to the one after are drawn for it
+(`CityTrack.tsx`); nothing else to add.
 
 ## 3. Write the component and mount it
 
@@ -87,12 +71,11 @@ replace its placeholders. Then in `app/page.tsx`:
 ```
 
 `<Station>` (`components/city2d/Station.tsx`) makes it a stop on the
-journey: its words in a dark glass panel on the street (with `row`, a
-row of panels along the street, as Projects and Experience are: the
-section then puts `StationHead` in its first panel), the section's
-number ("02", muted, hidden from screen readers) and its `h2` from
-`title`; read top to bottom, its own stretch of the panorama as a band
-over it. No place is ever named on the page. So:
+journey: its words in a clear glass panel on the paper (with `row`, a
+row of panels, as Projects is: the section then puts `StationHead` in
+its first panel), the section's number ("02", muted, hidden from screen
+readers) and its `h2` from `title`. No place but Waterloo is ever named
+on the page. So:
 
 - the component's headings start at `h3`;
 - it is a server component; a small client child (as Contact's
@@ -100,8 +83,8 @@ over it. No place is ever named on the page. So:
 - its words come from `app/data/portfolio.ts`, and any text that holds
   figures is wrapped in `<Figures>` (`components/city2d/Figures.tsx`), so
   numbers are bold wherever content is shown;
-- it uses the shared pieces in `app/city.css`: `.points` (short points
-  with a quiet muted dash, the one list marker on black), hairlines
+- it uses the shared pieces in `app/city.css`: `.points` (short points,
+  each marked with a small `--accent-2` diamond), hairlines
   (`border-line`) and spacing rather than boxes, a panel (`bg-panel`, a
   `--line` edge, `--radius-lg`) only where a thing must stand apart,
   `.glass` and `.glass-primary` keys (`.glass-lg` for one large action),
@@ -111,10 +94,9 @@ over it. No place is ever named on the page. So:
   JavaScript); its chevron takes the class `chevron` so it turns gently,
   and not at all in still view or with reduced motion;
 - lists stay under about 65 characters a line (`max-w-[65ch]`), body text
-  is at least 16px on phones, and the accents (cyan; the lantern only for
-  the primary key's fill and tiny marks) are for edges, chosen states and
-  display type of 24px or more, never body text;
-- no words bare on the painting: they sit in the panel;
+  is at least 16px on phones, and the accents (`--accent` only for the one
+  primary key's fill; `--accent-2` for links, chosen states and marks) are
+  never body text, which is always `--text`;
 - keep its panel's content in proportion: pictures as tall as the words
   beside them, and nothing bulky outside the middle 80% of the screen.
 
@@ -136,8 +118,8 @@ SMOKE_URL=http://localhost:3100 npm test
 node docs/audit/scripts/budget.mjs
 ```
 
-and, against `next dev -p 3101` (the `?sky=` preview is dev only),
-`node docs/ui/scripts/city-contrast.mjs` and, against the build,
+and, against `next dev -p 3101`, `node docs/ui/scripts/city-contrast.mjs`
+and, against the build,
 `node docs/ui/scripts/track-journey.mjs http://localhost:3100` and
 `node docs/ui/scripts/mobile-audit.mjs http://localhost:3100 <out-dir>`
 (both need `PLAYWRIGHT` pointing at an installed Playwright: see

@@ -1,5 +1,5 @@
-// Still view: nothing moves on its own. The page's own animations, its
-// parallax and its moving weather are off. It follows the system's
+// Still view: nothing moves on its own. The page's own animations (the
+// arrivals, the journey's glides, the mind map's zooms) are off. It follows the system's
 // reduced-motion setting, and only that: the bar has no key for it (Task
 // 11), so a choice a visitor once saved under STILL_KEY (the old key's)
 // is cleared, never read.
