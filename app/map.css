@@ -178,13 +178,23 @@
   }
 
   @media (hover: hover) {
-    .map-string .rope-link:hover .rope {
-      fill: color-mix(in srgb, var(--muted) 78%, var(--accent-2));
-    }
-
-    .map-string .rope-link:hover .limb {
+    .map-string .rope-link:hover :is(.rope, .limb) {
+      fill: var(--accent-2);
       opacity: 1;
     }
+
+    .map-string .rope-link:hover .rope-note {
+      opacity: 0.85;
+    }
+  }
+
+  /* Where a way takes you: a note so faint it is nearly the paper's own,
+     plain on hover */
+  .map-string .rope-note {
+    fill: var(--text);
+    font: 600 1.375rem/1 var(--font-display);
+    opacity: 0.16;
+    transition: opacity var(--t-base) var(--ease-out);
   }
 
   .map-string .twist {
@@ -225,6 +235,10 @@
   .map-string .rope {
     fill: var(--text);
     opacity: 1;
+  }
+
+  .map-string .rope-note {
+    opacity: 0.75;
   }
 
   .map-string :is(.grain, .twist) {

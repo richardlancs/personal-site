@@ -258,6 +258,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         if (r.right < -vw || r.left > 2 * vw) p.scrollTop = 0;
       }
       if (now >= 0 && !opening) stamp(now);
+      if (map()) noteRopes();
       if (branch && !zoomRaf) {
         mark(branch, branch.scrollHeight > branch.clientHeight + 1);
         branch.toggleAttribute("data-open", branch.scrollHeight > branch.clientHeight + 1);
@@ -371,17 +372,31 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // farther from where you are), quick at first and slowing as it
     // arrives (ease out), then the page is set at that end's place. From
     // the whole board it zooms in on the way.
+    // Which end a way takes you to from p (true: its a end). A way with
+    // Home at one end: Home, unless you're there already (or on the whole
+    // board, where it goes out to the section); any other, its far end.
+    const toA = (r: Rope, p: Pt) => {
+      const d = (q: Pt) => Math.hypot(p.x - q.x, p.y - q.y);
+      const homeA = r.sa === 0 && !wide() && d(r.a) > 2;
+      const homeB = r.sb === 0 && !wide() && d(r.b) > 2;
+      return homeA || (!homeB && d(r.a) > d(r.b));
+    };
+    // Each way's faint note, where it would take you from here
+    const noteRopes = () => {
+      if (!svg || !ropes.length) return;
+      const p = cam().p;
+      ropes.forEach((r, i) => {
+        const a = toA(r, p);
+        const to = a ? r.sa : r.sb;
+        const words = to === 0 ? "To Home" : `To ${pageSections[to].title}`;
+        for (const note of svg.querySelectorAll(`[data-rope="${i}"] .rope-note`)) note.textContent = words;
+      });
+    };
     const travelRope = (i: number) => {
       const r = ropes[i];
       if (!map() || !r) return;
       const from = cam();
-      const d = (q: Pt) => Math.hypot(from.p.x - q.x, from.p.y - q.y);
-      // (a way with Home at one end: Home, unless you're there already;
-      // any other, its far end)
-      // (from the whole board, the far end: the section, out from the name)
-      const homeA = r.sa === 0 && !wide() && d(r.a) > 2;
-      const homeB = r.sb === 0 && !wide() && d(r.b) > 2;
-      const far = homeA || (!homeB && d(r.a) > d(r.b));
+      const far = toA(r, from.p);
       const line = limbTo(r.a, r.b, r.bend);
       if (far) line.reverse();
       const panel = far ? r.pa : r.pb;
@@ -603,6 +618,23 @@ export default function CityTrack({ children }: { children: ReactNode }) {
             draw(line, 24, 6, ink, false);
             link.append(...shapes.splice(before));
           }
+          // Its note: a few faint words on the paper above its middle,
+          // along it and always upright (noteRopes fills them in)
+          const m = Math.floor(line.length / 2);
+          const [p0, p1] = [line[m], line[Math.min(m + 1, line.length - 1)]];
+          const len = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
+          let nx = -(p1.y - p0.y) / len;
+          let ny = (p1.x - p0.x) / len;
+          if (ny > 0) [nx, ny] = [-nx, -ny];
+          let turn = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
+          if (turn > 90) turn -= 180;
+          if (turn < -90) turn += 180;
+          const lift = ink === undefined ? 26 : 34;
+          const note = document.createElementNS(ns, "text");
+          note.setAttribute("class", "rope-note");
+          note.setAttribute("text-anchor", "middle");
+          note.setAttribute("transform", `translate(${Math.round(p0.x - o.x + nx * lift)} ${Math.round(p0.y - o.y + ny * lift)}) rotate(${turn.toFixed(1)})`);
+          link.append(note);
           shapes.push(link);
         };
         // Each layout's drawing: close up's, then the whole board's
