@@ -173,7 +173,7 @@
     cursor: pointer;
   }
 
-  .map-string :is(.rope, .limb) {
+  .map-string :is(.rope, .limb, .rope-note) {
     transition: fill var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease-out);
   }
 
@@ -194,7 +194,6 @@
     fill: var(--text);
     font: 600 1.375rem/1 var(--font-display);
     opacity: 0.16;
-    transition: opacity var(--t-base) var(--ease-out);
   }
 
   .map-string .twist {
@@ -311,12 +310,6 @@
     --tint: var(--panel);
   }
 
-  /* A zoom under way (CityTrack: data-zooming): no soft shadows to
-     repaint at every scale */
-  :root[data-map][data-zooming] .track .panel {
-    box-shadow: none;
-    transition: none;
-  }
 
   /* The whole board: the stations drawn in close (CityTrack: --wx, --wy),
      their branches redrawn to match; back apart as you zoom in */

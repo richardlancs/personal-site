@@ -323,14 +323,12 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const end = () => to ?? { p: pointAt(poly, table, along()), k: 1 };
       const done = () => {
         zoomRaf = 0;
-        html.removeAttribute("data-zooming");
         opening = false;
         view = to;
         frame();
         settle();
       };
       if (still() || calm.matches || document.hidden || ms <= 0) return done();
-      html.setAttribute("data-zooming", "");
       const t0 = performance.now();
       const step = (t: number) => {
         const u = glideEase((t - t0) / ms);
@@ -416,7 +414,6 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       opening = false;
       const end = () => {
         zoomRaf = 0;
-        html.removeAttribute("data-zooming");
         view = null;
         glide(goal.x, true);
         frame();
@@ -427,7 +424,6 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const lengths = arcTable(path);
       const length = lengths[lengths.length - 1] ?? 0;
       if (still() || calm.matches || document.hidden) return end();
-      html.setAttribute("data-zooming", "");
       const ms = Math.min(1600, Math.max(700, length / 2));
       const t0 = performance.now();
       const step = (t: number) => {
@@ -995,7 +991,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       // Gone from the page (another route): the page there reads as any
       // page does (a fallback, the head script's for the visit, stays)
       if (on()) delete html.dataset.track;
-      for (const a of ["data-track-ready", "data-free", "data-map", "data-overview", "data-branch", "data-zooming"]) html.removeAttribute(a);
+      for (const a of ["data-track-ready", "data-free", "data-map", "data-overview", "data-branch"]) html.removeAttribute(a);
     };
   }, []);
 
