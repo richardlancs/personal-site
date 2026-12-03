@@ -173,13 +173,17 @@
     cursor: pointer;
   }
 
-  .map-string .rope {
-    transition: fill var(--t-base) var(--ease-out);
+  .map-string :is(.rope, .limb) {
+    transition: fill var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease-out);
   }
 
   @media (hover: hover) {
     .map-string .rope-link:hover .rope {
       fill: color-mix(in srgb, var(--muted) 78%, var(--accent-2));
+    }
+
+    .map-string .rope-link:hover .limb {
+      opacity: 1;
     }
   }
 

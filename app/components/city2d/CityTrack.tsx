@@ -148,7 +148,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     };
     let branch: HTMLElement | null = null;
     // The ropes between sections: each end's point, station and panel
-    type Rope = { a: Pt; sa: number; pa: HTMLElement; b: Pt; sb: number; pb: HTMLElement };
+    // (a branch from the name is one too, with its ink: a way home and out)
+    type Rope = { a: Pt; sa: number; pa: HTMLElement; b: Pt; sb: number; pb: HTMLElement; bend: number; ink?: number };
     let ropes: Rope[] = [];
     const still = () => html.dataset.still === "on";
     const along = () => Math.min(Math.max(scrollY - top, 0), travel);
@@ -374,8 +375,14 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const r = ropes[i];
       if (!map() || !r) return;
       const from = cam();
-      const far = Math.hypot(from.p.x - r.a.x, from.p.y - r.a.y) > Math.hypot(from.p.x - r.b.x, from.p.y - r.b.y);
-      const line = limbTo(r.a, r.b, ROPE_SAG);
+      const d = (q: Pt) => Math.hypot(from.p.x - q.x, from.p.y - q.y);
+      // (a way with Home at one end: Home, unless you're there already;
+      // any other, its far end)
+      // (from the whole board, the far end: the section, out from the name)
+      const homeA = r.sa === 0 && !wide() && d(r.a) > 2;
+      const homeB = r.sb === 0 && !wide() && d(r.b) > 2;
+      const far = homeA || (!homeB && d(r.a) > d(r.b));
+      const line = limbTo(r.a, r.b, r.bend);
       if (far) line.reverse();
       const panel = far ? r.pa : r.pb;
       const goal = places.find((q) => q.panel === panel);
@@ -514,7 +521,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         // The way a scroll goes: out from the name along the first
         // section's branch, then along each rope straight to the next
         const way = last ? limbTo(last.q, mine[0][1], ROPE_SAG) : limbs[limbs.length - 1].poly;
-        if (last) ropes.push({ a: last.q, sa: last.stop, pa: last.p, b: mine[0][1], sb: k, pb: mine[0][0] });
+        if (last) ropes.push({ a: last.q, sa: last.stop, pa: last.p, b: mine[0][1], sb: k, pb: mine[0][0], bend: ROPE_SAG });
         route.push(...way.slice(1));
         at0.set(mine[0][0], route.length - 1);
         for (const [p, q] of mine.slice(1)) {
@@ -525,7 +532,14 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       }
       // ...and the circle closed: from the last section (Contact) back to
       // the name (off the scroll's way: a click on it travels it)
-      if (last && last.stop > 1) ropes.push({ a: last.q, sa: last.stop, pa: last.p, b: home, sb: 0, pb: showing[0] });
+      if (last && last.stop > 1) ropes.push({ a: last.q, sa: last.stop, pa: last.p, b: home, sb: 0, pb: showing[0], bend: ROPE_SAG });
+      // The branches from the name, each a way between Home and its section
+      // (none to the last: the closing rope is its one string to the name)
+      limbs.forEach(({ stop }, j) => {
+        if (last && last.stop > 1 && stop === last.stop) return;
+        const k = showing.findIndex((p) => stopOf(p) === stop);
+        ropes.push({ a: home, sa: 0, pa: showing[0], b: pts[k], sb: stop, pb: showing[k], bend: 0.12, ink: j % 3 });
+      });
       poly = route;
       table = arcTable(poly);
       travel = table[table.length - 1] ?? 0;
@@ -566,7 +580,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         };
         // A rope: an even cord in the paper's dark, its twist a run of short
         // light slants (a dashed stroke over it), its fibres the grain's
-        const rope = (line: Pt[], i: number) => {
+        // (a branch from the name is drawn as a branch, in its ink)
+        const rope = (line: Pt[], i: number, ink?: number) => {
           const link = document.createElementNS(ns, "g");
           link.setAttribute("class", "rope-link");
           link.setAttribute("data-rope", `${i}`);
@@ -574,23 +589,28 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           const hit = document.createElementNS(ns, "path");
           hit.setAttribute("d", pathD(line, o));
           hit.setAttribute("class", "rope-hit");
-          const cord = document.createElementNS(ns, "path");
-          cord.setAttribute("d", taper(line, 11, 9, o));
-          cord.setAttribute("class", "rope");
-          const twist = document.createElementNS(ns, "path");
-          twist.setAttribute("d", pathD(line, o));
-          twist.setAttribute("class", "twist");
-          link.append(hit, cord, twist);
+          link.append(hit);
+          const before = shapes.length;
+          if (ink === undefined) {
+            const cord = document.createElementNS(ns, "path");
+            cord.setAttribute("d", taper(line, 11, 9, o));
+            cord.setAttribute("class", "rope");
+            const twist = document.createElementNS(ns, "path");
+            twist.setAttribute("d", pathD(line, o));
+            twist.setAttribute("class", "twist");
+            link.append(cord, twist);
+          } else {
+            draw(line, 24, 6, ink, false);
+            link.append(...shapes.splice(before));
+          }
           shapes.push(link);
         };
         // Each layout's drawing: close up's, then the whole board's
         const index = showing.find((p) => stopOf(p) === pi);
         for (const [group, shift] of [["branches", (q: Pt) => q], ["whole", moved]] as const) {
           shapes.length = 0;
-          ropes.forEach((r, i) => rope(limbTo(shift(r.a, r.sa), shift(r.b, r.sb), ROPE_SAG), i));
+          ropes.forEach((r, i) => rope(limbTo(shift(r.a, r.sa), shift(r.b, r.sb), r.bend), i, r.ink));
           limbs.forEach(({ stop }, j) => {
-            const tip = pts[showing.findIndex((p) => stopOf(p) === stop)];
-            draw(limbTo(shift(pts[0], 0), shift(tip, stop)), 24, 6, j % 3, false);
             if (stop !== pi || !index) return;
             const from = shift(pts[showing.indexOf(index)], pi);
             for (const q of branchAt.values()) draw(limbTo(from, shift(q, pi), 0.08), 10, 3, j % 3, true);
