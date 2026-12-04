@@ -297,7 +297,10 @@ the sideways journey, phones the stacked page. Plan and history:
   layout first, the camera placed so your card stays put, then it pulls
   back; in: it flies in over the board, the full card on landing). The
   whole board is one layer at rest. Frame counts in
-  `docs/mindmap/photoreal.md`. The hover shadow grows with the card.
+  `docs/mindmap/photoreal.md`. The hover shadow grows with the card, its
+  lifted corner and the corner's shadow with it. A card grows from its
+  board face into the full card once the camera lands (the content fading
+  in), and shrinks back before the camera pulls away; still view cuts.
 - Your name, larger (4 December 2026, "make my main card significantly
   bigger proportionally in the zoomed out view"): `HOME_GROW` 3 (was 1.7;
   `map.css` scales Home's station to match), the board packing round it;
@@ -326,7 +329,7 @@ the sideways journey, phones the stacked page. Plan and history:
 
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
-Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 208,000;
+Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 208,400;
 `totalJs` ≤ 214,000; `totalCss` ≤ 17,700; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
@@ -358,6 +361,8 @@ your name larger, hover, the faster zoom (4 December 2026):
 `homeInitialJs` 207,685, `totalJs` 213,320, `totalCss` 17,243.
 The smoother zoom (4 December 2026): `homeInitialJs` 207,962, `totalJs`
 213,597, `totalCss` 17,326.
+The cards growing into themselves (4 December 2026, JS raised to 208,400
+at my word): `homeInitialJs` 208,255, `totalJs` 213,890, `totalCss` 17,368.
 
 ### Standing rules
 

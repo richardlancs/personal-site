@@ -40,9 +40,10 @@ const dir = process.argv[2] || ".next";
 // 206,851 when ruled), at his word, and to 207,900 on 4 December 2026 for
 // its cork, its hub of string and its crowded layout (207,877 when ruled),
 // at his word, and to 208,000 the same day for keeping the prints' and
-// polaroids' titles clear (207,938 when ruled), at his word. Only goes
-// down from here.
-const HOME_JS_LIMIT = 208_000;
+// polaroids' titles clear (207,938 when ruled), at his word, and to
+// 208,400 the same day for the cards growing into themselves and back
+// (208,255 when ruled), at his word. Only goes down from here.
+const HOME_JS_LIMIT = 208_400;
 // About 5% over the city's measurement after round 2 (10,247, round 2's
 // finish pass, 20 November 2026), set only after its dead CSS was gone:
 // the unused interest-card rules, and the utilities Tailwind made for the
