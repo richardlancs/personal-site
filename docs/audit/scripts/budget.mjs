@@ -42,8 +42,10 @@ const dir = process.argv[2] || ".next";
 // at his word, and to 208,000 the same day for keeping the prints' and
 // polaroids' titles clear (207,938 when ruled), at his word, and to
 // 208,400 the same day for the cards growing into themselves and back
-// (208,255 when ruled), at his word. Only goes down from here.
-const HOME_JS_LIMIT = 208_400;
+// (208,255 when ruled), at his word, and to 208,700 on 4 December 2026
+// for unhurried camera moves along one zoom curve (208,560 when ruled),
+// at his word. Only goes down from here.
+const HOME_JS_LIMIT = 208_700;
 // About 5% over the city's measurement after round 2 (10,247, round 2's
 // finish pass, 20 November 2026), set only after its dead CSS was gone:
 // the unused interest-card rules, and the utilities Tailwind made for the
@@ -71,8 +73,10 @@ const HOME_JS_LIMIT = 208_400;
 // Only goes down from here.
 const TOTAL_CSS_LIMIT = 17_700;
 // About 5% over the city's measurement (203,727, the whole build's JS
-// except the résumé viewer's, finish pass, 19 November 2026)
-const TOTAL_JS_LIMIT = 214_000;
+// except the résumé viewer's, finish pass, 19 November 2026); raised to
+// 214,350 on 4 December 2026 for unhurried camera moves along one zoom
+// curve (214,195 when ruled), at Richard's word
+const TOTAL_JS_LIMIT = 214_350;
 
 const budgets = {
   homeInitialJs: HOME_JS_LIMIT,

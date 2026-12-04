@@ -312,6 +312,15 @@ the sideways journey, phones the stacked page. Plan and history:
   of light centred on your card, the same pins (a little larger) and
   thread, and the notes of About, Background, Interests and Contact off
   each card's side near its foot (Projects' only on the whole board).
+- Camera moves (4 December 2026, "make the animations more smooth ... so
+  that it [isn't] really rushed and jumpy"): every zoom follows one
+  zoom-and-pan curve (Van Wijk & Nuij 2003, as d3's interpolateZoom), its
+  duration from the path's length inside the glide caps, on a sine
+  in-out; every other camera move (map, Sections, keys, a string's travel)
+  eases the same way, and the card's morph comes to rest where the camera
+  takes over. Research and frame counts: `docs/mindmap/photoreal.md`.
+  Close up the string is 5px (the board's 2.4px), and hovering one
+  brightens and thickens it, its "To …" note plain.
 - Your name, larger (4 December 2026, "make my main card significantly
   bigger proportionally in the zoomed out view"): `HOME_GROW` 3 (was 1.7;
   `map.css` scales Home's station to match), the board packing round it;
@@ -340,8 +349,8 @@ the sideways journey, phones the stacked page. Plan and history:
 
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
-Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 208,400;
-`totalJs` ≤ 214,000; `totalCss` ≤ 17,700; `resumeJs` ≤ 470,000;
+Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 208,700;
+`totalJs` ≤ 214,350; `totalCss` ≤ 17,700; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
 these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
@@ -378,6 +387,9 @@ The board always painted (4 December 2026): `homeInitialJs` 208,296,
 `totalJs` 213,931, `totalCss` 17,396.
 Close up as the same board (4 December 2026): `homeInitialJs` 208,339,
 `totalJs` 213,974, `totalCss` 17,450.
+Unhurried camera moves, thicker string (4 December 2026, JS raised to
+208,700 and 214,350 at my word): `homeInitialJs` 208,560, `totalJs`
+214,195, `totalCss` 17,488.
 
 ### Standing rules
 
