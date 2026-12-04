@@ -100,6 +100,8 @@ const PIN_SHADE = { size: 8, x: 0.3, dark: 0.42, near: 0.35, far: 1.25 };
 const PIN_COLOURS = ["red", "blue", "yellow", "green"];
 // (and Home, your name, drawn larger there, round its centre: map.css)
 const HOME_GROW = 3;
+// (a card growing into its full self, or shrinking into its face: city.css --t-morph)
+const MORPH_MS = 460;
 // (how far a rope between two sections bows)
 const ROPE_SAG = 0.1;
 // (room above a project's card for the bar and the way back)
@@ -179,6 +181,31 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       html.setAttribute("data-snap", "");
       change();
       requestAnimationFrame(() => requestAnimationFrame(() => html.removeAttribute("data-snap")));
+    };
+    // A card between its two forms (its board face, its full self): its
+    // box measured before the board changes looks and after, then drawn
+    // from the one to the other (transform only, from its own origin) as
+    // what it holds fades in, so it grows into its full self coming in
+    // and shrinks into its face going out, before the camera goes (a card
+    // changing shape under a moving camera, or its insides fading, each
+    // its own moving layer, dropped frames). Its insides fade in coming
+    // in. None in still view
+    const morph = (card: HTMLElement | undefined, change: () => void, fade?: boolean) => {
+      const a = card?.getBoundingClientRect();
+      change();
+      if (!card || !a || still() || calm.matches) return;
+      const b = card.getBoundingClientRect();
+      const k = b.width / (card.offsetWidth || 1);
+      if (!b.width || !b.height) return;
+      const [ox, oy] = getComputedStyle(card).transformOrigin.split(" ").map(parseFloat);
+      const [fx, fy] = [ox / (card.offsetWidth || 1), oy / (card.offsetHeight || 1)];
+      const dx = (a.left + fx * a.width - b.left - fx * b.width) / k;
+      const dy = (a.top + fy * a.height - b.top - fy * b.height) / k;
+      // (coming in, easing out to rest; going out, gathering speed into the flight)
+      const how = fade ? { duration: MORPH_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } : { duration: MORPH_MS * 0.6, easing: "cubic-bezier(0.4, 0, 1, 1)" };
+      const go = card.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width}, ${a.height / b.height})` }, { transform: "none" }], how);
+      if (fade) for (const c of card.children) c.animate([{ opacity: 0 }, { opacity: 1 }], how);
+      return go;
     };
     // The card at your place on the string
     const herePanel = () => places[nearestPlace(along(), xs())]?.panel;
@@ -398,26 +425,36 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // the camera does (it was every station, card and note easing under a
     // moving camera that dropped the frames)
     const intoClose = (to: { p: Pt; k: number } | null, card: HTMLElement | undefined, then?: () => void) => {
+      turns++;
       const goal = to ?? { p: pointAt(poly, table, along()), k: 1 };
-      zoomTo(toWhole(goal, card), 560, () => {
-        snap(() => html.removeAttribute("data-overview"));
-        view = to;
-        then?.();
-      });
+      zoomTo(toWhole(goal, card), 560, () =>
+        morph(card, () => {
+          snap(() => html.removeAttribute("data-overview"));
+          view = to;
+          then?.();
+          frame();
+        }, true),
+      );
     };
+    let turns = 0;
     const overview = (open: boolean) => {
       if (!map() || open === wide()) return;
+      turns++;
       zoomKey?.setAttribute("aria-pressed", String(open));
       if (!open) return intoClose(null, herePanel());
       const card = branch ?? herePanel();
       const from = cam();
       cancelAnimationFrame(zoomRaf);
       zoomRaf = 0;
-      snap(() => html.setAttribute("data-overview", ""));
-      for (const p of panels) p.removeAttribute("data-open");
-      view = toWhole(from, card);
-      frame();
-      zoomTo(whole);
+      const shrink = morph(card, () => {
+        snap(() => html.setAttribute("data-overview", ""));
+        for (const p of panels) p.removeAttribute("data-open");
+        view = toWhole(from, card);
+        frame();
+      });
+      const mine = ++turns;
+      if (!shrink) return zoomTo(whole);
+      shrink.finished.then(() => mine === turns && wide() && zoomTo(whole), () => {});
     };
     // A project's branch, off the string: the camera goes out to its card
     // (the string's place stays at Projects, so a scroll goes on from there)

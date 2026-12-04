@@ -268,7 +268,8 @@
   }
 
   :root[data-map][data-still="on"] :is(.track > .station, .map-string [data-string], .map-pins, .map-board),
-  :root[data-map]:is([data-measuring], [data-snap]) .track :is(.station, .panel) {
+  :root[data-map]:is([data-measuring], [data-snap]) .track :is(.station, .panel),
+  :root[data-map][data-snap] :is(.map-string [data-string], .map-pins, .map-board) {
     transition: none;
   }
 

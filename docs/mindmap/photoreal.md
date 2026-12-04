@@ -98,3 +98,32 @@ transform and opacity only. Close up the page behind the bar is the
 board's cork, the bar a pale strip of it (80% `--card` wash); the brick
 wall only on the whole board. Budgets: `homeInitialJs` 207,962 (limit
 208,000, not raised), `totalJs` 213,597, `totalCss` 17,326.
+
+## Round 4: the corner with the hover, the card growing into itself (4 December 2026)
+
+Richard: "notice how in the right corner the shadow isnt consistent with
+the expanding of the section. Also make the animation from any section to
+the large version smooth with animation".
+
+The corner: on the whole board a second, close-up corner (the station's
+`::after`, unscaled, unturned) still showed beside the card's: its
+selector `.station:not(#projects)` weighs an id, which beat the rule
+meant to hide it there. It is hidden there now with an id's weight, so
+only the card's own corner shows, scaled and turned with the card; on
+hover its shadow also goes out from the light with the card's.
+
+The morph (CityTrack: `morph`): a card's box measured before the board
+changes looks and after, then drawn from one to the other (a FLIP:
+transform only, from its own origin). Coming in: the camera lands, the
+board face grows into the full card as its insides fade in (460 ms,
+ease out). Going out: the full card shrinks into its face (276 ms,
+gathering speed), then the camera goes out (shape-changing or fading
+under a moving camera made each piece its own moving layer: zoom-out
+at 1440x900 fell to 25-31 frames shown, so the two are in turn). None
+in still view or with reduced motion (it cuts).
+
+Frames shown in the 1 s after a click (prod, 2x density): out 109-116
+(2-9 dropped, longest gap 8-33 ms), in 116-117 (2-3 dropped); at 4x
+CPU, out 72-106 (15-21 dropped), in 109-110 (one 83-92 ms frame at the
+landing). Budgets: `homeInitialJs` 208,255 (OVER the 208,000 limit:
+needs raising, e.g. to 208,400), `totalJs` and `totalCss` within.

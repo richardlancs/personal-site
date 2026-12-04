@@ -378,11 +378,15 @@ test("Task 9: a panel needs 20em of room, or the page reads stacked", () => {
 test("the map's zoom moves the camera alone: the board changes looks at once, before going out and after coming in", () => {
   const src = code(read("app/components/city2d/CityTrack.tsx"));
   // out: the whole look at once, the camera put where it showed the card you were at
-  assert.match(src, /snap\(\(\) => html\.setAttribute\("data-overview", ""\)\);[\s\S]{0,200}view = toWhole\(from, card\);\s*frame\(\);\s*zoomTo\(whole\);/);
+  assert.match(src, /morph\(card, \(\) => \{\s*snap\(\(\) => html\.setAttribute\("data-overview", ""\)\);[\s\S]{0,200}view = toWhole\(from, card\);\s*frame\(\);\s*\}\);[\s\S]{0,120}shrink\.finished\.then\(\(\) => mine === turns && wide\(\) && zoomTo\(whole\)/, "the card shrinks into its face, then the camera goes out");
   // in: the camera goes in over the whole board, which takes its close look on landing
-  assert.match(src, /zoomTo\(toWhole\(goal, card\), 560, \(\) => \{\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
+  assert.match(src, /zoomTo\(toWhole\(goal, card\), 560, \(\) =>\s*morph\(card, \(\) => \{\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
+  // the card grows into its full self and shrinks into its face: transform and opacity only
+  assert.match(src, /card\.animate\(\[\{ transform: `translate\(\$\{dx\}px, \$\{dy\}px\) scale\(/);
+  assert.match(src, /if \(fade\) for \(const c of card\.children\) c\.animate\(\[\{ opacity: 0 \}, \{ opacity: 1 \}\], how\)/);
+  assert.match(src, /if \(!card \|\| !a \|\| still\(\) \|\| calm\.matches\) return;/, "none in still view");
   assert.match(src, /if \(!open\) return intoClose\(null,/);
   // nothing on the board eases meanwhile; the track stays one layer on the whole board too
-  assert.match(read("app/map.css"), /:root\[data-map\]:is\(\[data-measuring\], \[data-snap\]\) \.track :is\(\.station, \.panel\) \{\s*transition: none;/);
+  assert.match(read("app/map.css"), /:root\[data-map\]:is\(\[data-measuring\], \[data-snap\]\) \.track :is\(\.station, \.panel\),\s*:root\[data-map\]\[data-snap\] :is\(\.map-string \[data-string\], \.map-pins, \.map-board\) \{\s*transition: none;/);
   assert.doesNotMatch(read("app/map.css"), /\[data-overview\] \.track \{\s*will-change: auto;/);
 });

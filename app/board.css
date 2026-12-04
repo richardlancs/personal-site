@@ -263,7 +263,10 @@
     background-image: var(--corner-photo);
   }
 
-  :root[data-map][data-overview] .track > .station::after {
+  /* (on the whole board the corner is the card's, turned and lifted with
+     it; the station's, close up's, stands down: :not(#projects) weighs
+     an id, so this one does too) */
+  :root[data-map][data-overview] .track > .station:not(#projects)::after {
     display: none;
   }
 
@@ -297,6 +300,12 @@
   }
 
   @media (hover: hover) {
+    /* (its lifted corner, part of the card, grows with it; its shadow
+       goes out from the light as the card's does) */
+    :root[data-map][data-overview] .track .panel:hover::after {
+      translate: calc(var(--lx, 0) * 10 * var(--spx)) calc(var(--ly, 0) * 10 * var(--spx) + 3 * var(--spx));
+    }
+
     :root[data-map][data-overview] .track .panel:hover::before {
       opacity: 1;
       scale: 1.05;
@@ -435,6 +444,10 @@
 
     :root[data-map][data-overview]:not([data-still="on"]) .track .panel {
       transition-delay: 0s, var(--t-slow), 0s;
+    }
+
+    :root[data-map][data-overview]:not([data-still="on"]) .track .panel::after {
+      transition: translate var(--t-base) var(--ease-out);
     }
 
     :root[data-map][data-overview]:not([data-still="on"]) .track .panel::before {

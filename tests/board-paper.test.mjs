@@ -92,7 +92,11 @@ test("real paper, one shadow from the one light, a lifted corner; nothing that s
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track \.panel \{\s*--lay:[^;]*calc\(var\(--lx, 0\)[^;]*var\(--ly, 0\)/);
   // a card pointed at lifts round its own pin, its shadow growing with it
   // (swelling and sliding out from the light: transform and opacity only)
-  assert.match(css, /@media \(hover: hover\) \{\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover::before \{\s*opacity: 1;\s*scale: 1\.05;\s*translate: calc\(var\(--lx, 0\)[^;]*;\s*\}\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover \{\s*scale: 1\.03;\s*translate: 0 calc\(1\.5% - 0\.48px \/ var\(--wk, 1\)\);/);
+  // (its corner goes with it, its shadow out from the light)
+  assert.match(css, /\.track \.panel:hover::after \{\s*translate: calc\(var\(--lx, 0\)/);
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /\[data-overview\] \.track > \.station::after/, "the station's corner hidden on the whole board with an id's weight");
+  assert.match(css, /:root\[data-map\]\[data-overview\] \.track > \.station:not\(#projects\)::after \{\s*display: none;/);
+  assert.match(css, /\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover::before \{\s*opacity: 1;\s*scale: 1\.05;\s*translate: calc\(var\(--lx, 0\)[^;]*;\s*\}\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover \{\s*scale: 1\.03;\s*translate: 0 calc\(1\.5% - 0\.48px \/ var\(--wk, 1\)\);/);
 });
 
 test("the ground is photographed cork from the board's own measure, lit like a spotlight, framed in aluminium, only on the whole board", () => {
