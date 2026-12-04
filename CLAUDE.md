@@ -228,10 +228,12 @@ the sideways journey, phones the stacked page. Plan and history:
   board. Home's card at the centre; the other five clockwise from 1
   o'clock, far apart (`ringLayout`, `ringAngle`); `map.css` places each
   station (`--bx`, `--by`).
-- Drawn in code (`MapString.tsx`, filled by `CityTrack`): a tapered,
-  rough-edged branch from the name to each section in its own ink
-  (`--text`, `--accent`, `--accent-2` in turn), no words on them; a twisted
-  rope from each section to the next, and from Contact back to the name.
+- Drawn in code (`MapString.tsx`, filled by `CityTrack`) as cotton yarn,
+  each way its own colour (`--yarn-1..8` per paper, round 17, from a photo
+  of a yarn basket): a branch from the name to each section (none to
+  Contact), a rope from each section to the next and from Contact back to
+  the name, a thin twig to each project. Every branch and rope is a way:
+  a faint "To …" note, a brighter yarn on hover, a click travels it.
 - Scrolling goes out along About's branch, then along each rope to the
   next section; the address follows (`history.replaceState`, `#about`…,
   bare `/` at Home). A rope is clickable: a subtle hover, and a click
@@ -252,7 +254,7 @@ the sideways journey, phones the stacked page. Plan and history:
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
 Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 205,000;
-`totalJs` ≤ 214,000; `totalCss` ≤ 14,100; `resumeJs` ≤ 470,000;
+`totalJs` ≤ 214,000; `totalCss` ≤ 14,300; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
 these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
@@ -261,7 +263,8 @@ these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
 folded into `city.css`: one stylesheet compresses smaller),
 `homeInitialJs` 198,608, `totalJs` 204,243. The mind map (3 December
 2026, both limits raised at my word): `homeInitialJs` 203,933,
-`totalJs` 209,568, `totalCss` 14,019.
+`totalJs` 209,568, `totalCss` 14,019; with its yarn (raised again at my
+word): `homeInitialJs` 204,493, `totalCss` 14,218.
 
 ### Standing rules
 

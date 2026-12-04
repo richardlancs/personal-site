@@ -53,8 +53,10 @@ const HOME_JS_LIMIT = 205_000;
 // word, and to 13,300 on 27 November 2026 for the Oleo Script headings
 // (their @font-face and fallback: 13,248 when ruled), at his word, and to
 // 14,100 on 3 December 2026 for the mind map (map.css: 14,019 when ruled),
-// at his word. Only goes down from here.
-const TOTAL_CSS_LIMIT = 14_100;
+// at his word, and to 14,300 the same day for its yarn (the eight yarn
+// colours of each paper and their styling: 14,218 when ruled), at his
+// word. Only goes down from here.
+const TOTAL_CSS_LIMIT = 14_300;
 // About 5% over the city's measurement (203,727, the whole build's JS
 // except the résumé viewer's, finish pass, 19 November 2026)
 const TOTAL_JS_LIMIT = 214_000;
