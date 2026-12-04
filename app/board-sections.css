@@ -176,18 +176,19 @@
     border-left: 0.1em dashed var(--accent-2);
   }
 
-  /* Interests: loose polaroids in a heap, spilling past the card */
+  /* Interests: loose polaroids in a heap, spilling past the card, each
+     caption clear of its neighbours */
   :root[data-map][data-overview] .track .board-loose {
-    grid-template-columns: repeat(3, 5.4em);
+    grid-template-columns: repeat(3, 5.8em);
     width: auto;
-    gap: 0.2em 0;
-    padding: 1.4em 1em 3.2em;
+    gap: 0.9em 0;
+    padding: 1.4em 1em 4.4em;
   }
 
   .board-polaroid {
     display: grid;
     gap: 0.2em;
-    margin: 0 -0.4em;
+    margin: 0 -0.1em;
     padding: 0.3em 0.3em 0.35em;
     background: var(--panel);
     rotate: var(--turn);
@@ -197,11 +198,11 @@
   }
 
   .board-polaroid:nth-child(even) {
-    translate: 0 0.6em;
+    translate: 0 0.4em;
   }
 
   .board-polaroid:nth-child(n + 4) {
-    translate: 2.7em -0.5em;
+    translate: 2.9em 0;
   }
 
   .board-photo {

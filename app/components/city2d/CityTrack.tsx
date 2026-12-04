@@ -716,12 +716,14 @@ export default function CityTrack({ children }: { children: ReactNode }) {
             const cs = getComputedStyle(p);
             const [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
             const note = [...p.querySelectorAll<HTMLElement>(".map-gist")].find((g) => g.closest(".panel") === p);
-            return { ...inStop(p), ox, oy, tilt: parseFloat(cs.getPropertyValue("--tilt")) || 0, note: note && within(note, p), words: !branchy(p) && !p.querySelector(".board-face img") };
+            // (and its titles: a print's or a polaroid's, written under it)
+            const titles = [...p.querySelectorAll<HTMLElement>(".board-face .board-hand")].map((t) => within(t, p));
+            return { ...inStop(p), ox, oy, tilt: parseFloat(cs.getPropertyValue("--tilt")) || 0, note: note && within(note, p), titles, words: !branchy(p) && !p.querySelector(".board-face img") };
           }),
         }));
         const aspect = (vw - 2 * L) / (B - T);
         // What nothing may cover on a card (its own px, from its
-        // top-left): its pin, and its note (as it stands, and the corner
+        // top-left): its pin, its titles, and its note (as it stands, and the corner
         // it's stuck over, as large as a note may grow), each with a
         // margin for the cards' tilts
         const pad = BOARD_PAD / k0;
@@ -737,6 +739,11 @@ export default function CityTrack({ children }: { children: ReactNode }) {
             const x1 = Math.max(g.x + g.w, right ? c.w : nw);
             const y1 = Math.max(g.y + g.h, c.h);
             out.push({ x: (x0 - pad) * s, y: (y0 - pad) * s, w: (x1 - x0 + 2 * pad) * s, h: (y1 - y0 + 2 * pad) * s });
+          }
+          // its titles, with room for a polaroid's own turn and shift
+          for (const t of c.titles) {
+            const e = pad + t.h / 2;
+            out.push({ x: (t.x - e) * s, y: (t.y - e) * s, w: (t.w + 2 * e) * s, h: (t.h + 2 * e) * s });
           }
           // (a card of words, kept whole but for its margin: only a picture goes under another)
           if (c.words) {

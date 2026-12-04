@@ -260,8 +260,8 @@ the sideways journey, phones the stacked page. Plan and history:
   note`), a coloured pushpin at its top-centre. Home is the centre; red
   string (`--board-string`) fans out from its hub pin to every card
   (`.map-board`), each string a way to its card; the cards crowd round it
-  and overlap (`mapMath.ts: boardLayout`), never over a pin, a note or a
-  card of words.
+  and overlap (`mapMath.ts: boardLayout`), never over a pin, a note, a title or
+  a card of words.
 - The paper stays fixed behind the board (it never moves). Cards are near
   solid paper so the branches pass under them. No arrivals on the map; the
   card you rest at lifts (`data-here`). The doodles are hidden on the map
@@ -270,7 +270,7 @@ the sideways journey, phones the stacked page. Plan and history:
 
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
-Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 207,900;
+Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 208,000;
 `totalJs` ≤ 214,000; `totalCss` ≤ 17,700; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
@@ -291,7 +291,8 @@ The whole map as an evidence board (JS raised to 206,900, CSS to 17,000
 at my word): `homeInitialJs` 206,851, `totalJs` 212,486, `totalCss` 16,922.
 Its cork, hub of string and crowded layout (4 December 2026, JS raised to
 207,900, CSS to 17,700 at my word): `homeInitialJs` 207,877, `totalJs`
-213,512, `totalCss` 17,632.
+213,512, `totalCss` 17,632. Titles kept clear (JS raised to 208,000 at
+my word): `homeInitialJs` 207,938, `totalJs` 213,573, `totalCss` 17,629.
 
 ### Standing rules
 
