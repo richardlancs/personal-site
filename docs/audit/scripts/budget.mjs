@@ -35,8 +35,10 @@ const dir = process.argv[2] || ".next";
 // phones: 202,609 when ruled). Raised to 205,000 at his ruling, 3 December
 // 2026, for the mind map on laptops and desktops (203,933 when ruled),
 // and to 205,100 the same day for its yarn drawn in the paper's light
-// (205,017 when ruled), at his word. Only goes down from here.
-const HOME_JS_LIMIT = 205_100;
+// (205,017 when ruled), at his word, and to 206,900 the same day for the
+// whole map as an evidence board (pins, taut string, the packed layout:
+// 206,851 when ruled), at his word. Only goes down from here.
+const HOME_JS_LIMIT = 206_900;
 // About 5% over the city's measurement after round 2 (10,247, round 2's
 // finish pass, 20 November 2026), set only after its dead CSS was gone:
 // the unused interest-card rules, and the utilities Tailwind made for the
@@ -57,8 +59,10 @@ const HOME_JS_LIMIT = 205_100;
 // at his word, and to 14,300 the same day for its yarn (the eight yarn
 // colours of each paper and their styling: 14,218 when ruled), at his
 // word, and to 14,350 the same day for the whole map's section summaries
-// (map.css: 14,340 when ruled), at his word. Only goes down from here.
-const TOTAL_CSS_LIMIT = 14_350;
+// (map.css: 14,340 when ruled), at his word, and to 17,000 the same day
+// for the whole map as an evidence board (board.css, board-sections.css:
+// 16,922 when ruled), at his word. Only goes down from here.
+const TOTAL_CSS_LIMIT = 17_000;
 // About 5% over the city's measurement (203,727, the whole build's JS
 // except the résumé viewer's, finish pass, 19 November 2026)
 const TOTAL_JS_LIMIT = 214_000;

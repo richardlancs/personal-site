@@ -1,3 +1,366 @@
 /* ---------- The whole board as paper pinned up (map.css: the board itself) ----------
    The cards, the sticky notes and the ground under them on the mind
-   map's whole board (<html data-map data-overview>). */
+   map's whole board (<html data-map data-overview>): an evidence board.
+   Each card is its own kind of paper, square cornered, a little crooked
+   (--tilt, unitless degrees: CityTrack reads it to place the pins, so
+   each card's top centre stays clear), flat against the ground with a
+   tight shadow; some taped, a corner or two lifting, a couple torn. Each
+   section's sticky note (Station.tsx: MapGist) is stuck over a foot
+   corner in the hand (--font-hand). Sizes in --spx, one screen pixel at
+   the board's scale (--wk, CityTrack). The close-up map, the journey and
+   phones never see any of it. */
+
+/* The notes' papers (yellow, green, pink) and their ink: 4.5:1 or better */
+:root,
+:root[data-paper="cream"] {
+  --note-1: #f2dc7d;
+  --note-2: #c4dfa4;
+  --note-3: #f0bfae;
+  --note-ink: #1d2330;
+  /* The ground: heavy greyboard under the cards, and its edge */
+  --ground: color-mix(in srgb, var(--paper-2) 68%, var(--shadow));
+  --ground-edge: color-mix(in srgb, var(--shadow) 78%, var(--ground));
+  --card: var(--panel);
+  --tone: var(--paper-2);
+}
+
+:root[data-paper="charcoal"] {
+  --note-1: #c9b25a;
+  --note-2: #93b07a;
+  --note-3: #c59284;
+  --note-ink: #0b0b0c;
+  --ground: var(--paper-2);
+  --ground-edge: var(--line);
+  --card: color-mix(in srgb, var(--panel) 70%, var(--line));
+  --tone: var(--line);
+}
+
+.board-mark,
+.board-underline {
+  position: relative;
+}
+
+@media screen {
+  :root[data-map][data-overview] .track {
+    --spx: calc(1px / var(--wk, 1));
+  }
+
+  /* The ground: a sheet of heavy board with a dark edge, as big as the
+     board (--board-*, CityTrack), under the strings and the cards */
+  :root[data-map] .track::before {
+    content: "";
+    position: absolute;
+    --pad: calc(64 * var(--spx, 1px));
+    top: calc(var(--board-y, -1900px) - var(--pad));
+    left: calc(var(--board-x, -2600px) - var(--pad));
+    z-index: -1;
+    width: calc(var(--board-w, 7400px) + 2 * var(--pad));
+    height: calc(var(--board-h, 3800px) + 2 * var(--pad));
+    border: calc(9 * var(--spx, 1px)) solid var(--ground-edge);
+    background:
+      linear-gradient(color-mix(in srgb, var(--ground) 40%, transparent) 0 0),
+      var(--key-grain) 0 0 / calc(150 * var(--spx, 1px)) calc(75 * var(--spx, 1px)) var(--ground);
+    background-blend-mode: normal, soft-light;
+    box-shadow:
+      inset 0 0 0 calc(2 * var(--spx, 1px)) color-mix(in srgb, var(--paper) 18%, transparent),
+      inset 0 calc(4 * var(--spx, 1px)) calc(14 * var(--spx, 1px)) color-mix(in srgb, var(--shadow) 40%, transparent),
+      0 calc(6 * var(--spx, 1px)) calc(18 * var(--spx, 1px)) color-mix(in srgb, var(--shadow) 45%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :root[data-map][data-overview] .track::before {
+    opacity: 1;
+  }
+
+  /* A card: a sheet of paper (--sheet) pinned flat, a little crooked.
+     The note, the tape and a torn edge stand past its edge (the face
+     fits the card: board-sections.css). Nothing here sizes a card (the
+     faces do, and CityTrack measures them): edges are drawn inside */
+  :root[data-map][data-overview] .track .panel {
+    --tilt: -1;
+    --sheet: var(--card);
+    --paper-face: none;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: var(--paper-face), var(--sheet);
+    --flat:
+      0 var(--spx) calc(2 * var(--spx)) color-mix(in srgb, var(--shadow) 50%, transparent),
+      calc(2 * var(--spx)) calc(4 * var(--spx)) calc(7 * var(--spx)) calc(-2 * var(--spx)) color-mix(in srgb, var(--shadow) 45%, transparent);
+    box-shadow: var(--flat);
+    rotate: calc(var(--tilt) * 1deg);
+  }
+
+  :root[data-map][data-overview] .track #about .panel {
+    --tilt: -2.5;
+    --sheet: color-mix(in srgb, var(--card) 80%, var(--tone));
+    /* A lined notebook page: its rules and the margin's line */
+    --paper-face:
+      linear-gradient(90deg, transparent calc(22 * var(--spx)), color-mix(in srgb, var(--yarn-5) 55%, transparent) 0 calc(23.5 * var(--spx)), transparent 0),
+      repeating-linear-gradient(transparent 0 calc(10 * var(--spx)), color-mix(in srgb, var(--accent-2) 22%, transparent) 0 calc(11 * var(--spx)));
+  }
+
+  /* The index card: a red rule under its head, faint blue lines */
+  :root[data-map][data-overview] .track .project-index {
+    --tilt: 1.5;
+    --paper-face:
+      linear-gradient(transparent calc(34 * var(--spx)), color-mix(in srgb, var(--yarn-5) 60%, transparent) 0 calc(35.5 * var(--spx)), transparent 0),
+      repeating-linear-gradient(transparent 0 calc(12 * var(--spx)), color-mix(in srgb, var(--accent-2) 16%, transparent) 0 calc(13 * var(--spx)));
+  }
+
+  /* The projects: printouts, each its own turn */
+  :root[data-map][data-overview] .track .project {
+    --tilt: -2;
+    --sheet: color-mix(in srgb, var(--card) 88%, var(--tone));
+  }
+
+  :root[data-map][data-overview] .track .project:nth-child(odd) {
+    --tilt: 1.5;
+  }
+
+  :root[data-map][data-overview] .track .project:nth-child(3n) {
+    --tilt: 2.5;
+  }
+
+  :root[data-map][data-overview] .track .project:nth-child(4n + 1) {
+    --tilt: -1;
+  }
+
+  /* Skills: graph paper */
+  :root[data-map][data-overview] .track .project-skills {
+    --tilt: -1.5;
+    --paper-face:
+      repeating-linear-gradient(90deg, transparent 0 calc(8 * var(--spx)), color-mix(in srgb, var(--accent-2) 14%, transparent) 0 calc(9 * var(--spx))),
+      repeating-linear-gradient(transparent 0 calc(8 * var(--spx)), color-mix(in srgb, var(--accent-2) 14%, transparent) 0 calc(9 * var(--spx)));
+  }
+
+  /* Background: a typed sheet, its foot torn off */
+  :root[data-map][data-overview] .track #experience .panel {
+    --tilt: 2;
+    --sheet: color-mix(in srgb, var(--card) 65%, var(--tone));
+  }
+
+  /* Interests: a photo print, its wide border and a gloss */
+  :root[data-map][data-overview] .track #interests .panel {
+    --tilt: -2;
+    --sheet: color-mix(in srgb, var(--card) 55%, var(--paper));
+    --paper-face: linear-gradient(120deg, color-mix(in srgb, var(--panel) 45%, transparent), transparent 40%);
+    box-shadow: inset 0 0 0 calc(7 * var(--spx)) var(--card), var(--flat);
+  }
+
+  /* Contact: an airmail envelope, its flap folded down */
+  :root[data-map][data-overview] .track #contact .panel {
+    --tilt: 2.5;
+    --sheet: color-mix(in srgb, var(--card) 84%, var(--yarn-6));
+    --flap: color-mix(in srgb, var(--shadow) 30%, transparent);
+  }
+
+  :root[data-map][data-overview] .track #home .panel {
+    --tilt: 1;
+  }
+
+  /* (the journey's "More" cue has no place here) */
+  :root[data-map][data-overview] .track .panel::before,
+  :root[data-map][data-overview] .track .panel::after {
+    display: none;
+  }
+
+  /* Tape (::before) across a top corner, never the top centre (the pin) */
+  :root[data-map][data-overview] .track :is(.project, .project-skills, #interests .panel)::before {
+    content: "";
+    display: block;
+    position: absolute;
+    top: calc(-6 * var(--spx));
+    left: calc(-14 * var(--spx));
+    z-index: 3;
+    width: calc(46 * var(--spx));
+    height: calc(14 * var(--spx));
+    margin: 0;
+    border: 0;
+    background: color-mix(in srgb, color-mix(in srgb, var(--panel) 70%, var(--yarn-6)) 72%, transparent);
+    box-shadow: 0 0 calc(1 * var(--spx)) color-mix(in srgb, var(--shadow) 25%, transparent);
+    opacity: 1;
+    rotate: -38deg;
+    animation: none;
+  }
+
+  :root[data-map][data-overview] .track :is(.project:nth-child(odd), .project-skills)::before {
+    right: calc(-14 * var(--spx));
+    left: auto;
+    rotate: 38deg;
+  }
+
+  /* A lifted corner (::after): its shadow falls past the card's foot,
+     and the sheet is lit as it curls up */
+  :root[data-map][data-overview] .track :is(#home, #about, #contact, #interests) .panel,
+  :root[data-map][data-overview] .track :is(.project-index, .project:nth-child(3n)) {
+    --curl: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--shadow) 16%, transparent)) 100% 100% / calc(26 * var(--spx)) calc(26 * var(--spx)) no-repeat;
+    background: var(--curl), var(--paper-face), var(--sheet);
+  }
+
+  :root[data-map][data-overview] .track #contact .panel {
+    background:
+      linear-gradient(to bottom left, transparent calc(50% - var(--spx)), var(--flap) 0 calc(50% + var(--spx)), transparent 0) 0 0 / 50% 34% no-repeat,
+      linear-gradient(to bottom right, transparent calc(50% - var(--spx)), var(--flap) 0 calc(50% + var(--spx)), transparent 0) 100% 0 / 50% 34% no-repeat,
+      var(--curl),
+      linear-gradient(var(--sheet), var(--sheet)) 50% / calc(100% - 10 * var(--spx)) calc(100% - 10 * var(--spx)) no-repeat,
+      repeating-linear-gradient(-45deg, var(--yarn-5) 0 calc(8 * var(--spx)), var(--sheet) 0 calc(14 * var(--spx)), var(--accent-2) 0 calc(22 * var(--spx)), var(--sheet) 0 calc(28 * var(--spx)));
+  }
+
+  :root[data-map][data-overview] .track :is(#home, #about, #contact, #interests) .panel::after,
+  :root[data-map][data-overview] .track :is(.project-index, .project:nth-child(3n))::after {
+    content: "";
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: calc(-2 * var(--spx));
+    bottom: auto;
+    width: 38%;
+    height: calc(9 * var(--spx));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: radial-gradient(farthest-side at 70% 0, color-mix(in srgb, var(--shadow) 55%, transparent), transparent);
+    opacity: 1;
+    rotate: 2deg;
+    animation: none;
+  }
+
+  /* Torn edges (::after, the sheet's own colour past its edge): the
+     typed sheet's foot, the graph paper's */
+  :root[data-map][data-overview] .track :is(#experience .panel, .project-skills)::after {
+    content: "";
+    display: block;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    width: auto;
+    height: calc(5 * var(--spx));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background:
+      conic-gradient(from 135deg at 50% 0, transparent 90deg, var(--sheet) 0) 0 0 / calc(10 * var(--spx)) 100%,
+      conic-gradient(from 135deg at 50% 0, transparent 90deg, var(--sheet) 0) calc(3 * var(--spx)) 0 / calc(6 * var(--spx)) 60% repeat-x;
+    opacity: 1;
+    animation: none;
+  }
+
+  /* The sticky note: over a foot corner, crooked, in the hand */
+  :root[data-map][data-overview] .track .map-gist {
+    --note: var(--note-1);
+    inset: auto -1em -1.2em auto;
+    z-index: 9;
+    display: block;
+    width: 6.4em;
+    padding: 0.35em 0.45em 0.5em;
+    background: linear-gradient(color-mix(in srgb, var(--shadow) 9%, transparent), transparent 0.6em) var(--note);
+    box-shadow:
+      0 calc(1 * var(--spx)) calc(1 * var(--spx)) color-mix(in srgb, var(--shadow) 30%, transparent),
+      calc(3 * var(--spx)) calc(5 * var(--spx)) calc(6 * var(--spx)) calc(-3 * var(--spx)) color-mix(in srgb, var(--shadow) 50%, transparent);
+    color: var(--note-ink);
+    font: 600 calc(clamp(0.75rem, min(0.97vw, 1.55vh), 0.875rem) / var(--wk, 1)) / 1.05 var(--font-hand);
+    text-align: start;
+    rotate: 4deg;
+  }
+
+  .map-gist-num {
+    float: left;
+    margin-right: 0.15em;
+    font-size: 1.8em;
+    line-height: 0.95;
+  }
+
+  :root[data-map][data-overview] .track :is(#experience, #contact) .map-gist {
+    inset: auto auto -1.2em -1em;
+    rotate: -5deg;
+  }
+
+  :root[data-map][data-overview] .track :is(.project-index, #contact) .map-gist {
+    --note: var(--note-2);
+  }
+
+  :root[data-map][data-overview] .track #experience .map-gist {
+    --note: var(--note-3);
+  }
+
+  :root[data-map][data-overview] .track #interests .map-gist {
+    rotate: -3deg;
+  }
+
+  /* A marker's ring round one thing on a card (or its underline) */
+  :root[data-map][data-overview] :is(.board-mark, .board-underline)::after {
+    content: "";
+    position: absolute;
+    inset: -0.3em -0.45em -0.2em;
+    border: 0.13em solid var(--yarn-5);
+    border-width: 0.12em 0.15em 0.1em 0.14em;
+    border-radius: 52% 46% 55% 44% / 58% 42% 60% 45%;
+    rotate: -3deg;
+    pointer-events: none;
+  }
+
+  :root[data-map][data-overview] .board-underline::after {
+    inset: auto -0.2em -0.15em;
+    height: 0.3em;
+    border-width: 0 0 0.14em;
+    border-radius: 0 0 50% 40% / 0 0 100% 80%;
+    rotate: -1.5deg;
+  }
+
+  /* Pinning up: the cards settle into their turns as the board zooms out,
+     the notes land a beat later; zooming in straightens them */
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-map]:not([data-still="on"]) .track .panel {
+      transition:
+        translate var(--t-base) var(--ease-out),
+        rotate var(--t-morph) var(--ease-spring);
+    }
+
+    :root[data-map][data-overview]:not([data-still="on"]) .track .panel {
+      transition-delay: 0s, var(--t-slow);
+    }
+
+    :root[data-map]:not([data-still="on"]) .track::before {
+      transition: opacity var(--t-morph) var(--ease-out);
+    }
+
+    :root[data-map][data-overview]:not([data-still="on"]) .track .map-gist {
+      transition:
+        opacity var(--t-base) var(--ease-out) calc(var(--t-morph) + var(--t-slow)),
+        scale var(--t-slow) var(--ease-spring) calc(var(--t-morph) + var(--t-slow));
+    }
+
+    @starting-style {
+      :root[data-map][data-overview]:not([data-still="on"]) .track .map-gist {
+        opacity: 0;
+        scale: 1.25;
+      }
+    }
+  }
+}
+
+/* More contrast, forced colours: plain cards edged in the text's colour,
+   no textures, tape, curls or tears; the notes plain and edged too */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root[data-map][data-overview] .track .panel,
+  :root[data-map][data-overview] .track #contact .panel {
+    outline: calc(1.5 * var(--spx)) solid var(--text);
+    background: var(--panel);
+    box-shadow: none;
+  }
+
+  :root[data-map][data-overview] .track .panel::before,
+  :root[data-map][data-overview] .track .panel::after,
+  :root[data-map] .track::before {
+    display: none;
+  }
+
+  :root[data-map][data-overview] .track .map-gist {
+    border: calc(1.5 * var(--spx)) solid var(--note-ink);
+    background: var(--note-1);
+    box-shadow: none;
+  }
+}

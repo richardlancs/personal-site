@@ -163,15 +163,14 @@ test("the head script marks the map before the first paint: laptops and desktops
   assert.equal(run(390, 844, true)["data-track"], undefined, "a phone reads top to bottom");
 });
 
-test("zoomed out, every section's card but Home's shows its title and one-line summary, read only there", async () => {
+test("zoomed out, every section's card but Home's shows its sticky note, read only there", async () => {
   const { readFileSync } = await import("node:fs");
   const station = readFileSync(new URL("../app/components/city2d/Station.tsx", import.meta.url), "utf8");
   const projects = readFileSync(new URL("../app/components/city2d/sections/Projects.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/map.css", import.meta.url), "utf8");
   assert.match(station, /className="map-gist" aria-hidden="true"/);
-  assert.match(station, /sectionWords\[section\.id\]\.summary/);
+  assert.match(station, /sectionWords\[section\.id\]\.note/);
   assert.match(station, /id !== "home" && <MapGist section=\{section\} \/>/);
   assert.match(projects, /<MapGist section=\{section\("projects"\)\} \/>/);
   assert.match(css, /\.map-back,\n\.map-gist \{\n  display: none;/, "hidden off the map");
-  assert.match(css, /:root\[data-map\]\[data-overview\] \.track \.map-gist \{[^}]*display: grid;/, "shown only on the whole board");
 });

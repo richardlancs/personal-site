@@ -7,6 +7,7 @@
    comes after city-track.css and outranks it by one attribute. */
 
 .map-string,
+.map-board,
 .map-zoom,
 .map-back,
 .map-gist {
@@ -29,6 +30,12 @@
     transform-origin: 0 0;
     will-change: transform;
     animation: none;
+  }
+
+  /* (zoomed out, the board drawn at the scale it shows: held as a layer
+     drawn close up, its far reaches would go unpainted) */
+  :root[data-map][data-overview] .track {
+    will-change: auto;
   }
 
   /* A station: its card's own size, at its place on the board ([id]: over
@@ -78,8 +85,11 @@
       0 1.75rem 3rem -1.25rem color-mix(in srgb, var(--shadow) 55%, transparent);
   }
 
-  /* The whole map: every card a way in, none scrolling inside */
+  /* The whole map: every card a way in, none scrolling inside, and as
+     wide as its board face (no inline-size container there: one sized to
+     its content would measure 0 wide) */
   :root[data-map][data-overview] .track .panel {
+    container-type: normal;
     overflow-y: hidden;
     cursor: pointer;
   }
@@ -95,14 +105,8 @@
       transition: translate var(--t-base) var(--ease-out);
     }
 
-    :root[data-map]:not([data-still="on"]) .track [data-here] {
+    :root[data-map]:not([data-still="on"]):not([data-overview]) .track [data-here] {
       translate: 0 -2px;
-    }
-
-    @media (hover: hover) {
-      :root[data-map][data-overview]:not([data-still="on"]) .track .panel:hover {
-        translate: 0 -0.75rem;
-      }
     }
   }
 
@@ -111,27 +115,6 @@
      clip and note) */
   :root[data-map] .track > .station > .decor {
     display: none;
-  }
-
-  /* On the whole board each card shows its gist instead (Station.tsx:
-     MapGist), its words sized by the board's scale (--wk, CityTrack) so
-     they read zoomed out (12px at the least, smaller screens' cards
-     being smaller) */
-  :root[data-map][data-overview] .track .map-gist {
-    position: absolute;
-    inset: 0;
-    z-index: 9;
-    display: grid;
-    align-content: center;
-    padding: 0 calc(0.5rem / var(--wk));
-    background: inherit;
-    font: calc(clamp(0.75rem, min(0.97vw, 1.55vh), 0.875rem) / var(--wk)) / 1.2 var(--font-text);
-    text-align: center;
-    text-wrap: balance;
-  }
-
-  .map-gist-title {
-    font: 700 1.25em/1.1 var(--font-heading);
   }
 
   /* "Whole map": in the stage's corner right of the metro map, in the
@@ -188,7 +171,7 @@
 
   /* A way is a way across: a click travels it (CityTrack). Its wide,
      unseen band takes the pointer; on hover the yarn brightens */
-  .map-string .rope-hit {
+  :is(.map-string, .map-board) .rope-hit {
     fill: none;
     stroke: transparent;
     stroke-width: 36;
@@ -239,8 +222,27 @@
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
-  .map-string .yarn > :not(.yarn-body) {
+  .map-string .yarn > :not(.yarn-body),
+  .map-board :is(.board-shade, .pin-cast) {
     display: none;
+  }
+
+  .map-board :is(.board-line, .board-tie) {
+    stroke: var(--text);
+  }
+
+  .map-board :is(.pin-head, .pin-hub) {
+    fill: var(--text);
+  }
+}
+
+@media (forced-colors: active) {
+  .map-board :is(.board-line, .board-tie) {
+    stroke: CanvasText;
+  }
+
+  .map-board :is(.pin-head, .pin-hub) {
+    fill: CanvasText;
   }
 }
 
@@ -272,17 +274,104 @@
     scale: 1.7;
   }
 
-  .map-string [data-string] {
-    transition: opacity var(--t-slow) var(--ease-out);
+  /* ...each project round Projects there, on a string from its pin
+     (CityTrack: --wpx, --wpy) */
+  :root[data-map][data-overview] .station-row > article.project {
+    left: var(--wpx, 0);
+    top: var(--wpy, 0);
   }
 
-  :root[data-map]:not([data-overview]) .map-string [data-string="whole"],
-  :root[data-map][data-overview] .map-string [data-string="branches"] {
+  .map-string [data-string],
+  .map-board {
+    transition: opacity var(--t-slow) var(--ease-out), visibility var(--t-slow);
+  }
+
+  :root[data-map]:not([data-overview]) .map-board,
+  :root[data-map][data-overview] .map-string [data-string] {
     opacity: 0;
+    visibility: hidden;
   }
 
-  :root[data-map][data-still="on"] :is(.track > .station, .map-string [data-string]) {
+  :root[data-map][data-still="on"] :is(.track > .station, .map-string [data-string], .map-board),
+  :root[data-map][data-measuring] .track :is(.station, .panel) {
     transition: none;
+  }
+
+  /* The whole board as an evidence board: string pulled taut pin to pin
+     over the cards, one colour, thin at any scale (--wk), its shadow
+     close under it on a card and farther on the paper (CityTrack: the
+     clip and the mask); a pushpin in each card's top, brass by day and
+     gold by night, your name's the hub. The faint notes stay close up. */
+  :root[data-map] .map-board {
+    --glint: var(--panel);
+    position: absolute;
+    z-index: 2;
+    display: block;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  :root[data-paper="charcoal"] .map-board {
+    --glint: var(--text);
+  }
+
+  .map-board :is(.board-line, .board-tie, .board-shade) {
+    fill: none;
+    stroke: var(--yarn-5);
+    stroke-width: calc(1.5px / var(--wk, 1));
+    stroke-linecap: round;
+  }
+
+  .map-board .board-shade {
+    stroke: var(--shadow);
+    opacity: 0.28;
+  }
+
+  .map-board .rope-hit {
+    stroke-width: calc(14px / var(--wk, 1));
+  }
+
+  .map-board .pin-cast {
+    fill: var(--shadow);
+    opacity: 0.3;
+  }
+
+  .map-board .pin-head {
+    fill: url(#board-pin);
+  }
+
+  .map-board .pin-hub {
+    fill: url(#board-hub);
+  }
+
+  .map-board .pin-lit {
+    stop-color: color-mix(in srgb, var(--accent) 35%, var(--glint));
+  }
+
+  .map-board .pin-mid {
+    stop-color: var(--accent);
+  }
+
+  .map-board .pin-dark {
+    stop-color: color-mix(in srgb, var(--accent) 60%, var(--shadow));
+  }
+
+  .map-board #board-hub .pin-lit {
+    stop-color: color-mix(in srgb, var(--accent-2) 35%, var(--glint));
+  }
+
+  .map-board #board-hub .pin-mid {
+    stop-color: var(--accent-2);
+  }
+
+  .map-board #board-hub .pin-dark {
+    stop-color: color-mix(in srgb, var(--accent-2) 60%, var(--shadow));
+  }
+
+  @media (hover: hover) {
+    .map-board .rope-link:hover .board-line {
+      stroke-width: calc(2.5px / var(--wk, 1));
+    }
   }
 
   /* On a project's branch, the way back: a key at the stage's top left */

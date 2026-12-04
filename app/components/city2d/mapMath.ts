@@ -73,6 +73,50 @@ export function ringAngle(i: number, m: number): number {
 }
 
 /**
+ * The whole board: boxes pinned up close, as a hand fills a board. Box 0
+ * centred on (0,0); each after it, in order, tried in every direction (10
+ * degrees apart) out from the box it hangs off (`anchor`, one placed
+ * before it), walked out until it is `gap` clear of every box placed (a
+ * negative gap lets it overlap by that much), and put where it keeps the
+ * board's extent least (its width over `wide`, the screen's width to
+ * height, or its height, whichever is more), leaning to its own direction
+ * (`prefer`, degrees, 90 the top) and to staying near. Each box's top-left.
+ */
+export function packLayout(boxes: Box[], anchor: number[], prefer: number[], gap: number, wide: number): Pt[] {
+  if (boxes.length === 0) return [];
+  const placed: Rect[] = [{ x: -boxes[0].w / 2, y: -boxes[0].h / 2, ...boxes[0] }];
+  for (let i = 1; i < boxes.length; i++) {
+    const { w, h } = boxes[i];
+    const p = placed[anchor[i]];
+    const step = Math.max(1, Math.min(w, h) / 40);
+    let best = placed[0];
+    let score = Infinity;
+    for (let deg = 0; deg < 360; deg += 10) {
+      const a = (deg * Math.PI) / 180;
+      let t = 0;
+      let r: Rect = { x: p.x + (p.w - w) / 2, y: p.y + (p.h - h) / 2, w, h };
+      while (placed.some((q) => !apart(q, r, gap))) {
+        t += step;
+        r = { x: p.x + (p.w - w) / 2 + Math.cos(a) * t, y: p.y + (p.h - h) / 2 - Math.sin(a) * t, w, h };
+      }
+      const b = bounds([...placed, r], 0);
+      const turn = Math.abs(((((deg - prefer[i]) % 360) + 540) % 360) - 180);
+      const v = Math.max(b.w / wide, b.h) * (1 + turn / 720) + t * 0.05;
+      if (v < score) {
+        score = v;
+        best = r;
+      }
+    }
+    placed.push(best);
+  }
+  return placed.map(({ x, y }) => ({ x, y }));
+}
+
+/** The whole board's direction for station i of m (packLayout's lean): the ring's, knocked off true by a few degrees each, as cards pinned up by hand drift */
+const DRIFT = [-14, 11, -9, 16, -12];
+export const boardAngle = (i: number, m: number) => ringAngle(i, m) + DRIFT[(i - 1) % DRIFT.length];
+
+/**
  * A branch's cards (boxes) fanned out beyond their parent (a box centred
  * on (0,0)), around the direction `deg` (90 the top), `spread` degrees
  * apart: each walks out along its own direction until it is `gap` clear of

@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { pageSections, type SectionId } from "../../sections/registry";
 import { focusPanel, panelOf } from "./jump";
 import MapString from "./MapString";
-import { arcTable, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, ply, pointAt, ringAngle, ringLayout, type Pt } from "./mapMath";
+import { arcTable, boardAngle, bounds, packLayout, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, ply, pointAt, ringAngle, ringLayout, type Box, type Pt } from "./mapMath";
 import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
 
 // The horizontal journey (city-track.css): the six stations side by side,
@@ -70,8 +70,16 @@ const RING_GAP = 720;
 // (the projects hang small off Projects, and read at their own size when the camera goes out to one)
 const TWIG_SCALE = 0.5;
 const FAN_GAP = 40;
-// (the whole board: the stations drawn in close, so it reads large)
-const WHOLE_GAP = 140;
+// (the whole board: the cards packed close, so it reads large: this far
+// apart on the screen, clear of each other's notes; the projects leaning
+// out round Projects this many degrees apart; the pins, in screen px; a
+// string's sag, of its length)
+const BOARD_GAP = 8;
+const BOARD_SPREAD = 46;
+const PIN_R = 6.5;
+const HUB_R = 10;
+const PIN_IN = 16;
+const BOARD_SAG = 0.025;
 // (and Home, your name, drawn larger there, round its centre: map.css)
 const HOME_GROW = 1.7;
 // (how far a rope between two sections bows)
@@ -467,55 +475,67 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const vh = stage.clientHeight;
       // (every project shows on the map: ProjectReveal.tsx leaves them be)
       for (const c of panels.filter(branchy)) c.hidden = false;
-      const boxes = stops.map((s) => ({ w: s.offsetWidth, h: s.offsetHeight }));
+      // Read with the whole board's looks on or off (its cards are their
+      // board faces there, other sizes), the moves between the two held
+      // still meanwhile (map.css: data-measuring)
+      const as = <T,>(open: boolean, read: () => T): T => {
+        const was = wide();
+        html.setAttribute("data-measuring", "");
+        html.toggleAttribute("data-overview", open);
+        const out = read();
+        html.toggleAttribute("data-overview", was);
+        void track.offsetWidth;
+        html.removeAttribute("data-measuring");
+        return out;
+      };
+      const size = (e: HTMLElement) => ({ w: e.offsetWidth, h: e.offsetHeight });
+      // A card's box in its station (offsets: no transform counts)
+      const inStop = (p: HTMLElement) => {
+        let x = 0;
+        let y = 0;
+        let e: HTMLElement | null = p;
+        for (; e && !stops.includes(e); e = e.offsetParent as HTMLElement | null) {
+          x += e.offsetLeft;
+          y += e.offsetTop;
+        }
+        return { x, y, ...size(p), k: e ? stops.indexOf(e) : 0 };
+      };
       // The projects, each a branch of its own fanned out beyond Projects
       // (map.css lays them on the board, out of the row); the ring counts
       // Projects and its fan as one, so nothing lands on them
       const cards = panels.filter(branchy);
       const pi = cards.length ? stopOf(cards[0]) : -1;
-      const fan = pi > 0 ? fanLayout(cards.map((c) => ({ w: c.offsetWidth * TWIG_SCALE, h: c.offsetHeight * TWIG_SCALE })), ringAngle(pi, stops.length - 1), boxes[pi], FAN_GAP, FAN_SPREAD) : [];
-      const own = pi > 0 ? { x: -boxes[pi].w / 2, y: -boxes[pi].h / 2, w: boxes[pi].w, h: boxes[pi].h } : null;
-      const u = own ? bounds([own, ...fan.map((q, j) => ({ ...q, w: cards[j].offsetWidth * TWIG_SCALE, h: cards[j].offsetHeight * TWIG_SCALE }))], 0) : null;
-      // Two layouts: far apart to read (close up), and drawn in close for
-      // the whole board (map.css moves each station there: --wx, --wy)
-      // (the whole board's has Home grown, HOME_GROW, round its own centre)
-      const ringAt = (gap: number, grow = 1) =>
-        ringLayout(
-          boxes.map((b, k) => (own && u && k === pi ? { w: u.w, h: u.h } : k === 0 ? { w: b.w * grow, h: b.h * grow } : b)),
+      const m = stops.length - 1;
+      const twig = (b: Box) => ({ w: b.w * TWIG_SCALE, h: b.h * TWIG_SCALE });
+      // The stations round the name and the projects off Projects: each
+      // station's top-left, each project's rect
+      const cluster = (boxes: Box[], twigs: Box[], gap: number, twigGap: number, spread: number) => {
+        const fan = pi > 0 ? fanLayout(twigs, ringAngle(pi, m), boxes[pi], twigGap, spread) : [];
+        const own = pi > 0 ? { x: -boxes[pi].w / 2, y: -boxes[pi].h / 2, ...boxes[pi] } : null;
+        const u = own && bounds([own, ...fan.map((q, j) => ({ ...q, ...twigs[j] }))], 0);
+        const at = ringLayout(
+          boxes.map((b, k) => (u && k === pi ? u : b)),
           gap,
         ).map((q, k) => (own && u && k === pi ? { x: q.x + own.x - u.x, y: q.y + own.y - u.y } : q));
-      const at = ringAt(RING_GAP);
-      const near = ringAt(WHOLE_GAP, HOME_GROW).map((q, k) => (k === 0 ? { x: 0, y: 0 } : { x: q.x - at[k].x, y: q.y - at[k].y }));
-      const moved = (q: Pt, k: number): Pt => ({ x: q.x + near[k].x, y: q.y + near[k].y });
-      stops.forEach((s, k) => {
-        s.style.setProperty("--bx", `${at[k].x}px`);
-        s.style.setProperty("--by", `${at[k].y}px`);
-        s.style.setProperty("--wx", `${near[k].x}px`);
-        s.style.setProperty("--wy", `${near[k].y}px`);
+        return { at, twigs: fan.map((q, j) => ({ x: at[pi].x - own!.x + q.x, y: at[pi].y - own!.y + q.y, ...twigs[j] })) };
+      };
+      // Close up: far apart to read
+      const close = as(false, () => {
+        const showing = panels.filter((p) => shown(p) && !branchy(p));
+        return { boxes: stops.map(size), twigs: cards.map((c) => twig(size(c))), showing, rel: showing.map(inStop) };
       });
+      // (the projects are off the string: a "See more" reaches each)
+      const { showing } = close;
+      const { at, twigs: cardRects } = cluster(close.boxes, close.twigs, RING_GAP, FAN_GAP, FAN_SPREAD);
       branchBox.clear();
-      const cardRects = cards.map((c, j) => {
-        const r = { x: at[pi].x - own!.x + fan[j].x, y: at[pi].y - own!.y + fan[j].y, w: c.offsetWidth * TWIG_SCALE, h: c.offsetHeight * TWIG_SCALE };
+      cards.forEach((c, j) => {
+        const r = cardRects[j];
         c.style.setProperty("--px", `${r.x - at[pi].x}px`);
         c.style.setProperty("--py", `${r.y - at[pi].y}px`);
         branchBox.set(c, r);
-        return r;
       });
-      // (the projects are off the string: a "See more" reaches each)
-      const showing = panels.filter((p) => shown(p) && !branchy(p));
-      // A panel's centre on the board (offsets: no transform counts)
-      const centre = (p: HTMLElement): Pt => {
-        let px = p.offsetWidth / 2;
-        let py = p.offsetHeight / 2;
-        let e: HTMLElement | null = p;
-        for (; e && !stops.includes(e); e = e.offsetParent as HTMLElement | null) {
-          px += e.offsetLeft;
-          py += e.offsetTop;
-        }
-        const k = e ? stops.indexOf(e) : 0;
-        return { x: px + at[k].x, y: py + at[k].y };
-      };
-      const pts = showing.map(centre);
+      // A panel's centre on the board
+      const pts = close.rel.map((r) => ({ x: r.x + r.w / 2 + at[r.k].x, y: r.y + r.h / 2 + at[r.k].y }));
       // The way a scroll goes: out from the name along each section's
       // branch to its card (Projects: on to Skills beside it, and back),
       // and back along the branch to the name for the next; ending at the last
@@ -565,29 +585,19 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       });
       offsets = stops.map((_, k) => places.find((q) => q.stop === k)?.x ?? 0).concat(travel);
       marks = stops.map((_, k) => top + offsets[k]);
-      // The drawing: each branch, tapered, in its own ink (one of three, in
-      // turn); a twig off Projects to each project; the ropes
-      const rects = [...stops.map((_, k) => ({ x: at[k].x, y: at[k].y, w: boxes[k].w, h: boxes[k].h })), ...cardRects];
-      // (the same, drawn in close: each station's rect moved by its own shift; the projects with Projects)
-      const nearRects = rects.map((r, j) =>
-        j === 0 ? { x: r.x - (r.w * (HOME_GROW - 1)) / 2, y: r.y - (r.h * (HOME_GROW - 1)) / 2, w: r.w * HOME_GROW, h: r.h * HOME_GROW } : { ...r, ...moved(r, j < stops.length ? j : pi) },
-      );
-      const bw = bounds(nearRects, 80);
-      // (the whole board centred on the name: as far out each way as its farthest side)
-      const reach = { x: Math.max(-bw.x, bw.x + bw.w), y: Math.max(-bw.y, bw.y + bw.h) };
-      const b = bounds([...rects, ...nearRects], 80);
+      // The drawing close up: each branch and rope a yarn in its own colour; a twig off Projects to each project
+      const b = bounds([...stops.map((_, k) => ({ ...at[k], ...close.boxes[k] })), ...cardRects], 80);
+      const ns = "http://www.w3.org/2000/svg";
       if (svg) {
         Object.assign(svg.style, { left: `${b.x}px`, top: `${b.y}px` });
         svg.setAttribute("width", `${b.w}`);
         svg.setAttribute("height", `${b.h}`);
         svg.setAttribute("viewBox", `0 0 ${Math.round(b.w)} ${Math.round(b.h)}`);
         const o = { x: b.x, y: b.y };
-        const ns = "http://www.w3.org/2000/svg";
         const shapes: Element[] = [];
         // A yarn, in one of the basket's colours (map.css: --yarn-1..8),
-        // drawn in layers (below). Close up it has all of them; on the
-        // whole board, too small to see them, its shadow, edge and body.
-        const yarn = (into: Element, line: Pt[], w: number, hue: number, fine: boolean) => {
+        // drawn in layers (below)
+        const yarn = (into: Element, line: Pt[], w: number, hue: number) => {
           const g = document.createElementNS(ns, "g");
           g.setAttribute("class", "yarn");
           g.setAttribute("style", `--yarn:var(--yarn-${(hue % 8) + 1})`);
@@ -607,27 +617,25 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           // its shadow cast down and to the right, soft (five widening,
           // fainter bands) and darkest where it touches; then a cylinder,
           // dark at its edges and underside, lit along its top
-          for (let k = fine ? 5 : 1; k > 0; k--) layer("yarn-cast", 0.7 + k * 0.38, 0, 1, 0, 0, 0.15 - k * 0.023, k * 1.4, k * 2.1);
+          for (let k = 5; k > 0; k--) layer("yarn-cast", 0.7 + k * 0.38, 0, 1, 0, 0, 0.15 - k * 0.023, k * 1.4, k * 2.1);
           layer("yarn-edge", 1);
           layer("yarn-body", 0.8, 0, 1, 0, 0.06);
-          if (fine) {
-            layer("yarn-edge", 0.32, 0, 1, 0, -0.3, 0.55);
-            layer("yarn-lit", 0.3, 0, 1, 0, 0.22, 0.5);
-            // three strands wound round it: between them a groove in the
-            // dark; on each, its rounded top lit, and a glint on the lit side
-            for (const phase of [0, 2.09, 4.19]) {
-              layer("yarn-edge", 0.1, 0.44, 1, phase);
-              layer("yarn-lit", 0.16, 0.3, 1, phase + 0.75, 0.1, 0.7);
-              layer("yarn-glint", 0.06, 0.26, 1, phase + 0.95, 0.2, 0.75);
-            }
-            // and loose fibres off it, catching the light
-            for (let k = 0; k < 4; k++) layer("yarn-fuzz", 0.05, 0.56 + k * 0.05, 2.2 + k * 1.4, k * 1.7, 0, 0.55 - k * 0.06);
+          layer("yarn-edge", 0.32, 0, 1, 0, -0.3, 0.55);
+          layer("yarn-lit", 0.3, 0, 1, 0, 0.22, 0.5);
+          // three strands wound round it: between them a groove in the
+          // dark; on each, its rounded top lit, and a glint on the lit side
+          for (const phase of [0, 2.09, 4.19]) {
+            layer("yarn-edge", 0.1, 0.44, 1, phase);
+            layer("yarn-lit", 0.16, 0.3, 1, phase + 0.75, 0.1, 0.7);
+            layer("yarn-glint", 0.06, 0.26, 1, phase + 0.95, 0.2, 0.75);
           }
+          // and loose fibres off it, catching the light
+          for (let k = 0; k < 4; k++) layer("yarn-fuzz", 0.05, 0.56 + k * 0.05, 2.2 + k * 1.4, k * 1.7, 0, 0.55 - k * 0.06);
           into.append(g);
         };
         // A way (a rope between sections, a branch from the name): a yarn,
         // with a wide, unseen band along it to point at, and its note
-        const rope = (line: Pt[], i: number, hue: number, w: number, fine: boolean) => {
+        const rope = (line: Pt[], i: number, hue: number, w: number) => {
           const link = document.createElementNS(ns, "g");
           link.setAttribute("class", "rope-link");
           link.setAttribute("data-rope", `${i}`);
@@ -635,7 +643,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           hit.setAttribute("d", pathD(line, o));
           hit.setAttribute("class", "rope-hit");
           link.append(hit);
-          yarn(link, line, w, hue, fine);
+          yarn(link, line, w, hue);
           // Its note: a few faint words on the paper above its middle,
           // along it and always upright (noteRopes fills them in)
           const m = Math.floor(line.length / 2);
@@ -655,31 +663,158 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           link.append(note);
           shapes.push(link);
         };
-        // Each layout's drawing: close up's, then the whole board's
+        // (each way its own colour round the basket; a branch a thicker yarn than a rope)
+        ropes.forEach((r, i) => rope(limbTo(r.a, r.b, r.bend), i, i, r.ink === undefined ? 18 : 24));
         const index = showing.find((p) => stopOf(p) === pi);
-        for (const [group, shift] of [["branches", (q: Pt) => q], ["whole", moved]] as const) {
-          shapes.length = 0;
-          const fine = group === "branches";
-          // (each way its own colour round the basket; a branch a thicker yarn than a rope)
-          ropes.forEach((r, i) => rope(limbTo(shift(r.a, r.sa), shift(r.b, r.sb), r.bend), i, i, r.ink === undefined ? 18 : 24, fine));
-          if (index) {
-            const from = shift(pts[showing.indexOf(index)], pi);
-            let h = ropes.length;
-            for (const r of branchBox.values()) {
-              const q = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
-              const g = document.createElementNS(ns, "g");
-              yarn(g, limbTo(from, shift(q, pi), 0.08), 9, h++, fine);
-              shapes.push(...g.children);
-            }
+        if (index) {
+          const from = pts[showing.indexOf(index)];
+          let h = ropes.length;
+          for (const r of branchBox.values()) {
+            const g = document.createElementNS(ns, "g");
+            yarn(g, limbTo(from, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 0.08), 9, h++);
+            shapes.push(...g.children);
           }
-          svg.querySelector(`[data-string="${group}"]`)?.replaceChildren(...shapes);
         }
+        svg.querySelector('[data-string="branches"]')?.replaceChildren(...shapes);
       }
-      whole = { p: { x: 0, y: 0 }, k: fitScale({ x: -reach.x, y: -reach.y, w: 2 * reach.x, h: 2 * reach.y }, vw * 0.96, vh * 0.82) };
-      // (the whole board's scale, so each card's gist reads at it: map.css)
-      track.style.setProperty("--wk", `${whole.k}`);
-      if (wide()) view = whole;
-      else if (branch && branchBox.has(branch)) view = reading(branch);
+
+      // The whole board: the cards pinned up close in a loose cluster, as
+      // they are there (board faces: CityTrack reads them with
+      // data-overview on), filling the screen between the bar and the metro
+      // map. Their faces are sized by the board's scale (--wk) and the scale
+      // by their sizes, so it is read again until the two agree.
+      const L = 24;
+      const T = parseFloat(getComputedStyle(html).getPropertyValue("--bar-h") || "64") + 16;
+      const B = Math.max(T + 160, (document.querySelector(".progress-line")?.getBoundingClientRect().top || vh - 90) - 16);
+      const board = (k0: number) => {
+        // (a station's box takes in what spills from its card, Projects' its own: its projects are apart)
+        const r = as(true, () => ({ boxes: stops.map((e, k) => (k === pi ? size(e) : { w: Math.max(e.offsetWidth, e.scrollWidth), h: Math.max(e.offsetHeight, e.scrollHeight) })), cards: [...showing, ...cards].map((p) => {
+          const cs = getComputedStyle(p);
+          const [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
+          return { ...inStop(p), ox, oy, tilt: parseFloat(cs.getPropertyValue("--tilt")) || 0 };
+        }) }));
+        const gap = BOARD_GAP / k0;
+        const aspect = (vw - 2 * L) / (B - T);
+        // Packed close (packLayout): the stations round the name, Home
+        // grown; the projects round Projects, each on its twig, before the
+        // stations after it take the room
+        const n = cards.length;
+        const tw = r.cards.slice(showing.length).map(twig);
+        const order = [...r.boxes.slice(0, pi + 1).map((b, k) => (k ? b : { w: b.w * HOME_GROW, h: b.h * HOME_GROW })), ...tw, ...r.boxes.slice(pi + 1)];
+        const packed = packLayout(
+          order,
+          order.map((_, j) => (j > pi && j <= pi + n ? pi : 0)),
+          order.map((_, j) => (j <= pi ? boardAngle(j, m) : j <= pi + n ? boardAngle(pi, m) + (j - pi - (n + 1) / 2) * BOARD_SPREAD : boardAngle(j - n, m))),
+          gap,
+          aspect,
+        );
+        const at0 = [{ x: -r.boxes[0].w / 2, y: -r.boxes[0].h / 2 }, ...packed.slice(1, pi + 1), ...packed.slice(pi + n + 1)];
+        const twigs0 = tw.map((b, j) => ({ ...packed[pi + 1 + j], ...b }));
+        // Laid out drawn apart from the name, across by fx and down by fy
+        // (each by its centre: never in, so nothing comes to overlap
+        // more), and each card's place as drawn (its turn round its
+        // origin, its scale; Home's station grown round its centre), its pin
+        const lay = (fx = 1, fy = 1) => {
+          const out = (q: Pt, b: Box) => ({ x: q.x + (q.x + b.w / 2) * (fx - 1), y: q.y + (q.y + b.h / 2) * (fy - 1) });
+          const tl = at0.map((q, k) => (k ? out(q, r.boxes[k]) : q));
+          const twigs = twigs0.map((q) => out(q, q));
+          const placed = r.cards.map((c, j) => {
+            const t = twigs[j - showing.length];
+            const s = t ? TWIG_SCALE : c.k === 0 ? HOME_GROW : 1;
+            const at = t ? { x: t.x - c.ox * (1 - s), y: t.y - c.oy * (1 - s) } : { x: tl[c.k].x + c.x, y: tl[c.k].y + c.y };
+            let mx = new DOMMatrix();
+            if (s === HOME_GROW) mx = mx.scale(s);
+            mx = mx.translate(at.x + c.ox, at.y + c.oy).rotate(c.tilt);
+            if (t) mx = mx.scale(s);
+            mx = mx.translate(-c.ox, -c.oy);
+            const corners = [0, 1, 2, 3].map((n) => mx.transformPoint({ x: (n & 1) * c.w, y: (n >> 1) * c.h }));
+            return { c, at, mx, corners, pin: mx.transformPoint({ x: c.w / 2, y: PIN_IN / k0 / s }) };
+          });
+          const box = bounds(placed.flatMap((q) => q.corners.map(({ x, y }) => ({ x, y, w: 0, h: 0 }))), 0);
+          return { tl, placed, box };
+        };
+        // ...as far apart as it takes to fill the screen's shape
+        let out = lay();
+        const f = aspect / (out.box.w / out.box.h);
+        if (f > 0 && f < 9) out = lay(Math.max(f, 1), Math.max(1 / f, 1));
+        const { box } = out;
+        const k = fitScale(box, vw - 2 * L, B - T);
+        return { ...out, k, p: { x: box.x + box.w / 2, y: box.y + box.h / 2 + (vh - T - B) / (2 * k) } };
+      };
+      // (the faces' sizes are their own, not the scale's: read once at a
+      // guess, once at the scale that gives, the camera's and --wk the same)
+      let lay = board(parseFloat(track.style.getPropertyValue("--wk")) || 0.15);
+      lay = board(lay.k);
+      const wk = lay.k;
+      track.style.setProperty("--wk", `${wk}`);
+      stops.forEach((s, k) => {
+        s.style.setProperty("--bx", `${at[k].x}px`);
+        s.style.setProperty("--by", `${at[k].y}px`);
+        s.style.setProperty("--wx", `${lay.tl[k].x - at[k].x}px`);
+        s.style.setProperty("--wy", `${lay.tl[k].y - at[k].y}px`);
+      });
+      const { box } = lay;
+      for (const [v, n] of [["x", box.x], ["y", box.y], ["w", box.w], ["h", box.h]] as const) track.style.setProperty(`--board-${v}`, `${Math.round(n)}px`);
+      const pin = new Map(lay.placed.map((q, j) => [[...showing, ...cards][j], q] as const));
+      cards.forEach((c, j) => {
+        const q = lay.placed[showing.length + j];
+        c.style.setProperty("--wpx", `${q.at.x - lay.tl[pi].x}px`);
+        c.style.setProperty("--wpy", `${q.at.y - lay.tl[pi].y}px`);
+      });
+      const sheet = stage.querySelector<SVGSVGElement>(".map-board");
+      if (sheet) {
+        const pad = 80 / wk;
+        const v = bounds([box], pad);
+        Object.assign(sheet.style, { left: `${v.x}px`, top: `${v.y}px` });
+        sheet.setAttribute("width", `${v.w}`);
+        sheet.setAttribute("height", `${v.h}`);
+        sheet.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+        const el = (tag: string, a: Record<string, string | number>, kids: Element[] = []) => {
+          const e = document.createElementNS(ns, tag);
+          for (const n in a) e.setAttribute(n, `${a[n]}`);
+          e.append(...kids);
+          return e;
+        };
+        const card = (fill?: string) => lay.placed.map((q) => el("rect", { width: q.c.w, height: q.c.h, transform: `${q.mx}`, ...(fill && { fill }) }));
+        sheet.querySelector("clipPath")?.replaceChildren(...card());
+        sheet.querySelector("mask")?.replaceChildren(el("rect", { x: v.x, y: v.y, width: v.w, height: v.h, fill: "white" }), ...card("black"));
+        // The strings, pin to pin: each way (clickable, as close up), the
+        // Projects index on to Skills, and a twig of it out to each project
+        const index = showing.find((p) => stopOf(p) === pi);
+        const ways: [HTMLElement, HTMLElement, number?][] = ropes.map((r, i) => [r.pa, r.pb, i]);
+        showing.forEach((p, j) => j && stopOf(p) === stopOf(showing[j - 1]) && ways.push([showing[j - 1], p]));
+        if (index) for (const c of cards) ways.push([index, c]);
+        const r0 = (n: number) => Math.round(n);
+        // taut, a slight sag (gravity's: down the board) at its middle
+        const d = ways.map(([a, z]) => {
+          const [p, q] = [pin.get(a)!.pin, pin.get(z)!.pin];
+          return `M ${r0(p.x)} ${r0(p.y)} Q ${r0((p.x + q.x) / 2)} ${r0((p.y + q.y) / 2 + Math.hypot(q.x - p.x, q.y - p.y) * BOARD_SAG)} ${r0(q.x)} ${r0(q.y)}`;
+        });
+        // Its shadow: close under it on a card, farther on the paper
+        const shade = (attr: string, url: string, dx: number) =>
+          el("g", { class: "board-shade", [attr]: `url(#${url})` }, [el("g", { transform: `translate(${dx / wk} ${(dx * 1.6) / wk})` }, d.map((x) => el("path", { d: x })))]);
+        const head = (q: (typeof lay.placed)[number], j: number) => {
+          const hub = !j;
+          const r = (hub ? HUB_R : PIN_R) / wk;
+          const { x, y } = q.pin;
+          return el("g", { class: "board-pin" }, [
+            el("circle", { class: "pin-cast", cx: x + r * 0.45, cy: y + r * 0.7, r: r * 0.95 }),
+            el("circle", { class: hub ? "pin-hub" : "pin-head", cx: x, cy: y, r }),
+          ]);
+        };
+        sheet.querySelector("[data-string]")?.replaceChildren(
+          shade("clip-path", "board-on-cards", 3),
+          shade("mask", "board-off-cards", 1.6),
+          ...ways.map(([, z, i], j) => {
+            const line = el("path", { class: "board-line", d: d[j] });
+            // (a few tied: wound once round the pin they end at)
+            const tie = j % 3 === 1 ? [el("circle", { class: "board-tie", cx: pin.get(z)!.pin.x, cy: pin.get(z)!.pin.y, r: (z === showing[0] ? HUB_R : PIN_R) * 1.35 / wk })] : [];
+            return i === undefined ? el("g", {}, [line, ...tie]) : el("g", { class: "rope-link", "data-rope": i }, [el("path", { class: "rope-hit", d: d[j] }), line, ...tie]);
+          }),
+          ...lay.placed.map(head),
+        );
+      }
+      whole = { p: lay.p, k: lay.k };
       return was;
     };
 

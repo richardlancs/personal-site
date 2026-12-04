@@ -2,6 +2,7 @@ import { profile } from "../../../data/portfolio";
 import ProfileLinks from "../ProfileLinks";
 import Heading from "../Heading";
 import CopyButton from "./CopyButton";
+import { ContactFace } from "./BoardFace";
 
 // The mail icon on "Email me", drawn in the label's colour
 const mailIcon = (
@@ -37,6 +38,8 @@ const primary = profile.emails[0];
 // Its rows follow the panel's own width (@container), not the window.
 export default function Contact() {
   return (
+    <>
+    <ContactFace />
     <div className="contact @container reveal mt-6">
       <a
         href={`mailto:${primary.address}`}
@@ -80,5 +83,6 @@ export default function Contact() {
         </ul>
       </div>
     </div>
+    </>
   );
 }

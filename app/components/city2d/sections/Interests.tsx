@@ -5,6 +5,7 @@ import Scrapbook from "../Scrapbook";
 import Figures from "../Figures";
 import Heading from "../Heading";
 import { order } from "../Station";
+import { InterestsFace } from "./BoardFace";
 
 // The interests: a key per interest to choose it, and the chosen one's
 // scrapbook page
@@ -67,6 +68,8 @@ const placeholderCaption = "Placeholder photo";
 // order as they scroll in (reveal.css).
 export default function Interests() {
   return (
+    <>
+    <InterestsFace />
     <div className="@container interests mt-6">
       <div className="picker" style={{ "--n": interests.length } as CSSProperties}>
         {interests.map((interest, i) => {
@@ -118,5 +121,6 @@ export default function Interests() {
         })}
       </div>
     </div>
+    </>
   );
 }

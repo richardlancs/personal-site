@@ -1,15 +1,32 @@
-// The mind map's drawing (map.css; laptops and desktops only): the
-// branches growing out from the name to each section, thick at the root and
-// thinning to the tip, each in its own ink, rough at the edge with a
-// dry-brush streak along it; and off Projects, a twig to each project. CityTrack.tsx draws them into these
-// groups once it has laid the board out (sizes, places, the words). Under
-// the cards, so each branch runs in under its card. Decorative: the cards
-// and the metro map carry the same names for everyone.
+// The mind map's drawing (map.css; laptops and desktops only). Close up
+// (.map-string, under the cards): the branches growing out from the name to
+// each section and the ropes between them, yarn in the paper's light; off
+// Projects, a twig to each project. On the whole board (.map-board, over
+// the cards): string pulled taut pin to pin, its shadow (the clip and the
+// mask: on the cards, on the paper), and a pushpin in each card, the name's
+// the hub. CityTrack.tsx draws them into these once it has laid the board
+// out. Decorative: the cards and the metro map carry the same names for
+// everyone.
 export default function MapString() {
   return (
-    <svg className="map-string" aria-hidden="true" focusable="false">
-      <g data-string="branches" />
-      <g data-string="whole" />
-    </svg>
+    <>
+      <svg className="map-string" aria-hidden="true" focusable="false">
+        <g data-string="branches" />
+      </svg>
+      <svg className="map-board" aria-hidden="true" focusable="false">
+        <defs>
+          {["pin", "hub"].map((id) => (
+            <radialGradient key={id} id={`board-${id}`} fx="0.36" fy="0.3" r="0.62">
+              <stop offset="0" className="pin-lit" />
+              <stop offset="0.5" className="pin-mid" />
+              <stop offset="1" className="pin-dark" />
+            </radialGradient>
+          ))}
+          <clipPath id="board-on-cards" />
+          <mask id="board-off-cards" maskUnits="userSpaceOnUse" />
+        </defs>
+        <g data-string="board" />
+      </svg>
+    </>
   );
 }

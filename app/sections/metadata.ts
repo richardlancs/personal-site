@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { section, siteName, type SectionId } from "./registry.ts";
 
-// Each section's one-line summary and its page metadata (title and
-// description), with what makes a page's metadata from them. Kept apart
+// Each section's one-line summary, its sticky note on the mind map's whole
+// board (`note`: a few hand-written words, only restating the summary) and
+// its page metadata (title and description), with what makes a page's
+// metadata from them. Kept apart
 // from the registry (./registry.ts), which every page's first load
 // carries to the browser: these are read only on the server.
-export const sectionWords: Record<SectionId, { summary: string; metadata: { title: string; description: string } }> = {
+export const sectionWords: Record<SectionId, { summary: string; note: string; metadata: { title: string; description: string } }> = {
   home: {
     summary: "My name, what I do, and the way to everything else.",
+    note: "my name, the way in",
     metadata: {
       title: "Richard Lan | Software Engineering Portfolio",
       description: "Portfolio of Richard Lan, a Computer Science student at the University of Waterloo seeking software engineering internship and co-op roles.",
@@ -15,22 +18,27 @@ export const sectionWords: Record<SectionId, { summary: string; metadata: { titl
   },
   about: {
     summary: "Who I am and what I'm working toward.",
+    note: "who I am",
     metadata: { title: "About", description: "About Richard Lan, a Computer Science student at the University of Waterloo." },
   },
   projects: {
     summary: "The software I've built, and my tools.",
+    note: "what I've built",
     metadata: { title: "Projects", description: "Software projects by Richard Lan, with screenshots, code and live demos." },
   },
   experience: {
     summary: "Where I've worked and studied.",
+    note: "work & study",
     metadata: { title: "Background", description: "Richard Lan's experience and education." },
   },
   interests: {
     summary: "What I do away from the keyboard.",
+    note: "away from the keyboard",
     metadata: { title: "Interests", description: "What Richard Lan does away from the keyboard." },
   },
   contact: {
     summary: "Email, GitHub, LinkedIn and my résumé.",
+    note: "email, links, résumé",
     metadata: { title: "Contact", description: "How to reach Richard Lan: email, GitHub, LinkedIn and résumé." },
   },
 };

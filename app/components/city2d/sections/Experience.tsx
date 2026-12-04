@@ -6,6 +6,7 @@ import Figures from "../Figures";
 import Heading from "../Heading";
 import { section } from "../../../sections/registry";
 import { StationHead, order } from "../Station";
+import { ExperienceFace } from "./BoardFace";
 
 // A date as written in the data, in a <time> only when it is a real date
 // ("Present" is plain words: a <time> must hold a valid date)
@@ -83,6 +84,8 @@ export function ExperienceHead() {
 // Each entry arrives in turn as the stop comes on (reveal.css).
 export default function Experience() {
   return (
+    <>
+    <ExperienceFace />
     <div className="@container">
       <ol
         role="list"
@@ -101,5 +104,6 @@ export default function Experience() {
         ))}
       </ol>
     </div>
+    </>
   );
 }

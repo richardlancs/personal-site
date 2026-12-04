@@ -1,3 +1,212 @@
 /* ---------- What each card shows on the whole board ----------
-   Each section's board face (<html data-map data-overview>): a piece of
-   the section itself, readable zoomed out. */
+   Each section's board face (<html data-map data-overview>; sections/
+   BoardFace.tsx): a piece of the section itself, readable zoomed out.
+   Its sizes are in --u, the board's text size, from the screen's size
+   alone (never the board's scale, --wk, which is fitted to the cards: a
+   size from it would grow the cards it shrinks), twice that on a
+   project's half-size card. The card's own words stay for assistive technology,
+   out of sight; only the face, its sticky note (.map-gist) and the
+   index's clip and note show. Each face leaves its top 2.5em clear for
+   the pin and a strip along its foot for the note. */
+
+.board-face {
+  display: none;
+}
+
+@media screen {
+  :root[data-map][data-overview] .track {
+    --u: min(6.2vw, 9.9vh);
+  }
+
+  :root[data-map][data-overview] .track article.project {
+    --u: min(12.4vw, 19.8vh);
+  }
+
+  :root[data-map][data-overview] .track .panel {
+    width: max-content;
+    max-height: none;
+    padding: 0;
+  }
+
+  :root[data-map][data-overview] .track .panel > :not(.board-face, .map-gist, .decor) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :root[data-map][data-overview] .track .board-face {
+    display: grid;
+    align-content: start;
+    gap: 0.5em;
+    width: 12em;
+    padding: 2.5em 1em 4em;
+    font: 400 var(--u) / 1.3 var(--font-text);
+    color: var(--text);
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .board-face :is(.board-role, .board-label, li) {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+
+  .board-label {
+    display: block;
+    width: fit-content;
+    color: var(--muted);
+  }
+
+  .board-typed {
+    color: var(--muted);
+  }
+
+  .board-hand {
+    font: 600 1.6em/1.1 var(--font-hand);
+    text-align: center;
+  }
+
+  /* Home: the subject's sheet (drawn 1.7 times on the board) */
+  .board-home {
+    justify-items: start;
+  }
+
+  :root[data-map][data-overview] .track .board-home {
+    width: auto;
+  }
+
+  .board-name {
+    font: 700 2.2em/1.1 var(--font-heading);
+    white-space: nowrap;
+  }
+
+  .board-home .board-typed {
+    padding-top: 0.5em;
+    border-top: 1px solid var(--line);
+  }
+
+  .board-line {
+    font-size: 1.15em;
+  }
+
+  .board-index li {
+    padding: 0.2em 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 1.15em;
+  }
+
+  .board-index li span {
+    color: var(--muted);
+    font-size: 0.75em;
+  }
+
+  :root[data-map][data-overview] .track .board-skills {
+    width: 15em;
+  }
+
+  /* A project: a photo print, its title written under it */
+  :root[data-map][data-overview] .track .board-print {
+    width: 13em;
+    justify-items: center;
+  }
+
+  .board-print img {
+    width: 100%;
+    height: auto;
+    padding: 0.5em;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: 0 0.3em 0.7em -0.3em color-mix(in srgb, var(--shadow) 45%, transparent);
+  }
+
+  .board-print img[data-tall] {
+    width: 55%;
+  }
+
+  /* Background: three slips side by side, joined by short drawn lines */
+  :root[data-map][data-overview] .track .board-slips {
+    grid-template-columns: repeat(3, 9em);
+    gap: 1.25em;
+    width: auto;
+  }
+
+  .board-slip {
+    position: relative;
+    display: grid;
+    padding: 0.6em 0.8em;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    rotate: -1deg;
+  }
+
+  .board-slip:nth-child(2) {
+    margin-top: 1em;
+    rotate: 1.5deg;
+  }
+
+  .board-slip + .board-slip::before {
+    content: "";
+    position: absolute;
+    top: 1.5em;
+    right: 100%;
+    width: 1.25em;
+    border-top: 0.15em dashed var(--accent-2);
+  }
+
+  /* Interests: loose polaroids, spilling past the card */
+  :root[data-map][data-overview] .track #interests .panel {
+    overflow: visible;
+  }
+
+  :root[data-map][data-overview] .track .board-loose {
+    grid-template-columns: repeat(3, 6.5em);
+    width: auto;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .board-polaroid {
+    display: grid;
+    gap: 0.3em;
+    margin: 0 -0.75em;
+    padding: 0.4em 0.4em 0.5em;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    rotate: var(--tilt);
+    box-shadow: 0 0.3em 0.7em -0.3em color-mix(in srgb, var(--shadow) 45%, transparent);
+  }
+
+  .board-polaroid:nth-child(2) {
+    translate: 0 1.25em;
+  }
+
+  .board-polaroid:first-child {
+    translate: -1.5em -0.5em;
+  }
+
+  .board-polaroid:last-child {
+    translate: 1.75em 0.25em;
+  }
+
+  .board-photo {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+  }
+
+  .board-photo img {
+    object-fit: cover;
+  }
+
+  .board-loose .board-hand {
+    font-size: 1.3em;
+  }
+
+  /* Contact: a business card */
+  .board-card .board-role {
+    font-size: 1.4em;
+  }
+}

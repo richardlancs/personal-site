@@ -250,6 +250,15 @@ the sideways journey, phones the stacked page. Plan and history:
 - Opens zoomed out, eases in to Home. The "Whole map" key zooms out to a
   compact layout (stations drawn in close: `--wx`, `--wy`, their own
   drawing); a card, the key, Esc or a scroll zoom back in.
+- The whole map is an evidence board (3 December 2026, from a photo of a
+  detective's board: "build all of them"): on a darker framed board
+  (`board.css`, from `--board-x/y/w/h`), each card a tilted sheet of its
+  own kind of paper (`--tilt` on the `.panel`) showing its board face
+  (`sections/BoardFace.tsx`, `board-sections.css`: a readable piece of
+  the section, sized by `--u`, never by `--wk`), a sticky note in Caveat
+  (`--font-hand`; `metadata.ts: note`), a pushpin at its top-centre (the
+  hub at Home) and taut string pin to pin over the cards (`.map-board`),
+  the cards packed close (`mapMath.ts: packLayout`).
 - The paper stays fixed behind the board (it never moves). Cards are near
   solid paper so the branches pass under them. No arrivals on the map; the
   card you rest at lifts (`data-here`). The doodles are hidden on the map
@@ -258,8 +267,8 @@ the sideways journey, phones the stacked page. Plan and history:
 
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
-Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 205,100;
-`totalJs` ≤ 214,000; `totalCss` ≤ 14,350; `resumeJs` ≤ 470,000;
+Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 206,900;
+`totalJs` ≤ 214,000; `totalCss` ≤ 17,000; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
 these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
@@ -275,6 +284,8 @@ The mind map's yarn (raised to 14,300 at my word): `homeInitialJs` 204,889,
 raised to 205,100 at my word): `homeInitialJs` 205,017, `totalCss` 14,240.
 The whole map's section summaries (CSS raised to 14,350 at my word):
 `homeInitialJs` 205,034, `totalJs` 210,669, `totalCss` 14,340.
+The whole map as an evidence board (JS raised to 206,900, CSS to 17,000
+at my word): `homeInitialJs` 206,851, `totalJs` 212,486, `totalCss` 16,922.
 
 ### Standing rules
 

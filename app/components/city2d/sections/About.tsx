@@ -4,6 +4,7 @@ import ProfileLinks from "../ProfileLinks";
 import Figures from "../Figures";
 import Heading from "../Heading";
 import { order } from "../Station";
+import { AboutFace } from "./BoardFace";
 
 // The about station, in the lane of old houses: each entry in `about` is a
 // heading and a few short points set straight on the ground under a
@@ -14,6 +15,8 @@ import { order } from "../Station";
 // own column is 45.5rem wide (a 768px window).
 export default function About() {
   return (
+    <>
+    <AboutFace />
     <div className="@container mt-6">
     <div className="about grid gap-x-12 gap-y-10 @min-[45.5rem]:grid-cols-2">
       {about.map((entry, i) => (
@@ -54,5 +57,6 @@ export default function About() {
       </section>
     </div>
     </div>
+    </>
   );
 }

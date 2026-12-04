@@ -56,15 +56,15 @@ export function NextStop({ section }: { section: Section }) {
   );
 }
 
-// On the mind map's whole board (map.css), the card under its gist: its
-// title and one-line summary (metadata.ts), large enough to read
-// zoomed out. Hidden everywhere else, and from assistive technology (the
-// card's own words are there)
+// On the mind map's whole board (board.css), the sticky note stuck to the
+// card's corner: the section's number and a few hand-written words
+// (metadata.ts: note), large enough to read zoomed out. Hidden everywhere
+// else, and from assistive technology (the card's own words are there)
 export function MapGist({ section }: { section: Section }) {
   return (
     <div className="map-gist" aria-hidden="true">
-      <span className="map-gist-title">{section.title}</span>
-      {sectionWords[section.id].summary}
+      <span className="map-gist-num">#{Number(sectionNumber(section))}</span>
+      {sectionWords[section.id].note}
     </div>
   );
 }

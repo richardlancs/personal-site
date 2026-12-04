@@ -2,6 +2,7 @@ import { experience, profile } from "../../../data/portfolio";
 import ResumeLink from "../../resume/ResumeLink";
 import ProfileLinks from "../ProfileLinks";
 import { order } from "../Station";
+import { HomeFace } from "./BoardFace";
 
 // The school and programme: the education entry in the data (its role is
 // the programme, its organisation the school), so nothing is retyped
@@ -20,6 +21,7 @@ const school = experience.find((entry) => entry.kind === "education");
 // hero"), visible from the first paint.
 export default function Hero() {
   return (
+    <>
     <div className="hero">
       <div className="hero-backing hero-arrive" style={order(0)}>
         <h1 id="home-title" className="hero-name">{profile.name}</h1>
@@ -40,5 +42,7 @@ export default function Hero() {
         <ProfileLinks variant="text" resume={false} email={profile.emails[0]?.address} />
       </ul>
     </div>
+    <HomeFace />
+    </>
   );
 }

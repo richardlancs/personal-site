@@ -9,6 +9,7 @@ import { MapGist, NextStop, StationHead, order } from "../Station";
 import Tilt from "../Tilt";
 import { IndexNote, PaperClip } from "../Decor";
 import ProjectReveal from "../ProjectReveal";
+import { IndexFace, ProjectFace, SkillsFace } from "./BoardFace";
 
 const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -136,6 +137,7 @@ export default function Projects() {
           ))}
         </ol>
         </nav>
+        <IndexFace />
         <MapGist section={section("projects")} />
       </div>
 
@@ -335,6 +337,7 @@ export default function Projects() {
                 </a>
               </p>
               </div>
+              <ProjectFace project={project} />
             </article>
           );
         })}
@@ -355,6 +358,7 @@ export default function Projects() {
             </div>
           ))}
         </div>
+        <SkillsFace />
         {/* The way on, at the row's last panel (Station puts it at the foot
             of a stop of one panel) */}
         <NextStop section={section("projects")} />
