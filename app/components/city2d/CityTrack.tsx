@@ -484,6 +484,18 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       }
       return at;
     };
+    // The sizes last seen of what the ResizeObserver watches, per look
+    // (close up, the whole board): the board's faces change every card's
+    // size as it zooms out and back, and both looks are measured at once
+    // (measureMap), so a change of look alone measures nothing again
+    let watched: HTMLElement[] = [];
+    // (a px or two either way is the rounding of a scaled board, not a change)
+    const seen = [new WeakMap<Element, number[]>(), new WeakMap<Element, number[]>()];
+    const sizeOf = (e: Element) => (e instanceof HTMLElement ? [e.offsetWidth, e.offsetHeight] : [0, 0]);
+    const moved = (a: number[] | undefined, b: number[]) => !a || Math.abs(a[0] - b[0]) > 2 || Math.abs(a[1] - b[1]) > 2;
+    const remember = (open: boolean) => {
+      for (const e of watched) seen[+open].set(e, sizeOf(e));
+    };
     const measureMap = () => {
       const x = along();
       const was = places.findIndex((p) => Math.abs(p.x - x) <= 2);
@@ -499,6 +511,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         html.setAttribute("data-measuring", "");
         html.toggleAttribute("data-overview", open);
         const out = read();
+        remember(open);
         html.toggleAttribute("data-overview", was);
         void track.offsetWidth;
         html.removeAttribute("data-measuring");
@@ -1135,15 +1148,28 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // head script's, lib/track.ts, for a page arrived at in the app too);
     // put back on leaving, for the page after it
     history.scrollRestoration = "manual";
-    measure();
-    const sizes = new ResizeObserver(() => measure());
-    sizes.observe(stage);
     // A stop that grows (its content), and a panel's words growing (fonts,
-    // pictures, a fold opened): whether it scrolls inside is asked again
-    for (const el of [...stops, ...track.querySelectorAll(".panel > *")]) sizes.observe(el);
+    // pictures, a fold opened): whether it scrolls inside is asked again;
+    // not for a change of look alone (seen)
+    watched = [stage, ...stops, ...track.querySelectorAll<HTMLElement>(".panel > *")];
+    const remeasure = () => {
+      measure();
+      remember(wide());
+    };
+    remeasure();
+    const sizes = new ResizeObserver((entries) => {
+      const look = seen[+wide()];
+      if (entries.some((e) => moved(look.get(e.target), sizeOf(e.target)))) remeasure();
+    });
+    for (const el of watched) sizes.observe(el);
     // Every listener, let go at once on unmount
     const off = new AbortController();
     const signal = off.signal;
+    // The whole board is written in the hand (--font-hand), a face the
+    // page fetches only once something shows it: fetched now, on the map,
+    // and the board measured again in it, so zooming out finds it measured
+    const hand = `400 16px ${getComputedStyle(html).getPropertyValue("--font-hand").trim()}`;
+    if (map() && !document.fonts.check(hand)) document.fonts.load(hand).then(() => !signal.aborted && map() && remeasure(), () => {});
     const passive = { passive: true, signal };
     addEventListener("scroll", onScroll, passive);
     addEventListener("wheel", onWheel, passive);

@@ -137,8 +137,10 @@ test("anchors, Back/Forward, links and focus all bring their stop on", () => {
 test("measure: the runway from the track's width, again on any resize, keeping the stop", () => {
   const src = code(read("app/components/city2d/CityTrack.tsx"));
   assert.match(src, /new ResizeObserver\(/);
-  assert.match(src, /sizes\.observe\(stage\)/);
-  assert.match(src, /for \(const el of \[\.\.\.stops, \.\.\.track\.querySelectorAll\("\.panel > \*"\)\]\) sizes\.observe\(el\)/, "a stop that grows, and a panel's words growing");
+  assert.match(src, /watched = \[stage, \.\.\.stops, \.\.\.track\.querySelectorAll<HTMLElement>\("\.panel > \*"\)\];/, "the stage, a stop that grows, and a panel's words growing");
+  assert.match(src, /for \(const el of watched\) sizes\.observe\(el\)/);
+  // (a change of the map's look alone, or a px of rounding, measures nothing again)
+  assert.match(src, /if \(entries\.some\(\(e\) => moved\(look\.get\(e\.target\), sizeOf\(e\.target\)\)\)\) remeasure\(\);/);
   assert.match(src, /run\.style\.setProperty\("--travel"/);
   assert.match(src, /glide\(offsets\[i\] \+ f \* \(offsets\[i \+ 1\] - offsets\[i\]\), true\)/, "the same place in the same stop, at once");
   assert.match(src, /html\.setAttribute\("data-track-ready", ""\)/);
@@ -183,7 +185,7 @@ test("the head script turns the journey on before the first paint, only on / wit
   assert.equal(run(844, 390).history.scrollRestoration, "manual", "the stacked page too");
   assert.equal(run(1440, 900, "/nope").history.scrollRestoration, "auto", "only on /");
   const ct = code(read("app/components/city2d/CityTrack.tsx"));
-  assert.match(ct, /history\.scrollRestoration = "manual";\s*measure\(\);/, "CityTrack too, for a page arrived at in the app");
+  assert.match(ct, /history\.scrollRestoration = "manual";\s*watched = [^;]*;\s*const remeasure = \(\) => \{\s*measure\(\);\s*remember\(wide\(\)\);\s*\};\s*remeasure\(\);/, "CityTrack too, for a page arrived at in the app");
   assert.match(ct, /history\.scrollRestoration = "auto";/, "and puts it back on leaving");
   // Opened without an anchor, the first measure moves nothing (an anchor: straight there)
   assert.match(ct, /if \(first\) \{\s*first = false;\s*if \(location\.hash\.length > 1\) toHash\(location\.hash, true\);\s*\}/);
