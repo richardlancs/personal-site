@@ -285,10 +285,19 @@ the sideways journey, phones the stacked page. Plan and history:
   a glint, its shadow under it). More contrast and forced colours: no
   pictures, plain discs and string, no corners, a plain bar.
 - The wall (4 December 2026, my words: "change the background to something
-  more fitting"): on the map only, white-painted brick behind the board
-  and the bar (`body::before`, the bar's `::before` a strip of it washed
-  62% for 4.5:1); the journey on tablets and the page on phones keep the
-  cream paper, where nothing hangs.
+  more fitting"): on the whole board only, white-painted brick behind the
+  board and the bar (`body::before`, the bar's `::before` a strip of it
+  washed for 4.5:1). Close up ("in the zoomed in form match the background
+  of the theme") the cork runs behind the bar and the stage instead, the
+  bar a pale strip of it. The journey on tablets and the page on phones
+  keep the cream paper, where nothing hangs.
+- The zoom (4 December 2026, "make the animation smoother ... both ways"):
+  the board switches between its close-up and whole-board layouts in one
+  instant at either end, and only the camera moves between them (out: the
+  layout first, the camera placed so your card stays put, then it pulls
+  back; in: it flies in over the board, the full card on landing). The
+  whole board is one layer at rest. Frame counts in
+  `docs/mindmap/photoreal.md`. The hover shadow grows with the card.
 - Your name, larger (4 December 2026, "make my main card significantly
   bigger proportionally in the zoomed out view"): `HOME_GROW` 3 (was 1.7;
   `map.css` scales Home's station to match), the board packing round it;
@@ -347,6 +356,8 @@ pencil (4 December 2026): `homeInitialJs` 207,150, `totalJs` 212,785,
 LCP on `/` 850 ms (median of 3 cold runs). The light from the front, the wall,
 your name larger, hover, the faster zoom (4 December 2026):
 `homeInitialJs` 207,685, `totalJs` 213,320, `totalCss` 17,243.
+The smoother zoom (4 December 2026): `homeInitialJs` 207,962, `totalJs`
+213,597, `totalCss` 17,326.
 
 ### Standing rules
 
