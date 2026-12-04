@@ -72,9 +72,15 @@ test("no scroll-jacking: the wheel and pointer listeners are passive, only the k
   const src = code(read("app/components/city2d/CityTrack.tsx"));
   assert.match(src, /^"use client";/);
   assert.doesNotMatch(src, /"mousewheel"|"touchmove"|"touchstart"|onTouchMove|stopPropagation|stopImmediatePropagation/);
-  // preventDefault only in the keys (PageDown/Space step a place, as the arrows do)
+  // preventDefault only in the keys (PageDown/Space step a place, as the
+  // arrows do), and on the mind map a same-page link's click (its address
+  // written by hand, so the browser's own jump to the anchor can't fight
+  // the glide): never a wheel, touch or scroll
   const keys = src.slice(src.indexOf("const onKey ="), src.indexOf("const onClick ="));
-  assert.equal((src.match(/preventDefault/g) ?? []).length, (keys.match(/preventDefault/g) ?? []).length);
+  const click = src.slice(src.indexOf("const onClick ="), src.indexOf("const onHash ="));
+  assert.equal((click.match(/preventDefault/g) ?? []).length, 1, "one, on the mind map's same-page links");
+  assert.match(click, /if \(map\(\)\) \{\s*e\.preventDefault\(\);\s*if \(url\.hash !== location\.hash\) history\.pushState/);
+  assert.equal((src.match(/preventDefault/g) ?? []).length, (keys.match(/preventDefault/g) ?? []).length + 1);
   // Every listener it adds that sees scrolling input is passive
   assert.match(src, /const passive = \{ passive: true, signal \};/);
   for (const m of src.matchAll(/addEventListener\("(scroll|wheel|pointer\w+)", \w+(, \w+)?\)/g)) assert.equal(m[2], ", passive", m[0]);
