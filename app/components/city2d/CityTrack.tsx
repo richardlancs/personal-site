@@ -133,9 +133,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     let view: { p: Pt; k: number } | null = null;
     let zoomRaf = 0;
     let opening = false;
-    // The projects' branches: each card's centre on the board, and the one shown
+    // The projects' branches: each card's box on the board, and the one shown
     const branchy = (p: Element) => p.matches("article.project");
-    const branchAt = new Map<HTMLElement, Pt>();
     const branchBox = new Map<HTMLElement, { x: number; y: number; w: number; h: number }>();
     // Where the camera looks to read a project: its card at its own size,
     // in the middle, or one taller than the room hung from just under the
@@ -351,7 +350,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // A project's branch, off the string: the camera goes out to its card
     // (the string's place stays at Projects, so a scroll goes on from there)
     const toBranch = (card: HTMLElement) => {
-      const q = branchAt.get(card);
+      const q = branchBox.get(card);
       if (!map() || !q) return;
       html.removeAttribute("data-overview");
       zoomKey?.setAttribute("aria-pressed", "false");
@@ -494,13 +493,11 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         s.style.setProperty("--wx", `${near[k].x}px`);
         s.style.setProperty("--wy", `${near[k].y}px`);
       });
-      branchAt.clear();
       branchBox.clear();
       const cardRects = cards.map((c, j) => {
         const r = { x: at[pi].x - own!.x + fan[j].x, y: at[pi].y - own!.y + fan[j].y, w: c.offsetWidth * TWIG_SCALE, h: c.offsetHeight * TWIG_SCALE };
         c.style.setProperty("--px", `${r.x - at[pi].x}px`);
         c.style.setProperty("--py", `${r.y - at[pi].y}px`);
-        branchAt.set(c, { x: r.x + r.w / 2, y: r.y + r.h / 2 });
         branchBox.set(c, r);
         return r;
       });
@@ -587,39 +584,44 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         const o = { x: b.x, y: b.y };
         const ns = "http://www.w3.org/2000/svg";
         const shapes: Element[] = [];
-        // A yarn, in one of the basket's colours (map.css: --yarn-1..8):
-        // its body in the yarn's shade, three plies wound round its middle
-        // out of step (the twist), a sheen along the top ply and loose
-        // fibres standing off it. Close up it has all of them; on the
-        // whole board, too small to see them, the body and one ply.
+        // A yarn, in one of the basket's colours (map.css: --yarn-1..8),
+        // drawn in layers (below). Close up it has all of them; on the
+        // whole board, too small to see them, its shadow, edge and body.
         const yarn = (into: Element, line: Pt[], w: number, hue: number, fine: boolean) => {
           const g = document.createElementNS(ns, "g");
           g.setAttribute("class", "yarn");
-          g.setAttribute("style", `--yarn:var(--yarn-${(hue % 8) + 1});stroke-width:${w}`);
-          const strand = (cls: string, pts: Pt[], width?: number) => {
+          g.setAttribute("style", `--yarn:var(--yarn-${(hue % 8) + 1})`);
+          const turn = w * 1.35;
+          // One layer: a class (its colour, map.css), its width (of the
+          // yarn's), how it winds (amp, turns, phase, of the yarn), how far
+          // toward the light, its opacity, and a shift (the cast shadow's)
+          const layer = (cls: string, wide: number, amp = 0, turns = 1, phase = 0, lift = 0, alpha = 1, dx = 0, dy = 0) => {
             const el = document.createElementNS(ns, "path");
-            el.setAttribute("d", pathD(pts, o));
+            el.setAttribute("d", pathD(amp || lift ? ply(line, w * amp, turn * turns, phase, w * lift) : line, { x: o.x - dx, y: o.y - dy }));
             el.setAttribute("class", cls);
-            if (width) el.setAttribute("stroke-width", `${width}`);
+            el.setAttribute("stroke-width", `${w * wide}`);
+            el.setAttribute("opacity", `${alpha}`);
             g.append(el);
           };
-          // its edge (a darker band just wider than it), its body, then each
-          // strand's groove (a dark line winding edge to edge, so the turns
-          // read as the slant of a twist) with a highlight beside it
-          strand("yarn-edge", line, w + 2.5);
-          strand("yarn-body", line);
+          // Lying on the paper, lit from the upper left as the paper is:
+          // its shadow cast down and to the right, soft (five widening,
+          // fainter bands) and darkest where it touches; then a cylinder,
+          // dark at its edges and underside, lit along its top
+          for (let k = fine ? 5 : 1; k > 0; k--) layer("yarn-cast", 0.7 + k * 0.38, 0, 1, 0, 0, 0.15 - k * 0.023, k * 1.4, k * 2.1);
+          layer("yarn-edge", 1);
+          layer("yarn-body", 0.8, 0, 1, 0, 0.06);
           if (fine) {
-            const turn = w * 1.35;
+            layer("yarn-edge", 0.32, 0, 1, 0, -0.3, 0.55);
+            layer("yarn-lit", 0.3, 0, 1, 0, 0.22, 0.5);
+            // three strands wound round it: between them a groove in the
+            // dark; on each, its rounded top lit, and a glint on the lit side
             for (const phase of [0, 2.09, 4.19]) {
-              strand("yarn-groove", ply(line, w * 0.44, turn, phase), Math.max(1, w * 0.09));
-              strand("yarn-sheen", ply(line, w * 0.38, turn, phase + 0.7), w * 0.17);
+              layer("yarn-edge", 0.1, 0.44, 1, phase);
+              layer("yarn-lit", 0.16, 0.3, 1, phase + 0.75, 0.1, 0.7);
+              layer("yarn-glint", 0.06, 0.26, 1, phase + 0.95, 0.2, 0.75);
             }
-            for (const [amp, every, at, thin] of [
-              [0.66, 4.1, 1.3, 1],
-              [0.6, 3.1, 4.1, 0.8],
-              [0.72, 6.3, 2.6, 0.7],
-            ])
-              strand("yarn-fuzz", ply(line, w * amp, turn * every, at), thin);
+            // and loose fibres off it, catching the light
+            for (let k = 0; k < 4; k++) layer("yarn-fuzz", 0.05, 0.56 + k * 0.05, 2.2 + k * 1.4, k * 1.7, 0, 0.55 - k * 0.06);
           }
           into.append(g);
         };
@@ -663,7 +665,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           if (index) {
             const from = shift(pts[showing.indexOf(index)], pi);
             let h = ropes.length;
-            for (const q of branchAt.values()) {
+            for (const r of branchBox.values()) {
+              const q = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
               const g = document.createElementNS(ns, "g");
               yarn(g, limbTo(from, shift(q, pi), 0.08), 9, h++, fine);
               shapes.push(...g.children);
@@ -674,7 +677,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       }
       whole = { p: { x: 0, y: 0 }, k: fitScale({ x: -reach.x, y: -reach.y, w: 2 * reach.x, h: 2 * reach.y }, vw * 0.96, vh * 0.82) };
       if (wide()) view = whole;
-      else if (branch && branchAt.has(branch)) view = reading(branch);
+      else if (branch && branchBox.has(branch)) view = reading(branch);
       return was;
     };
 

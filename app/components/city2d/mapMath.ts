@@ -293,16 +293,18 @@ export function resample(poly: Pt[], step: number): Pt[] {
 
 /**
  * One ply of a yarn: a strand wound round the yarn's middle, `amp` px to
- * either side, a whole turn every `period` px, started `phase` radians in.
+ * either side, a whole turn every `period` px, started `phase` radians in,
+ * and `lift` px toward the light (up and to the left).
  * Sampled ten times a turn, so it winds smoothly: the strands of a yarn,
  * laid over one another out of step, read as its twist.
  */
 const PLY_STEPS = 10;
-export function ply(poly: Pt[], amp: number, period: number, phase: number): Pt[] {
+export function ply(poly: Pt[], amp: number, period: number, phase: number, lift = 0): Pt[] {
   const p = resample(poly, period / PLY_STEPS);
   return p.map((q, i) => {
     const k = normal(p, i);
-    const o = amp * Math.sin((i / PLY_STEPS) * 2 * Math.PI + phase);
+    // (lift: that far toward the light, up and to the left, the paper's)
+    const o = amp * Math.sin((i / PLY_STEPS) * 2 * Math.PI + phase) + (k.x + k.y < 0 ? lift : -lift);
     return { x: q.x + k.x * o, y: q.y + k.y * o };
   });
 }

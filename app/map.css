@@ -125,9 +125,11 @@
 
   /* The ways (ropes between sections, branches from the name, twigs to
      the projects) are yarn, each its own colour from the basket
-     (--yarn-1..8, city.css): a darker edge, the body, the strands'
-     grooves in the dark and their highlights in the light, and loose
-     fibres off it (CityTrack: the paths). */
+     (--yarn-1..8, city.css), drawn as it lies on the paper in the
+     paper's light (from the upper left): its shadow cast down to the
+     right, a cylinder dark at the edges and underside and lit along its
+     top, three strands' grooves and their lit tops and glints, loose
+     fibres (CityTrack: the layers). */
   :root[data-map] .map-string {
     position: absolute;
     z-index: 0;
@@ -137,8 +139,8 @@
   }
 
   .map-string .yarn {
-    --deep: color-mix(in srgb, var(--yarn) 55%, var(--shadow));
-    --lit: color-mix(in srgb, var(--yarn) 62%, var(--paper));
+    --deep: color-mix(in srgb, var(--yarn) 52%, var(--shadow));
+    --lit: color-mix(in srgb, var(--yarn) 60%, var(--paper));
     fill: none;
     stroke: var(--yarn);
     stroke-linecap: round;
@@ -146,21 +148,20 @@
     transition: filter var(--t-base) var(--ease-out);
   }
 
-  .map-string :is(.yarn-edge, .yarn-groove) {
+  .map-string .yarn-cast {
+    stroke: var(--shadow);
+  }
+
+  .map-string .yarn-edge {
     stroke: var(--deep);
   }
 
-  .map-string :is(.yarn-sheen, .yarn-fuzz) {
+  .map-string :is(.yarn-lit, .yarn-fuzz) {
     stroke: var(--lit);
   }
 
-  .map-string .yarn-sheen {
-    opacity: 0.8;
-  }
-
-  .map-string .yarn-fuzz {
-    stroke-dasharray: 2 9 1 13;
-    opacity: 0.7;
+  .map-string .yarn-glint {
+    stroke: color-mix(in srgb, var(--yarn) 22%, var(--paper));
   }
 
   /* A way is a way across: a click travels it (CityTrack). Its wide,
@@ -200,7 +201,7 @@
     box-shadow: none;
   }
 
-  .map-string :is(.yarn-edge, .yarn-body) {
+  .map-string .yarn-body {
     stroke: var(--text);
   }
 
@@ -210,13 +211,13 @@
 }
 
 @media (forced-colors: active) {
-  .map-string :is(.yarn-edge, .yarn-body) {
+  .map-string .yarn-body {
     stroke: CanvasText;
   }
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
-  .map-string .yarn > :not(.yarn-edge, .yarn-body) {
+  .map-string .yarn > :not(.yarn-body) {
     display: none;
   }
 }

@@ -258,7 +258,9 @@ test("Task 12: no city behind the journey: no panorama, sky, parallax, weather o
   for (const gone of [".pano", ".band", ".track-sky", ".track-weather", "#contact::before", ".track::before", "@keyframes track-sky", "@keyframes track-hold", "@keyframes haze", "@keyframes beam", "@keyframes lights-on"]) assert.ok(!body.includes(gone), `city-track.css still has ${gone}`);
   assert.match(body, /:root\[data-track="on"\]:not\(\[data-map\]\) \.track \{\s*animation: track-move linear both;/, "the track alone rides the runway (not the mind map: its camera is CityTrack\'s)");
   const src = code(read("app/components/city2d/CityTrack.tsx"));
-  for (const gone of ["pano", "WeatherOverlay", "track-sky", "feGaussianBlur", "blur", "parallax", "trackjump", "city"]) assert.ok(!src.includes(gone), `CityTrack still has ${gone}`);
+  for (const gone of ["pano", "WeatherOverlay", "track-sky", "feGaussianBlur", "blur", "parallax", "trackjump"]) assert.ok(!src.includes(gone), `CityTrack still has ${gone}`);
+  // (the word, not the letters: "opacity" is fine)
+  assert.doesNotMatch(src, /\bcity\b/i, "CityTrack still has city");
   // (the stage holds the track, and in it the mind map's string; the map's zoom key beside it)
   assert.match(src, /<div className="track-stage">\s*<div className="track">\s*<MapString \/>\s*\{children\}\s*<\/div>/);
   const math = code(read("app/components/city2d/trackMath.ts"));
