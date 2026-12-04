@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { pageSections, type SectionId } from "../../sections/registry";
 import { focusPanel, panelOf } from "./jump";
 import MapString from "./MapString";
-import { arcTable, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, pointAt, ringAngle, ringLayout, taper, type Pt } from "./mapMath";
+import { arcTable, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, ply, pointAt, ringAngle, ringLayout, type Pt } from "./mapMath";
 import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
 
 // The horizontal journey (city-track.css): the six stations side by side,
@@ -587,42 +587,53 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         const o = { x: b.x, y: b.y };
         const ns = "http://www.w3.org/2000/svg";
         const shapes: Element[] = [];
-        // A branch: its tapered shape, and over it a dry-brush streak in
-        // the paper's colour, so it reads as a rough marker or a frayed cord
-        const draw = (line: Pt[], w0: number, w1: number, ink: number, twig: boolean) => {
-          const shape = document.createElementNS(ns, "path");
-          shape.setAttribute("d", taper(line, w0, w1, o));
-          shape.setAttribute("class", `limb ink-${ink}${twig ? " twig" : ""}`);
-          const grain = document.createElementNS(ns, "path");
-          grain.setAttribute("d", pathD(line, o));
-          grain.setAttribute("class", `grain${twig ? " twig" : ""}`);
-          shapes.push(shape, grain);
+        // A yarn, in one of the basket's colours (map.css: --yarn-1..8):
+        // its body in the yarn's shade, three plies wound round its middle
+        // out of step (the twist), a sheen along the top ply and loose
+        // fibres standing off it. Close up it has all of them; on the
+        // whole board, too small to see them, the body and one ply.
+        const yarn = (into: Element, line: Pt[], w: number, hue: number, fine: boolean) => {
+          const g = document.createElementNS(ns, "g");
+          g.setAttribute("class", "yarn");
+          g.setAttribute("style", `--yarn:var(--yarn-${(hue % 8) + 1});stroke-width:${w}`);
+          const strand = (cls: string, pts: Pt[], width?: number) => {
+            const el = document.createElementNS(ns, "path");
+            el.setAttribute("d", pathD(pts, o));
+            el.setAttribute("class", cls);
+            if (width) el.setAttribute("stroke-width", `${width}`);
+            g.append(el);
+          };
+          // its edge (a darker band just wider than it), its body, then each
+          // strand's groove (a dark line winding edge to edge, so the turns
+          // read as the slant of a twist) with a highlight beside it
+          strand("yarn-edge", line, w + 2.5);
+          strand("yarn-body", line);
+          if (fine) {
+            const turn = w * 1.35;
+            for (const phase of [0, 2.09, 4.19]) {
+              strand("yarn-groove", ply(line, w * 0.44, turn, phase), Math.max(1, w * 0.09));
+              strand("yarn-sheen", ply(line, w * 0.38, turn, phase + 0.7), w * 0.17);
+            }
+            for (const [amp, every, at, thin] of [
+              [0.66, 4.1, 1.3, 1],
+              [0.6, 3.1, 4.1, 0.8],
+              [0.72, 6.3, 2.6, 0.7],
+            ])
+              strand("yarn-fuzz", ply(line, w * amp, turn * every, at), thin);
+          }
+          into.append(g);
         };
-        // A rope: an even cord in the paper's dark, its twist a run of short
-        // light slants (a dashed stroke over it), its fibres the grain's
-        // (a branch from the name is drawn as a branch, in its ink)
-        const rope = (line: Pt[], i: number, ink?: number) => {
+        // A way (a rope between sections, a branch from the name): a yarn,
+        // with a wide, unseen band along it to point at, and its note
+        const rope = (line: Pt[], i: number, hue: number, w: number, fine: boolean) => {
           const link = document.createElementNS(ns, "g");
           link.setAttribute("class", "rope-link");
           link.setAttribute("data-rope", `${i}`);
-          // (a wide, unseen band along it, so it is easy to point at)
           const hit = document.createElementNS(ns, "path");
           hit.setAttribute("d", pathD(line, o));
           hit.setAttribute("class", "rope-hit");
           link.append(hit);
-          const before = shapes.length;
-          if (ink === undefined) {
-            const cord = document.createElementNS(ns, "path");
-            cord.setAttribute("d", taper(line, 11, 9, o));
-            cord.setAttribute("class", "rope");
-            const twist = document.createElementNS(ns, "path");
-            twist.setAttribute("d", pathD(line, o));
-            twist.setAttribute("class", "twist");
-            link.append(cord, twist);
-          } else {
-            draw(line, 24, 6, ink, false);
-            link.append(...shapes.splice(before));
-          }
+          yarn(link, line, w, hue, fine);
           // Its note: a few faint words on the paper above its middle,
           // along it and always upright (noteRopes fills them in)
           const m = Math.floor(line.length / 2);
@@ -634,7 +645,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           let turn = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
           if (turn > 90) turn -= 180;
           if (turn < -90) turn += 180;
-          const lift = ink === undefined ? 26 : 34;
+          const lift = w + 18;
           const note = document.createElementNS(ns, "text");
           note.setAttribute("class", "rope-note");
           note.setAttribute("text-anchor", "middle");
@@ -646,12 +657,18 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         const index = showing.find((p) => stopOf(p) === pi);
         for (const [group, shift] of [["branches", (q: Pt) => q], ["whole", moved]] as const) {
           shapes.length = 0;
-          ropes.forEach((r, i) => rope(limbTo(shift(r.a, r.sa), shift(r.b, r.sb), r.bend), i, r.ink));
-          limbs.forEach(({ stop }, j) => {
-            if (stop !== pi || !index) return;
+          const fine = group === "branches";
+          // (each way its own colour round the basket; a branch a thicker yarn than a rope)
+          ropes.forEach((r, i) => rope(limbTo(shift(r.a, r.sa), shift(r.b, r.sb), r.bend), i, i, r.ink === undefined ? 18 : 24, fine));
+          if (index) {
             const from = shift(pts[showing.indexOf(index)], pi);
-            for (const q of branchAt.values()) draw(limbTo(from, shift(q, pi), 0.08), 10, 3, j % 3, true);
-          });
+            let h = ropes.length;
+            for (const q of branchAt.values()) {
+              const g = document.createElementNS(ns, "g");
+              yarn(g, limbTo(from, shift(q, pi), 0.08), 9, h++, fine);
+              shapes.push(...g.children);
+            }
+          }
           svg.querySelector(`[data-string="${group}"]`)?.replaceChildren(...shapes);
         }
       }

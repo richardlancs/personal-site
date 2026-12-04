@@ -123,10 +123,11 @@
     display: inline-flex;
   }
 
-  /* The branches: marker strokes, each a closed tapered shape filled in
-     its ink (ink, bronze, teal; at night chalk, gold, cyan), a wobble at
-     its edge; its word along it in the headings' brush script, the
-     projects' names on their twigs in Fredoka */
+  /* The ways (ropes between sections, branches from the name, twigs to
+     the projects) are yarn, each its own colour from the basket
+     (--yarn-1..8, city.css): a darker edge, the body, the strands'
+     grooves in the dark and their highlights in the light, and loose
+     fibres off it (CityTrack: the paths). */
   :root[data-map] .map-string {
     position: absolute;
     z-index: 0;
@@ -135,36 +136,35 @@
     pointer-events: none;
   }
 
-  .map-string .limb {
-    fill: var(--ink-c);
-    opacity: 0.88;
+  .map-string .yarn {
+    --deep: color-mix(in srgb, var(--yarn) 55%, var(--shadow));
+    --lit: color-mix(in srgb, var(--yarn) 62%, var(--paper));
+    fill: none;
+    stroke: var(--yarn);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: filter var(--t-base) var(--ease-out);
   }
 
-  .map-string .twig {
-    opacity: 0.75;
+  .map-string :is(.yarn-edge, .yarn-groove) {
+    stroke: var(--deep);
   }
 
-  .map-string .ink-0 {
-    --ink-c: var(--text);
+  .map-string :is(.yarn-sheen, .yarn-fuzz) {
+    stroke: var(--lit);
   }
 
-  .map-string .ink-1 {
-    --ink-c: var(--accent);
+  .map-string .yarn-sheen {
+    opacity: 0.8;
   }
 
-  .map-string .ink-2 {
-    --ink-c: var(--accent-2);
+  .map-string .yarn-fuzz {
+    stroke-dasharray: 2 9 1 13;
+    opacity: 0.7;
   }
 
-  /* The ropes between sections: a cord of --muted, twisted (short light
-     slants along it) */
-  .map-string .rope {
-    fill: var(--muted);
-    opacity: 0.9;
-  }
-
-  /* A rope is a way across: a click travels it (CityTrack). Its wide,
-     unseen band takes the pointer; on hover it warms a touch */
+  /* A way is a way across: a click travels it (CityTrack). Its wide,
+     unseen band takes the pointer; on hover the yarn brightens */
   .map-string .rope-hit {
     fill: none;
     stroke: transparent;
@@ -173,14 +173,9 @@
     cursor: pointer;
   }
 
-  .map-string :is(.rope, .limb, .rope-note) {
-    transition: fill var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease-out);
-  }
-
   @media (hover: hover) {
-    .map-string .rope-link:hover :is(.rope, .limb) {
-      fill: var(--accent-2);
-      opacity: 1;
+    .map-string .rope-link:hover .yarn {
+      filter: brightness(1.25) saturate(1.3);
     }
 
     .map-string .rope-link:hover .rope-note {
@@ -194,68 +189,35 @@
     fill: var(--text);
     font: 600 1.375rem/1 var(--font-display);
     opacity: 0.16;
-  }
-
-  .map-string .twist {
-    fill: none;
-    stroke: var(--paper);
-    stroke-width: 9;
-    stroke-dasharray: 2 5;
-    opacity: 0.45;
-  }
-
-  .map-string .grain {
-    fill: none;
-    stroke: var(--paper);
-    stroke-width: 5;
-    stroke-linecap: round;
-    stroke-dasharray: 1 7 3 4 1 11 2 5;
-    opacity: 0.55;
-  }
-
-  .map-string .grain.twig {
-    stroke-width: 2;
-    stroke-dasharray: 1 5 2 7;
+    transition: opacity var(--t-base) var(--ease-out);
   }
 }
 
-/* More contrast: every branch and word in the text's colour, no wobble;
-   forced colours, the system's */
+/* More contrast: each yarn a plain line in the text's colour; forced
+   colours, the system's */
 @media (prefers-contrast: more) {
   :root[data-map][data-track] .track [data-here] {
     box-shadow: none;
   }
 
-  .map-string .limb {
-    --ink-c: var(--text);
-    opacity: 1;
-  }
-
-  .map-string .rope {
-    fill: var(--text);
-    opacity: 1;
+  .map-string :is(.yarn-edge, .yarn-body) {
+    stroke: var(--text);
   }
 
   .map-string .rope-note {
     opacity: 0.75;
   }
-
-  .map-string :is(.grain, .twist) {
-    display: none;
-  }
 }
 
 @media (forced-colors: active) {
-  .map-string :is(.grain, .twist) {
+  .map-string :is(.yarn-edge, .yarn-body) {
+    stroke: CanvasText;
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .map-string .yarn > :not(.yarn-edge, .yarn-body) {
     display: none;
-  }
-
-  .map-string .limb {
-    --ink-c: CanvasText;
-  }
-
-  .map-string .rope {
-    fill: CanvasText;
   }
 }
 
@@ -310,44 +272,5 @@
     --tint: var(--panel);
   }
 
-
-  /* The whole board: the stations drawn in close (CityTrack: --wx, --wy),
-     their branches redrawn to match; back apart as you zoom in */
-  :root[data-map][data-track] .track > .station {
-    transition: translate var(--t-morph) var(--ease-in-out), scale var(--t-morph) var(--ease-in-out);
-  }
-
-  :root[data-map][data-overview] .track > .station {
-    translate: var(--wx, 0) var(--wy, 0);
-  }
-
-  /* ...and Home, your name, larger there, round its centre (CityTrack:
-     HOME_GROW); its own size again close up */
-  :root[data-map][data-overview] .track > #home.station {
-    scale: 1.7;
-  }
-
-  .map-string [data-string] {
-    transition: opacity var(--t-slow) var(--ease-out);
-  }
-
-  :root[data-map]:not([data-overview]) .map-string [data-string="whole"],
-  :root[data-map][data-overview] .map-string [data-string="branches"] {
-    opacity: 0;
-  }
-
-  :root[data-map][data-still="on"] :is(.track > .station, .map-string [data-string]) {
-    transition: none;
-  }
-
-  /* On a project's branch, the way back: a key at the stage's top left */
-  :root[data-map][data-branch] .map-back {
-    position: absolute;
-    top: var(--stop-top);
-    left: calc(var(--peek) / 2);
-    z-index: 5;
-    display: inline-flex;
-    --tint: var(--panel);
-  }
 }
 

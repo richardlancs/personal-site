@@ -281,3 +281,28 @@ export function taper(poly: Pt[], w0: number, w1: number, origin: Pt = { x: 0, y
     });
   return `${pathD(side(1), origin)} ${pathD(side(-1).reverse(), origin).replace("M", "L")} Z`;
 }
+
+/** Points along a polyline, `step` px apart (its ends kept) */
+export function resample(poly: Pt[], step: number): Pt[] {
+  if (poly.length < 2) return poly;
+  const table = arcTable(poly);
+  const length = table[table.length - 1];
+  const n = Math.max(1, Math.round(length / step));
+  return Array.from({ length: n + 1 }, (_, i) => pointAt(poly, table, (length * i) / n));
+}
+
+/**
+ * One ply of a yarn: a strand wound round the yarn's middle, `amp` px to
+ * either side, a whole turn every `period` px, started `phase` radians in.
+ * Sampled ten times a turn, so it winds smoothly: the strands of a yarn,
+ * laid over one another out of step, read as its twist.
+ */
+const PLY_STEPS = 10;
+export function ply(poly: Pt[], amp: number, period: number, phase: number): Pt[] {
+  const p = resample(poly, period / PLY_STEPS);
+  return p.map((q, i) => {
+    const k = normal(p, i);
+    const o = amp * Math.sin((i / PLY_STEPS) * 2 * Math.PI + phase);
+    return { x: q.x + k.x * o, y: q.y + k.y * o };
+  });
+}
