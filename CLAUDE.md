@@ -301,6 +301,10 @@ the sideways journey, phones the stacked page. Plan and history:
   lifted corner and the corner's shadow with it. A card grows from its
   board face into the full card once the camera lands (the content fading
   in), and shrinks back before the camera pulls away; still view cuts.
+  The board is never held as one pre-drawn layer (4 December 2026: on a
+  large retina screen it outgrew the GPU's tiles and showed unpainted);
+  `docs/ui/scripts/board-zoom.mjs` checks every way in and out (31 of
+  them, three sizes, DPR 1 and 2, software and GPU) leaves it whole.
 - Your name, larger (4 December 2026, "make my main card significantly
   bigger proportionally in the zoomed out view"): `HOME_GROW` 3 (was 1.7;
   `map.css` scales Home's station to match), the board packing round it;
@@ -363,6 +367,8 @@ The smoother zoom (4 December 2026): `homeInitialJs` 207,962, `totalJs`
 213,597, `totalCss` 17,326.
 The cards growing into themselves (4 December 2026, JS raised to 208,400
 at my word): `homeInitialJs` 208,255, `totalJs` 213,890, `totalCss` 17,368.
+The board always painted (4 December 2026): `homeInitialJs` 208,296,
+`totalJs` 213,931, `totalCss` 17,396.
 
 ### Standing rules
 
@@ -752,6 +758,8 @@ The scripts and what they measure:
   keys' states and press. `palette-contrast.mjs`: every paper's pairs,
   the texture's extremes included. `resume-viewer.mjs`: the résumé
   dialog. `weather-display.mjs`: the time and weather display.
+- `docs/ui/scripts/board-zoom.mjs`: every way into and out of the
+  whole board, checked painted and settled.
 - `docs/city/scripts/bar-fit.mjs`: the bar's height at every width against
   a baseline (`docs/city/bar-baseline.json`, or a newer run's output).
 
