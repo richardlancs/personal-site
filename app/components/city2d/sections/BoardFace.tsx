@@ -36,25 +36,23 @@ export function HomeFace() {
   );
 }
 
-// About: its first heading and first point
+// About: its first point
 export function AboutFace() {
-  const first = about[0];
   return (
     <Face kind="about">
-      <span className="board-label">{first.heading}</span>
-      <span className="board-line board-mark">{first.points[0]}</span>
+      <span className="board-mark">{about[0].points[0]}</span>
     </Face>
   );
 }
 
-// The projects' index: every title, numbered
+// The projects' index: every title
 export function IndexFace() {
   return (
     <Face kind="index">
       <ol>
         {projects.map((project, i) => (
           <li key={project.title} className={i === 0 ? "board-mark" : undefined}>
-            <span>{String(i + 1).padStart(2, "0")}</span> {project.title}
+            {project.title}
           </li>
         ))}
       </ol>
@@ -62,16 +60,13 @@ export function IndexFace() {
   );
 }
 
-// Skills: each group's tools, typed
+// Skills: the first group (the languages) and its tools, typed
 export function SkillsFace() {
+  const group = skillGroups[0];
   return (
     <Face kind="skills">
-      {skillGroups.map((group, i) => (
-        <span key={group.category} className="board-typed">
-          <span className={`board-label${i === 0 ? " board-mark" : ""}`}>{group.category}</span>
-          {group.skills.join(", ")}
-        </span>
-      ))}
+      <span className="board-label board-mark">{group.category}</span>
+      <span className="board-typed">{group.skills.join(", ")}</span>
     </Face>
   );
 }
@@ -97,18 +92,14 @@ export function ProjectFace({ project }: { project: Project }) {
   );
 }
 
-// Background: each entry a slip with its dates, joined by short lines
+// Background: each entry a slip, its start and its role, joined by short lines
 export function ExperienceFace() {
   return (
     <Face kind="slips">
       {sortNewestFirst(experience).map((entry, i) => (
         <span key={`${entry.role}-${entry.organization}`} className="board-slip">
-          <span className="board-typed">
-            {entry.startDate}
-            {entry.endDate && ` – ${entry.endDate}`}
-          </span>
+          <span className="board-typed">{entry.startDate}</span>
           <span className={`board-role${i === 0 ? " board-mark" : ""}`}>{entry.role}</span>
-          {entry.organization}
         </span>
       ))}
     </Face>
@@ -137,13 +128,12 @@ export function InterestsFace() {
   );
 }
 
-// Contact: a business card, the name, the email and the ways to reach me
+// Contact: a business card, the name and the email
 export function ContactFace() {
   return (
     <Face kind="card">
       <span className="board-role">{profile.name}</span>
       <span className="board-mark">{profile.emails[0].address}</span>
-      <span className="board-typed">GitHub · LinkedIn · Résumé</span>
     </Face>
   );
 }

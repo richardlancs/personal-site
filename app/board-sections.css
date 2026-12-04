@@ -37,13 +37,15 @@
     white-space: nowrap;
   }
 
+  /* Every word at 1.7 --u at the least (12px on screen down to 1024
+     wide): one or two large lines a card */
   :root[data-map][data-overview] .track .board-face {
     display: grid;
     align-content: start;
-    gap: 0.5em;
-    width: 12em;
-    padding: 2.5em 1em 4em;
-    font: 400 var(--u) / 1.3 var(--font-text);
+    gap: 0.3em;
+    width: 7.5em;
+    padding: 1.5em 0.6em 2.4em;
+    font: 400 calc(1.7 * var(--u)) / 1.2 var(--font-text);
     color: var(--text);
     overflow-wrap: anywhere;
     pointer-events: none;
@@ -65,17 +67,16 @@
   }
 
   .board-hand {
-    font: 600 1.6em/1.1 var(--font-hand);
+    font: 600 1.15em/1.05 var(--font-hand);
     text-align: center;
   }
 
-  /* Home: the subject's sheet (drawn 1.7 times on the board) */
-  .board-home {
-    justify-items: start;
-  }
-
+  /* Home: the subject's sheet (drawn 1.7 times on the board, so its own
+     words at --u) */
   :root[data-map][data-overview] .track .board-home {
+    justify-items: start;
     width: auto;
+    font-size: var(--u);
   }
 
   .board-name {
@@ -88,72 +89,60 @@
     border-top: 1px solid var(--line);
   }
 
-  .board-line {
-    font-size: 1.15em;
-  }
-
   .board-index li {
-    padding: 0.2em 0;
+    padding: 0.1em 0;
     border-bottom: 1px solid var(--line);
-    font-size: 1.15em;
-  }
-
-  .board-index li span {
-    color: var(--muted);
-    font-size: 0.75em;
   }
 
   :root[data-map][data-overview] .track .board-skills {
-    width: 15em;
+    width: 8.5em;
   }
 
   /* A project: a photo print, its title written under it */
   :root[data-map][data-overview] .track .board-print {
-    width: 13em;
     justify-items: center;
   }
 
   .board-print img {
     width: 100%;
     height: auto;
-    padding: 0.5em;
+    padding: 0.3em;
     border: 1px solid var(--line);
     background: var(--panel);
-    box-shadow: 0 0.3em 0.7em -0.3em color-mix(in srgb, var(--shadow) 45%, transparent);
+    box-shadow: 0 0.2em 0.4em -0.2em color-mix(in srgb, var(--shadow) 45%, transparent);
   }
 
   .board-print img[data-tall] {
     width: 55%;
   }
 
-  /* Background: three slips side by side, joined by short drawn lines */
+  /* Background: three slips down a line, joined by short drawn lines */
   :root[data-map][data-overview] .track .board-slips {
-    grid-template-columns: repeat(3, 9em);
-    gap: 1.25em;
-    width: auto;
+    gap: 0.6em;
+    width: 8.5em;
   }
 
   .board-slip {
     position: relative;
     display: grid;
-    padding: 0.6em 0.8em;
+    padding: 0.3em 0.5em;
     border: 1px solid var(--line);
     background: var(--panel);
     rotate: -1deg;
   }
 
   .board-slip:nth-child(2) {
-    margin-top: 1em;
+    margin-left: 0.6em;
     rotate: 1.5deg;
   }
 
   .board-slip + .board-slip::before {
     content: "";
     position: absolute;
-    top: 1.5em;
-    right: 100%;
-    width: 1.25em;
-    border-top: 0.15em dashed var(--accent-2);
+    bottom: 100%;
+    left: 1em;
+    height: 0.6em;
+    border-left: 0.1em dashed var(--accent-2);
   }
 
   /* Interests: loose polaroids, spilling past the card */
@@ -162,7 +151,7 @@
   }
 
   :root[data-map][data-overview] .track .board-loose {
-    grid-template-columns: repeat(3, 6.5em);
+    grid-template-columns: repeat(3, 4.6em);
     width: auto;
     gap: 0;
     padding-inline: 0;
@@ -170,25 +159,25 @@
 
   .board-polaroid {
     display: grid;
-    gap: 0.3em;
-    margin: 0 -0.75em;
-    padding: 0.4em 0.4em 0.5em;
+    gap: 0.2em;
+    margin: 0 -0.45em;
+    padding: 0.25em 0.25em 0.3em;
     border: 1px solid var(--line);
     background: var(--panel);
     rotate: var(--tilt);
-    box-shadow: 0 0.3em 0.7em -0.3em color-mix(in srgb, var(--shadow) 45%, transparent);
+    box-shadow: 0 0.2em 0.4em -0.2em color-mix(in srgb, var(--shadow) 45%, transparent);
   }
 
   .board-polaroid:nth-child(2) {
-    translate: 0 1.25em;
+    translate: 0 0.75em;
   }
 
   .board-polaroid:first-child {
-    translate: -1.5em -0.5em;
+    translate: -0.9em -0.3em;
   }
 
   .board-polaroid:last-child {
-    translate: 1.75em 0.25em;
+    translate: 1em 0.15em;
   }
 
   .board-photo {
@@ -201,12 +190,8 @@
     object-fit: cover;
   }
 
-  .board-loose .board-hand {
-    font-size: 1.3em;
-  }
-
   /* Contact: a business card */
-  .board-card .board-role {
-    font-size: 1.4em;
+  :root[data-map][data-overview] .track .board-card {
+    width: auto;
   }
 }
