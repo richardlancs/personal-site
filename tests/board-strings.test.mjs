@@ -69,7 +69,9 @@ test("the board's drawing: red thread from the hub, under your name, photographe
   assert.match(svg, /className="map-board" aria-hidden="true"/);
   assert.match(css, /:root\[data-map\] \.map-board \{[^}]*z-index: 40;/, "the pins over the cards");
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track > \.station\[id\] \{\s*z-index: var\(--sz, 1\);/, "the cards layered");
-  assert.match(css, /--thread: calc\(2\.4px \/ var\(--wk, 1\)\);[^}]*stroke: var\(--board-string\);\s*stroke-width: var\(--thread\);/, "red thread, one thin weight on screen");
+  assert.match(css, /--thread: calc\(var\(--thread-w, 2\.4px\) \/ var\(--wk, 1\)\);[^}]*stroke: var\(--board-string\);\s*stroke-width: var\(--thread\);/, "red thread, one thin weight on screen");
+  assert.match(css, /\.map-string \{\s*--thread-w: 5px;/, "twice as thick close up");
+  assert.match(css, /\.map-string \.rope-link:hover :is\(\.board-line, \.board-twist, \.board-glint\) \{\s*filter: brightness\(1\.25\) saturate\(1\.3\);/, "a way pointed at brightens");
   assert.match(track, /const thread = \(d: string\) => \[el\("path", \{ class: "board-line", d \}\), el\("path", \{ class: "board-twist", d \}\), el\("path", \{ class: "board-glint", d \}\)\]/, "its core, its twist, its glint");
   assert.match(track, /"data-card": w\.i/, "each string a way to its card");
   assert.match(track, /all\.slice\(1\)\.map\(\(z, j\) => \{\s*const \[p, q\] = \[hub\.pin, pin\.get\(z\)!\.pin\]/, "every string from your name's pin");

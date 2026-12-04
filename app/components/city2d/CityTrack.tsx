@@ -4,8 +4,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { pageSections, type SectionId } from "../../sections/registry";
 import { focusPanel, panelOf } from "./jump";
 import MapString from "./MapString";
-import { arcTable, boardAngle, boardLayout, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, pointAt, ringAngle, ringLayout, stringLayer, type Box, type Piece, type Pt, type Rect } from "./mapMath";
-import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
+import { arcTable, boardAngle, boardLayout, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, pointAt, ringAngle, ringLayout, stringLayer, zoomPath, type Box, type Piece, type Pt, type Rect } from "./mapMath";
+import { GLIDE_MS, glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
 
 // The horizontal journey (city-track.css): the six stations side by side,
 // one long sheet you travel along. The page still scrolls down, as any page does
@@ -102,6 +102,9 @@ const PIN_COLOURS = ["red", "blue", "yellow", "green"];
 const HOME_GROW = 3;
 // (a card growing into its full self, or shrinking into its face: city.css --t-morph)
 const MORPH_MS = 460;
+// (a camera move's length per screen of its way: mapMath's zoomPath S, d3's
+// 1000·ρ/√2 ms a unit eased down so the board's long ways stay within the glides' cap)
+const ZOOM_MS = 520;
 // (how far a rope between two sections bows)
 const ROPE_SAG = 0.1;
 // (room above a project's card for the bar and the way back)
@@ -202,7 +205,9 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const dx = (a.left + fx * a.width - b.left - fx * b.width) / k;
       const dy = (a.top + fy * a.height - b.top - fy * b.height) / k;
       // (coming in, easing out to rest; going out, gathering speed into the flight)
-      const how = fade ? { duration: MORPH_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } : { duration: MORPH_MS * 0.6, easing: "cubic-bezier(0.4, 0, 1, 1)" };
+      // (in and out of rest, as the camera is: sine in and out, so its
+      // speed is nil where it hands on to the camera or takes over from it)
+      const how = { duration: fade ? MORPH_MS : MORPH_MS * 0.7, easing: "cubic-bezier(0.37, 0, 0.63, 1)" };
       const go = card.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width}, ${a.height / b.height})` }, { transform: "none" }], how);
       if (fade) for (const c of card.children) c.animate([{ opacity: 0 }, { opacity: 1 }], how);
       return go;
@@ -391,11 +396,15 @@ export default function CityTrack({ children }: { children: ReactNode }) {
 
     // A zoom from the camera now to `to` (null: back to the string, at
     // reading size): eased, the scale on a log scale; a cut in still view
-    const zoomTo = (to: { p: Pt; k: number } | null, ms = 560, then?: () => void) => {
+    // along van Wijk and Nuij's path (mapMath: zoomPath), eased in and out
+    // (glideEase), as long as the way is (ZOOM_MS: per screen of it, within
+    // the glides' 0.6 to 1.6 s)
+    const zoomTo = (to: { p: Pt; k: number } | null, ms?: number, then?: () => void) => {
       cancelAnimationFrame(zoomRaf);
       zoomRaf = 0;
       const from = cam();
-      const end = () => to ?? { p: pointAt(poly, table, along()), k: 1 };
+      const path = zoomPath(from, to ?? { p: pointAt(poly, table, along()), k: 1 }, vw);
+      ms ??= Math.round(Math.min(GLIDE_MS.max, Math.max(GLIDE_MS.min + 100, path.S * ZOOM_MS)));
       const done = () => {
         zoomRaf = 0;
         opening = false;
@@ -408,8 +417,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const t0 = performance.now();
       const step = (t: number) => {
         const u = glideEase((t - t0) / ms);
-        const e = end();
-        view = { p: { x: from.p.x + (e.p.x - from.p.x) * u, y: from.p.y + (e.p.y - from.p.y) * u }, k: from.k * (e.k / from.k) ** u };
+        view = path.at(u);
         frame();
         if (u < 1) zoomRaf = requestAnimationFrame(step);
         else done();
@@ -428,7 +436,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       turns++;
       entering = true;
       const goal = to ?? { p: pointAt(poly, table, along()), k: 1 };
-      zoomTo(toWhole(goal, card), 560, () =>
+      zoomTo(toWhole(goal, card), undefined, () =>
         morph(card, () => {
           entering = false;
           snap(() => html.removeAttribute("data-overview"));
@@ -552,7 +560,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const t0 = performance.now();
       const step = (t: number) => {
         const u = Math.min(1, (t - t0) / ms);
-        const e = glideOn(u);
+        const e = glideEase(u);
         view = { p: pointAt(path, lengths, length * e), k: from.k * (1 / from.k) ** e };
         frame();
         if (u < 1) zoomRaf = requestAnimationFrame(step);
@@ -1081,7 +1089,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
             // The opening: the whole board, then in to Home
             opening = true;
             view = whole;
-            setTimeout(() => opening && zoomTo(null, 1400), 350);
+            setTimeout(() => opening && zoomTo(null), 350);
           }
         } else if (was >= 0 && places[was]) glide(places[was].x, true);
         now = -1;

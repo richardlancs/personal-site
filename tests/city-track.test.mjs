@@ -336,12 +336,14 @@ test("Task 11: every jump glides, sub-linearly longer for a longer way, capped",
   assert.equal(glideEase(1), 1, "lands exactly");
   assert.equal(glideEase(-1), 0);
   assert.equal(glideEase(2), 1);
-  assert.equal(glideEase(0.5), 0.5);
+  assert.ok(Math.abs(glideEase(0.5) - 0.5) < 1e-12, "halfway at half time");
   for (let t = 0; t < 1; t += 0.05) assert.ok(glideEase(t + 0.05) >= glideEase(t) && glideOn(t + 0.05) >= glideOn(t), "never back");
   // Sent on while under way (a key held): no gentle start again
   assert.equal(glideOn(0), 0);
   assert.equal(glideOn(1), 1);
-  assert.ok(glideOn(0.1) > 0.25 && glideEase(0.1) < 0.01);
+  // sine in and out: a gentle start, at most half the cubic's speed midway
+  assert.ok(glideOn(0.1) > 0.25 && glideEase(0.1) < 0.03);
+  assert.ok(glideEase(0.55) - glideEase(0.45) < 0.16, "never rushing through the middle");
   assert.match(code(read("app/components/city2d/CityTrack.tsx")), /const ease = glideRaf \? glideOn : glideEase;/);
 });
 
@@ -380,7 +382,7 @@ test("the map's zoom moves the camera alone: the board changes looks at once, be
   // out: the whole look at once, the camera put where it showed the card you were at
   assert.match(src, /morph\(card, \(\) => \{\s*snap\(\(\) => html\.setAttribute\("data-overview", ""\)\);[\s\S]{0,200}view = toWhole\(from, card\);\s*frame\(\);\s*\}\);[\s\S]{0,120}shrink\.finished\.then\(\(\) => mine === turns && wide\(\) && zoomTo\(whole\)/, "the card shrinks into its face, then the camera goes out");
   // in: the camera goes in over the whole board, which takes its close look on landing
-  assert.match(src, /zoomTo\(toWhole\(goal, card\), 560, \(\) =>\s*morph\(card, \(\) => \{\s*entering = false;\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
+  assert.match(src, /zoomTo\(toWhole\(goal, card\), undefined, \(\) =>\s*morph\(card, \(\) => \{\s*entering = false;\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
   // the key during a zoom in turns it back; the map turning off lets the key go; a project's address is its own on landing
   assert.match(src, /if \(t\.closest\?\.\("\.map-zoom"\)\) return overview\(entering \|\| !wide\(\)\);/);
   assert.match(src, /if \(map\(\) && open && entering && wide\(\)\) \{[\s\S]{0,160}return zoomTo\(whole\);/);
@@ -400,4 +402,30 @@ test("the map's zoom moves the camera alone: the board changes looks at once, be
   const map = read("app/map.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(map, /:root\[data-map\]\[data-track\] \.track \{[^}]*will-change: auto;/);
   assert.doesNotMatch(map, /will-change: transform/);
+});
+
+test("the camera goes van Wijk and Nuij's way: out, across and in on one curve, eased, as long as the way is", async () => {
+  const { zoomPath } = await import("../app/components/city2d/mapMath.ts");
+  const a = { p: { x: 0, y: 0 }, k: 1 };
+  const b = { p: { x: 3000, y: 1200 }, k: 0.12 };
+  const z = zoomPath(a, b, 1440);
+  const close = (u, v) => Math.abs(u.p.x - v.p.x) < 0.5 && Math.abs(u.p.y - v.p.y) < 0.5 && Math.abs(u.k - v.k) < 1e-6;
+  assert.ok(close(z.at(0), a) && close(z.at(1), b), "from where it is to where it goes");
+  assert.ok(z.S > 0, "a length to time it by");
+  // the scale only ever falls going out (no overshoot), and the way back is the same way
+  let k = 1;
+  for (let u = 0.05; u <= 1; u += 0.05) {
+    assert.ok(z.at(u).k <= k + 1e-9);
+    k = z.at(u).k;
+  }
+  const back = zoomPath(b, a, 1440);
+  assert.ok(Math.abs(back.S - z.S) < 1e-9);
+  // a zoom on the spot is just a zoom
+  const still = zoomPath(a, { p: a.p, k: 0.5 }, 1440);
+  assert.ok(close(still.at(1), { p: a.p, k: 0.5 }));
+  const src = code(read("app/components/city2d/CityTrack.tsx"));
+  assert.match(src, /const path = zoomPath\(from, to \?\? \{ p: pointAt\(poly, table, along\(\)\), k: 1 \}, vw\);/);
+  assert.match(src, /ms \?\?= Math\.round\(Math\.min\(GLIDE_MS\.max, Math\.max\(GLIDE_MS\.min \+ 100, path\.S \* ZOOM_MS\)\)\);/, "within the glides' caps");
+  assert.match(src, /const u = glideEase\(\(t - t0\) \/ ms\);\s*view = path\.at\(u\);/);
+  assert.match(src, /easing: "cubic-bezier\(0\.37, 0, 0\.63, 1\)"/, "the card's morph eased as the camera, so no jolt where one hands on to the other");
 });

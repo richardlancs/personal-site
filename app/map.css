@@ -160,7 +160,7 @@
 
   @media (hover: hover) {
     .map-string .rope-link:hover .rope-note {
-      opacity: 0.85;
+      opacity: 1;
     }
   }
 
@@ -303,7 +303,7 @@
      left, the lit side (.board-glint); its shadow following it down and
      to the right, a tight dark one and a soft wide one (.board-shade) */
   :is(.map-string, .map-board) :is(.board-line, .board-shade, .board-twist, .board-glint) {
-    --thread: calc(2.4px / var(--wk, 1));
+    --thread: calc(var(--thread-w, 2.4px) / var(--wk, 1));
     fill: none;
     stroke: var(--board-string);
     stroke-width: var(--thread);
@@ -355,9 +355,21 @@
     fill: var(--accent-2);
   }
 
+  /* Close up the thread is read beside full-size cards: twice as thick
+     (on the whole board, a screen's 2.4 px). A way pointed at (close up:
+     a rope or a twig) brightens as the old string did, a quarter thicker, and
+     where it takes you is plain; a click travels it */
+  .map-string {
+    --thread-w: 5px;
+  }
+
   @media (hover: hover) {
     :is(.map-string, .map-board) .rope-link:hover :is(.board-line, .board-twist, .board-glint) {
-      --thread: calc(3.5px / var(--wk, 1));
+      --thread: calc(var(--thread-w, 2.4px) * 1.3 / var(--wk, 1));
+    }
+
+    .map-string .rope-link:hover :is(.board-line, .board-twist, .board-glint) {
+      filter: brightness(1.25) saturate(1.3);
     }
   }
 

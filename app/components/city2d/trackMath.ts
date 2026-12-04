@@ -97,10 +97,10 @@ export function glideMs(d: number, vw: number): number {
   return Math.round(Math.min(GLIDE_MS.max, Math.max(GLIDE_MS.min, GLIDE_MS.perScreen * Math.sqrt(screens))));
 }
 
-/** The glide's easing, t from 0 to 1: a gentle start and a soft landing (cubic in and out, near city.css's --ease-in-out), exactly 0 and 1 at the ends */
+/** The glide's easing, t from 0 to 1, every move of the camera's: a gentle start and a soft landing (sine in and out: no sudden start or stop, and at its fastest half the cubic's speed, so a long move never rushes through its middle), exactly 0 and 1 at the ends */
 export function glideEase(t: number): number {
   const u = Math.min(Math.max(t, 0), 1);
-  return u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+  return u <= 0 ? 0 : u >= 1 ? 1 : (1 - Math.cos(Math.PI * u)) / 2;
 }
 
 /** A glide sent on to a new place while it is under way (a key held, pressed again): no gentle start, it carries straight on and lands softly (cubic out) */
