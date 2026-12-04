@@ -305,6 +305,13 @@ the sideways journey, phones the stacked page. Plan and history:
   large retina screen it outgrew the GPU's tiles and showed unpainted);
   `docs/ui/scripts/board-zoom.mjs` checks every way in and out (31 of
   them, three sizes, DPR 1 and 2, software and GPU) leaves it whole.
+- Close up is the same board walked up to (4 December 2026, "change the
+  zoomed in map to match the zoomed out one"): the brick wall behind the
+  bar in both views, the framed cork sized to the close-up layout (cork
+  and frame at the board's own scale, so they grow as you zoom), the pool
+  of light centred on your card, the same pins (a little larger) and
+  thread, and the notes of About, Background, Interests and Contact off
+  each card's side near its foot (Projects' only on the whole board).
 - Your name, larger (4 December 2026, "make my main card significantly
   bigger proportionally in the zoomed out view"): `HOME_GROW` 3 (was 1.7;
   `map.css` scales Home's station to match), the board packing round it;
@@ -369,6 +376,8 @@ The cards growing into themselves (4 December 2026, JS raised to 208,400
 at my word): `homeInitialJs` 208,255, `totalJs` 213,890, `totalCss` 17,368.
 The board always painted (4 December 2026): `homeInitialJs` 208,296,
 `totalJs` 213,931, `totalCss` 17,396.
+Close up as the same board (4 December 2026): `homeInitialJs` 208,339,
+`totalJs` 213,974, `totalCss` 17,450.
 
 ### Standing rules
 
