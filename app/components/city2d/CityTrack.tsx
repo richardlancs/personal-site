@@ -87,8 +87,8 @@ const HUB_R = 10;
 const PIN_IN = 16;
 const BOARD_SAG = 0.025;
 // (close up: a pin's and the hub's radius, its centre this far into its card's top, in board px)
-const PIN_CLOSE = 7;
-const HUB_CLOSE = 10;
+const PIN_CLOSE = 10;
+const HUB_CLOSE = 14;
 const PIN_TOP = 14;
 // (a pin's picture, public/board/pin-*.webp: its side, in head radii, and
 // its head's centre, of its side; the colours by turn, the hub's apart)
@@ -719,6 +719,11 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       // whole board, under the cards; a twig off Projects to each project;
       // a pin in each card's top, your name's the hub
       const b = bounds([...stops.map((_, k) => ({ ...at[k], ...close.boxes[k] })), ...cardRects], 80);
+      // (close up, the board under it all: map.css's ground, --close-*)
+      {
+        const g = bounds([...stops.map((_, k) => ({ ...at[k], ...close.boxes[k] })), ...cardRects], 900);
+        for (const [v, n] of [["x", g.x], ["y", g.y], ["w", g.w], ["h", g.h]] as const) track.style.setProperty(`--close-${v}`, `${Math.round(n)}px`);
+      }
       const ns = "http://www.w3.org/2000/svg";
       const el = (tag: string, a: Record<string, string | number>, kids: Element[] = []) => {
         const e = document.createElementNS(ns, tag);

@@ -60,9 +60,12 @@ export function NextStop({ section }: { section: Section }) {
 // card's corner: the section's number and a few hand-written words
 // (metadata.ts: note), large enough to read zoomed out. Hidden everywhere
 // else, and from assistive technology (the card's own words are there)
-export function MapGist({ section }: { section: Section }) {
+// Close up the card is a pane that scrolls inside (its note would be cut
+// off at its edge), so a second note hangs beside it off the same corner
+// (`close`, map.css/board.css: .map-gist-close)
+export function MapGist({ section, close }: { section: Section; close?: boolean }) {
   return (
-    <div className="map-gist" aria-hidden="true">
+    <div className={close ? "map-gist map-gist-close" : "map-gist"} aria-hidden="true">
       <span className="map-gist-num">#{Number(sectionNumber(section))}</span>
       {sectionWords[section.id].note}
     </div>
@@ -85,6 +88,7 @@ export default function Station({ section, heading, row, decor, children }: { se
           {id !== "home" && <MapGist section={section} />}
         </div>
       )}
+      {id !== "home" && !row && <MapGist section={section} close />}
     </section>
   );
 }

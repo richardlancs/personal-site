@@ -19,10 +19,16 @@ const contrast = (a, b) => {
   return (l1 + 0.05) / (l2 + 0.05);
 };
 
-test("close up, the stage's ground is cork, still as you travel, giving way to the framed board", () => {
-  assert.match(css, /:root\[data-map\] \.track-stage::before \{[^}]*position: absolute;[^}]*inset: 0;[^}]*var\(--cork-photo\)[^;]*var\(--cork\);/);
-  assert.match(css, /:root\[data-map\]\[data-overview\] \.track-stage::before \{\s*opacity: 0;/);
-  assert.match(css, /prefers-contrast: more\), \(forced-colors: active\)[\s\S]*:is\(\.track, \.track-stage, \.track \.panel\)::before,\s*:root\[data-map\] \.track :is\(> \.station, \.panel\)::after \{\s*display: none;/, "no cork, no corner photos");
+test("close up is the same board walked up to: the framed cork under the cards, the wall behind the bar, the lamp's pool round the card you're at", () => {
+  // the ground is the board's in both looks, sized to what lies on it (close up --close-*, the whole board --board-*)
+  assert.match(css, /:root\[data-map\] \.track \{\s*--gx: var\(--close-x[^}]*\}\s*:root\[data-map\]\[data-overview\] \.track \{\s*--gx: var\(--board-x/);
+  assert.match(css, /:root\[data-map\] \.track::before \{[^}]*top: calc\(var\(--gy\) - var\(--pad\)\);[^}]*border-image: var\(--frame-photo\)[^}]*background: var\(--cork-photo\) 0 0 \/ 1024px 1024px, var\(--cork\);/);
+  assert.doesNotMatch(css, /\.track-stage::before \{/, "no stage-wide cork: past the board's edge, the wall");
+  // the wall behind the bar in both looks, the pool close up round the screen's middle
+  assert.match(css, /:root\[data-map\] body::before \{[^}]*var\(--wall-photo\)/);
+  assert.match(css, /:root\[data-map\] \.top-bar::before \{[^}]*var\(--wall-photo\) 0 0 \/ 512px 512px fixed/);
+  assert.match(css, /:root\[data-map\]:not\(\[data-overview\]\) \.track-stage::after \{[^}]*radial-gradient\(circle at 50% 50%/);
+  assert.match(css, /prefers-contrast: more\), \(forced-colors: active\)[\s\S]*:is\(\.track, \.track \.panel\)::before,\s*:root\[data-map\] \.track-stage::after,\s*:root\[data-map\] \.track :is\(> \.station, \.panel\)::after \{\s*display: none;/, "no cork, no pool, no corner photos");
 });
 
 test("every card on the map, close up too, takes the board's paper and re-points the page's tokens", () => {

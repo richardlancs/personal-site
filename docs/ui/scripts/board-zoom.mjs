@@ -45,11 +45,15 @@ const region = (page, inset = 0.01) =>
     const stage = document.querySelector(".track-stage").getBoundingClientRect();
     const top = Math.max(stage.top, document.querySelector(".top-bar")?.getBoundingClientRect().bottom ?? 0);
     const foot = document.querySelector(".progress-line")?.getBoundingClientRect().top ?? innerHeight;
-    if (!html.hasAttribute("data-overview")) return { x: stage.left, y: top, w: stage.width - 20, h: foot - top, overview: false };
+    // (the board in either look: its ground's box, --gx…, the whole
+    // board's cards or close up's, map.css; past its frame, the wall)
     const track = document.querySelector(".track");
     const m = new DOMMatrix(getComputedStyle(track).transform);
-    const v = (n) => parseFloat(track.style.getPropertyValue(n));
-    const [x, y, w, h] = [v("--board-x"), v("--board-y"), v("--board-w"), v("--board-h")];
+    const cs = getComputedStyle(track);
+    const v = (n) => parseFloat(cs.getPropertyValue(n));
+    const [x, y, w, h] = [v("--gx"), v("--gy"), v("--gw"), v("--gh")];
+    // (off the map, mid-resize: no board to look at)
+    if (!html.hasAttribute("data-map") || ![x, y, w, h].every(Number.isFinite)) return { x: 0, y: 0, w: 0, h: 0, overview: false };
     const a = m.transformPoint({ x, y });
     const b = m.transformPoint({ x: x + w, y: y + h });
     // (the inner board, a margin in: the frame's photo and rounding)
@@ -57,7 +61,7 @@ const region = (page, inset = 0.01) =>
     const r = { x: stage.left + a.x + e, y: stage.top + a.y + e, w: b.x - a.x - 2 * e, h: b.y - a.y - 2 * e };
     // only what's on the screen, below the bar and above the metro map
     const x0 = Math.max(r.x, 0), y0 = Math.max(r.y, top), x1 = Math.min(r.x + r.w, stage.right - 20), y1 = Math.min(r.y + r.h, foot);
-    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, overview: true, board: r };
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, overview: html.hasAttribute("data-overview"), board: r };
   }, inset);
 
 // The share of magenta inside the box, from a screenshot (PNG decoded in
@@ -70,7 +74,7 @@ const magenta = async (page, inset) => {
   const b = await region(page, inset);
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
   const r = { ...b, x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
-  if (r.w < 4 || r.h < 4) return { share: 0, r, png: "" };
+  if (!(r.w >= 4 && r.h >= 4)) return { share: 0, r, png: "" };
   const png = full;
   const share = await page.evaluate(async ([b64, r]) => {
     const img = new Image();
@@ -287,13 +291,15 @@ for (const [w, h] of sizes)
         await page.waitForFunction(() => document.documentElement.hasAttribute("data-map") && document.documentElement.hasAttribute("data-track-ready"), null, { timeout: 8000 });
         if (name !== "opening") await page.waitForTimeout(2600);
         // during: three samples, each inside what the board covers then
-        const go = run(page, [w, h]);
+        // (its own failure kept, never thrown past the page's closing)
+        const go = run(page, [w, h]).catch((e) => e);
         const during = [];
         for (const t of [120, 260, 420]) {
           await page.waitForTimeout(t - (during.length ? [120, 260, 420][during.length - 1] : 0));
           during.push(await magenta(page, 0.06));
         }
-        await go;
+        const ran = await go;
+        if (ran instanceof Error) throw ran;
         // (the mouse off the board: a card or picture hovered as the
         // camera moves under it plays its own hover, which isn't a move left half-done)
         await page.mouse.move(1, Math.round(h / 2));

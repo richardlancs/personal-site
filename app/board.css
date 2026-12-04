@@ -105,12 +105,6 @@
     --sheet: linear-gradient(color-mix(in srgb, var(--board-dusk) calc(var(--ld, 0) * 16%), transparent), color-mix(in srgb, var(--board-dusk) calc(var(--ld, 0) * 16%), transparent));
   }
 
-  :root[data-map] .track-stage {
-    --spot:
-      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cork-light) 16%, transparent), transparent 30vmax),
-      radial-gradient(circle at 50% 50%, transparent 22vmax, color-mix(in srgb, var(--board-dusk) 24%, transparent) 46vmax, color-mix(in srgb, var(--board-dusk) 52%, transparent) 72vmax);
-  }
-
   :root[data-map] .track {
     --spot:
       radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), color-mix(in srgb, var(--cork-light) 16%, transparent), transparent calc(420 * var(--spx))),
@@ -121,85 +115,91 @@
     --spx: calc(1px / var(--wk, 1));
   }
 
-  /* Behind the board and the bar, on the map only (the journey on
-     tablets and the page on phones keep their paper): close up you're on
-     the board, so its cork, the bar a pale strip of it (an 80% wash of
-     --card, 4.5:1 or better for the bar's muted words over the darkest
-     granule); on the whole board the wall it hangs on, white-painted
-     brick, the bar a strip of it washed 62% (4.5:1 over the darkest
-     joint). Fixed, as the paper was; the lamp's light falling off toward
-     the screen's edges */
+  /* One scene, close up and on the whole board (4 December 2026, "change
+     the zoomed in map to match the zoomed out one"): the board hangs on
+     the wall, white-painted brick, behind it and the bar, on the map only
+     (the journey on tablets and the page on phones keep their paper).
+     Fixed, as the paper was; the lamp's light falling off toward the
+     screen's edges. The bar a strip of the wall washed 62% (4.5:1 or
+     better over the darkest joint) */
   :root[data-map] body::before {
-    background: var(--cork-photo) 0 0 / 512px 512px, var(--cork);
+    background:
+      radial-gradient(circle at 50% 50%, transparent 30vmax, color-mix(in srgb, var(--board-dusk) 14%, transparent) 75vmax),
+      var(--wall-photo) 0 0 / 512px 512px,
+      var(--wall);
     mix-blend-mode: normal;
     opacity: 1;
   }
 
   :root[data-map] .top-bar::before {
     background:
-      linear-gradient(color-mix(in srgb, var(--card) 80%, transparent), color-mix(in srgb, var(--card) 80%, transparent)),
-      var(--cork-photo) 0 0 / 512px 512px fixed,
-      var(--cork);
+      linear-gradient(color-mix(in srgb, var(--wall) 62%, transparent), color-mix(in srgb, var(--wall) 62%, transparent)),
+      var(--wall-photo) 0 0 / 512px 512px fixed,
+      var(--wall);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: 0 1px 6px color-mix(in srgb, var(--shadow) 22%, transparent);
   }
 
-  :root[data-map][data-overview] body::before {
-    background:
-      radial-gradient(circle at 50% 50%, transparent 30vmax, color-mix(in srgb, var(--board-dusk) 14%, transparent) 75vmax),
-      var(--wall-photo) 0 0 / 512px 512px,
-      var(--wall);
+  /* The board: cork in an aluminium frame, under the string and the
+     cards, as big as what lies on it in the look shown (--board-*: the
+     whole board's cards crowded round your name; --close-*: close up's,
+     far apart to read; CityTrack), so walking up to it you're on the same
+     board, its frame and the wall past it where the camera reaches its
+     edge. Its cork and its frame drawn at the board's own scale in both
+     looks (a granule, the metal: the same on the board however near),
+     so they grow as the camera comes in, never change */
+  :root[data-map] .track {
+    --gx: var(--close-x, -2600px);
+    --gy: var(--close-y, -1900px);
+    --gw: var(--close-w, 7400px);
+    --gh: var(--close-h, 3800px);
   }
 
-  :root[data-map][data-overview] .top-bar::before {
-    background:
-      linear-gradient(color-mix(in srgb, var(--wall) 62%, transparent), color-mix(in srgb, var(--wall) 62%, transparent)),
-      var(--wall-photo) 0 0 / 512px 512px fixed,
-      var(--wall);
+  :root[data-map][data-overview] .track {
+    --gx: var(--board-x, -2600px);
+    --gy: var(--board-y, -1900px);
+    --gw: var(--board-w, 7400px);
+    --gh: var(--board-h, 3800px);
   }
 
-  /* The ground close up: cork filling the stage behind the cards, still
-     as you travel (it is the stage's, not the moving board's) */
-  :root[data-map] .track-stage::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--spot), var(--cork-photo) 0 0 / 512px 512px, var(--cork);
-    pointer-events: none;
-  }
-
-  /* The whole board: a cork board in a thin aluminium frame, as big as
-     the board (--board-*, CityTrack), under the string and the cards, the
-     granules a fixed size on the screen (--spx); the stage's cork fades
-     out round it */
   :root[data-map] .track::before {
     content: "";
     position: absolute;
-    --pad: calc(64 * var(--spx, 1px));
-    top: calc(var(--board-y, -1900px) - var(--pad));
-    left: calc(var(--board-x, -2600px) - var(--pad));
+    --pad: 600px;
+    top: calc(var(--gy) - var(--pad));
+    left: calc(var(--gx) - var(--pad));
     z-index: -1;
-    width: calc(var(--board-w, 7400px) + 2 * var(--pad));
-    height: calc(var(--board-h, 3800px) + 2 * var(--pad));
-    /* (the frame's picture: its metal 14 screen px wide, flush with the
+    width: calc(var(--gw) + 2 * var(--pad));
+    height: calc(var(--gh) + 2 * var(--pad));
+    /* (the frame's picture: its metal 120 board px wide, flush with the
        board's edge, its shadows inside on the cork and outside on the
        wall, beyond the edge by its outset) */
-    border: calc(14 * var(--spx, 1px)) solid var(--frame-lo);
-    border-image: var(--frame-photo) 80 / calc(35 * var(--spx, 1px)) / calc(8.75 * var(--spx, 1px)) stretch;
-    background: var(--spot), var(--cork-photo) 0 0 / calc(512 * var(--spx, 1px)) calc(512 * var(--spx, 1px)), var(--cork);
-    box-shadow: 0 calc(10 * var(--spx, 1px)) calc(30 * var(--spx, 1px)) color-mix(in srgb, var(--shadow) 30%, transparent);
-    opacity: 0;
+    border: 120px solid var(--frame-lo);
+    border-image: var(--frame-photo) 80 / 300px / 75px stretch;
+    background: var(--cork-photo) 0 0 / 1024px 1024px, var(--cork);
+    box-shadow: 0 85px 255px color-mix(in srgb, var(--shadow) 30%, transparent);
     pointer-events: none;
   }
 
+  /* (on the whole board the lamp's pool lies on the cork round your name) */
   :root[data-map][data-overview] .track::before {
-    opacity: 1;
+    background: var(--spot), var(--cork-photo) 0 0 / 1024px 1024px, var(--cork);
   }
 
-  :root[data-map][data-overview] .track-stage::before {
-    opacity: 0;
+  /* Close up the lamp's pool is round the middle of the screen, where the
+     card you're at stands: a light the camera carries, over the board and
+     under the keys, falling off gently (the corners of a card at most 12%
+     dimmer: its words 4.5:1 or better there too) */
+  :root[data-map]:not([data-overview]) .track-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background:
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cork-light) 8%, transparent), transparent 34vmax),
+      radial-gradient(circle at 50% 50%, transparent 40vmax, color-mix(in srgb, var(--board-dusk) 12%, transparent) 80vmax);
+    pointer-events: none;
   }
 
   /* A card: plain light paper, square cornered, flat on the cork with one
@@ -372,8 +372,11 @@
 
   /* The sticky note: a flat bright square over a foot corner, a little
      crooked, in the hand: its number large, its few words under it.
-     Sized on the screen (/ --wk), about 30% of its card's width */
-  :root[data-map][data-overview] .track .map-gist {
+     Sized on the screen (/ --wk), about 30% of its card's width. Close
+     up the same note hangs off the card's corner, beside it (Station.tsx:
+     map-gist-close), mostly off the card, so it covers none of its words */
+  :root[data-map][data-overview] .track .map-gist,
+  :root[data-map]:not([data-overview]) .track .map-gist-close {
     --note: var(--note-1);
     position: absolute;
     inset: auto -0.9em -1.1em auto;
@@ -420,16 +423,31 @@
     rotate: -2deg;
   }
 
-  :root[data-map][data-overview] .track :is(.project-index, #contact) .map-gist {
+  :root[data-map] .track :is(.project-index, #contact) .map-gist {
     --note: var(--note-2);
   }
 
-  :root[data-map][data-overview] .track #experience .map-gist {
+  :root[data-map] .track #experience .map-gist {
     --note: var(--note-3);
   }
 
-  :root[data-map][data-overview] .track #interests .map-gist {
+  :root[data-map] .track #interests .map-gist {
     --note: var(--note-4);
+  }
+
+  /* (close up: a screen's size, stuck to the card's side near its foot,
+     its inner edge just over the card's margin, the rest hanging off
+     beside it, clear of the metro map; no pointer) */
+  :root[data-map]:not([data-overview]) .track :is(#about, #experience, #interests, #contact) .map-gist-close {
+    inset: auto -5.8em 1.5em auto;
+    width: 7.2em;
+    font-size: calc(1.2 * clamp(0.95rem, min(1.3vw, 2.1vh), 1.25rem));
+    pointer-events: none;
+  }
+
+  :root[data-map]:not([data-overview]) .track :is(#experience, #contact) .map-gist-close {
+    inset: auto auto 1.5em -5.8em;
+    rotate: -2deg;
   }
 
   /* Pinning up: the cards settle into their turns as the board zooms out,
@@ -464,10 +482,6 @@
       transition: none;
     }
 
-    :root[data-map]:not([data-still="on"]) :is(.track, .track-stage)::before {
-      transition: opacity var(--t-morph) var(--ease-out);
-    }
-
     :root[data-map][data-overview]:not([data-still="on"]) .track .map-gist {
       transition:
         opacity var(--t-base) var(--ease-out) calc(var(--t-morph) + var(--t-slow)),
@@ -492,7 +506,8 @@
     box-shadow: none;
   }
 
-  :root[data-map] :is(.track, .track-stage, .track .panel)::before,
+  :root[data-map] :is(.track, .track .panel)::before,
+  :root[data-map] .track-stage::after,
   :root[data-map] .track :is(> .station, .panel)::after {
     display: none;
   }
@@ -502,7 +517,8 @@
     box-shadow: none;
   }
 
-  :root[data-map][data-overview] .track .map-gist {
+  :root[data-map][data-overview] .track .map-gist,
+  :root[data-map]:not([data-overview]) .track .map-gist-close {
     border: calc(1.5 * var(--spx)) solid var(--pencil);
     background: var(--note);
     box-shadow: none;

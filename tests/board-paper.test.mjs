@@ -87,7 +87,7 @@ test("real paper, one shadow from the one light, a lifted corner; nothing that s
   // one shadow (--lay) for every card and note, from the viewer's lamp:
   // all round close up, outward on the whole board (CityTrack's --lx, --ly)
   assert.match(css, /\.track \.panel \{[^}]*box-shadow: var\(--lay\);/);
-  assert.match(css, /\.map-gist \{[^}]*box-shadow: var\(--lay\)[,;]/);
+  assert.match(css, /\.map-gist-close \{[^}]*box-shadow: var\(--lay\)[,;]/);
   assert.equal([...css.matchAll(/^\s*--lay:/gm)].length, 2);
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track \.panel \{\s*--lay:[^;]*calc\(var\(--lx, 0\)[^;]*var\(--ly, 0\)/);
   // a card pointed at lifts round its own pin, its shadow growing with it
@@ -105,21 +105,23 @@ test("the ground is photographed cork from the board's own measure, lit like a s
   assert.match(css, /border-image: var\(--frame-photo\) 80 \//);
   for (const f of ["cork.avif", "cork@2x.avif", "cork.webp", "cork@2x.webp", "frame.avif", "frame.webp"]) assert.ok(existsSync(new URL(`../public/board/${f}`, import.meta.url)), f);
   for (const v of ["--board-x", "--board-y", "--board-w", "--board-h"]) assert.match(css, new RegExp(`var\\(${v}, -?\\d+px\\)`), `${v}, with a fallback`);
-  assert.match(css, /:root\[data-map\]\[data-overview\] \.track::before \{\s*opacity: 1;/);
+  assert.match(css, /:root\[data-map\]\[data-overview\] \.track::before \{\s*background: var\(--spot\), var\(--cork-photo\)/, "the lamp's pool on the whole board's cork");
 });
 
 test("the sticky note: its number and a few words, in the hand, every section but Home", () => {
-  assert.match(station, /className="map-gist" aria-hidden="true"/);
+  assert.match(station, /className=\{close \? "map-gist map-gist-close" : "map-gist"\} aria-hidden="true"/);
+  // close up a second note hangs beside each single card (its pane scrolls, and would cut off its own)
+  assert.match(station, /\{id !== "home" && !row && <MapGist section=\{section\} close \/>\}/);
   assert.match(station, /#\{Number\(sectionNumber\(section\)\)\}/);
   assert.match(station, /sectionWords\[section\.id\]\.note/);
   assert.match(station, /id !== "home" && <MapGist section=\{section\} \/>/);
   const notes = [...metadata.matchAll(/note: "([^"]*)"/g)].map((m) => m[1]);
   assert.equal(notes.length, 6);
   for (const n of notes) assert.ok(n.split(/\s+/).length <= 5, `a few words: ${n}`);
-  assert.match(css, /\.map-gist \{[^}]*font: 400 [^;]*var\(--font-hand\);/);
+  assert.match(css, /\.map-gist-close \{[^}]*font: 400 [^;]*var\(--font-hand\);/);
   // its colour, an adhesive band, a lifted foot, its paper; written in graphite
-  assert.match(css, /\.map-gist \{[^}]*linear-gradient\(var\(--note\), var\(--note\)\);/);
-  assert.match(css, /\.map-gist \{[^}]*color: var\(--pencil\);/);
+  assert.match(css, /\.map-gist-close \{[^}]*linear-gradient\(var\(--note\), var\(--note\)\);/);
+  assert.match(css, /\.map-gist-close \{[^}]*color: var\(--pencil\);/);
   assert.doesNotMatch(css, /background-clip: text/, "no words cut out of a fill: Chrome dropped their glyphs");
 });
 

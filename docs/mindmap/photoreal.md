@@ -166,3 +166,34 @@ narrow for the map mid-zoom (`measure` lets it go); a project opened
 from the whole board left the address at `#projects` (written again on
 landing); the key pressed during a zoom in restarted the zoom in instead
 of turning back out (`entering`).
+
+## Round 6: close up, the same board walked up to (4 December 2026)
+
+Richard: "change the zoomed in map to match the zoomed out one".
+
+Close up was a different scene: cork filling the screen behind the bar,
+no frame, no wall, no notes. Now it is the board you see zoomed out,
+come near:
+- the wall (white-painted brick) behind the bar in both looks;
+- the ground is the board's own in both looks (`.track::before`): its
+  cork and aluminium frame sized to what lies on it in the look shown
+  (CityTrack sets `--close-*` from the close-up cards' bounds, as it
+  sets `--board-*` for the whole board), the frame and the wall past it
+  where the camera reaches the edge; cork and frame drawn at the board's
+  own scale in both looks (a 1024 board px tile, a 120 board px frame),
+  so they grow as you come in rather than change: zoomed out the
+  granules come out finer than before (about 108 screen px a tile);
+- the lamp: close up its pool is round the middle of the screen, where
+  the card you're at stands (`.track-stage::after`, at most 12% dimmer
+  at the screen's corners, about 6% at a card's corner: its words keep
+  4.5:1); on the whole board it lies on the cork round your name;
+- the same pin renders (close up a little larger: radius 10, the hub's
+  14), the same thread, its shadow under it;
+- each single card's sticky note (About, Background, Interests,
+  Contact) hangs off its side near its foot (Station.tsx: a second
+  `MapGist` beside the card, `map-gist-close`: the card is a pane that
+  scrolls inside and would cut its own off), mostly beside it, over no
+  words. Projects keeps its note on the whole board only: its index sits
+  in a row with Skills, where a note beside it would land on Skills.
+Cards stay straight close up (readable), the scroll travel along the
+ways is unchanged, and the strings between sections keep their routes.

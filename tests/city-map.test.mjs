@@ -168,7 +168,7 @@ test("zoomed out, every section's card but Home's shows its sticky note, read on
   const station = readFileSync(new URL("../app/components/city2d/Station.tsx", import.meta.url), "utf8");
   const projects = readFileSync(new URL("../app/components/city2d/sections/Projects.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../app/map.css", import.meta.url), "utf8");
-  assert.match(station, /className="map-gist" aria-hidden="true"/);
+  assert.match(station, /className=\{close \? "map-gist map-gist-close" : "map-gist"\} aria-hidden="true"/);
   assert.match(station, /sectionWords\[section\.id\]\.note/);
   assert.match(station, /id !== "home" && <MapGist section=\{section\} \/>/);
   assert.match(projects, /<MapGist section=\{section\("projects"\)\} \/>/);
