@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import { about, experience, interests, profile, projects, skillGroups, type Project } from "../../../data/portfolio";
 import { sortNewestFirst } from "../../../lib/experience";
@@ -9,8 +9,7 @@ import { section } from "../../../sections/registry";
 // evidence pinned up, pictures first and very few words, large enough to
 // read zoomed out. Hidden everywhere else, and from assistive technology
 // (the card's own words stay in the page for it). Every word and picture
-// from the data and public/. `board-mark` is the one thing on each face
-// circled in marker (board.css).
+// from the data and public/.
 
 function Face({ kind, children }: { kind: string; children: ReactNode }) {
   return (
@@ -21,6 +20,18 @@ function Face({ kind, children }: { kind: string; children: ReactNode }) {
 }
 
 const school = experience.find((entry) => entry.kind === "education");
+
+// Words that never break inside (an item, a role's "(Co-op)"): each its own
+// unbreakable run (board-sections.css: .board-nowrap), spaces between
+function Unbroken({ words }: { words: string[] }) {
+  return words.map((word, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      <span className="board-nowrap">{word}</span>
+    </Fragment>
+  ));
+}
+
 const coverOf = (project: Project) => project.screenshots?.[project.cover ?? 0];
 
 // Home: the subject's card at the board's centre, the name large, the
@@ -28,10 +39,10 @@ const coverOf = (project: Project) => project.screenshots?.[project.cover ?? 0];
 export function HomeFace() {
   return (
     <Face kind="home">
-      <span className="board-name board-mark">{profile.name}</span>
+      <span className="board-name">{profile.name}</span>
       {school && (
         <span className="board-typed">
-          {school.role}
+          <Unbroken words={school.role.split(" ")} />
           <br />
           {school.organization}
         </span>
@@ -40,13 +51,11 @@ export function HomeFace() {
   );
 }
 
-// About: one line, what I'm after (else the first point)
-const wanted = about.flatMap((page) => page.points).find((point) => /internship|co.?op/i.test(point)) ?? about[0].points[0];
-
+// About: one line, its first point
 export function AboutFace() {
   return (
     <Face kind="about">
-      <span className="board-mark">{wanted}</span>
+      <span>{about[0].points[0]}</span>
     </Face>
   );
 }
@@ -55,7 +64,7 @@ export function AboutFace() {
 export function IndexFace() {
   return (
     <Face kind="index">
-      <span className="board-hand board-mark">{section("projects").title}</span>
+      <span className="board-hand">{section("projects").title}</span>
       <span className="board-sheet">
         {projects.map((project) => {
           const cover = coverOf(project);
@@ -75,8 +84,10 @@ export function SkillsFace() {
   const group = skillGroups[0];
   return (
     <Face kind="skills">
-      <span className="board-label board-mark">{group.category}</span>
-      <span className="board-typed">{group.skills.join(", ")}</span>
+      <span className="board-label">{group.category}</span>
+      <span className="board-typed">
+        <Unbroken words={group.skills.map((skill, i) => (i < group.skills.length - 1 ? `${skill},` : skill))} />
+      </span>
     </Face>
   );
 }
@@ -97,7 +108,7 @@ export function ProjectFace({ project }: { project: Project }) {
           data-tall={cover.height > cover.width ? "" : undefined}
         />
       )}
-      <span className="board-hand board-mark">{project.title}</span>
+      <span className="board-hand">{project.title}</span>
     </Face>
   );
 }
@@ -106,10 +117,12 @@ export function ProjectFace({ project }: { project: Project }) {
 export function ExperienceFace() {
   return (
     <Face kind="slips">
-      {sortNewestFirst(experience).map((entry, i) => (
+      {sortNewestFirst(experience).map((entry) => (
         <span key={`${entry.role}-${entry.organization}`} className="board-slip">
           <span className="board-typed">{entry.startDate}</span>
-          <span className={`board-role${i === 0 ? " board-mark" : ""}`}>{entry.role}</span>
+          <span className="board-role">
+            <Unbroken words={entry.role.split(" ")} />
+          </span>
         </span>
       ))}
     </Face>
@@ -117,7 +130,7 @@ export function ExperienceFace() {
 }
 
 // Interests: the first photo of each, loose polaroids in a heap
-const tilts = [-7, 5, -3, 6, -5, 3];
+const tilts = [-3, 2, -1.5, 2.5, -2, 1.5];
 
 export function InterestsFace() {
   const shots = interests
@@ -130,7 +143,7 @@ export function InterestsFace() {
           <span className="board-photo">
             <Image src={shot.photo.src} alt="" fill sizes="12rem" loading="lazy" unoptimized={shot.photo.src.endsWith(".svg")} />
           </span>
-          <span className={`board-hand${i === 0 ? " board-mark" : ""}`}>{shot.name}</span>
+          <span className="board-hand">{shot.name}</span>
         </span>
       ))}
     </Face>
@@ -142,7 +155,7 @@ export function ContactFace() {
   return (
     <Face kind="card">
       <span className="board-role">{profile.name}</span>
-      <span className="board-mark">{profile.emails[0].address}</span>
+      <span className="board-nowrap">{profile.emails[0].address}</span>
     </Face>
   );
 }

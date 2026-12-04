@@ -54,16 +54,6 @@
   --shadow: #4a3b22;
   /* The darkest ink on this paper */
   --ink: #1d2330;
-  /* The mind map's yarns (map.css), from a basket of cotton yarn (round
-     17): taupe, sage, sky, teal, rust, tan, mustard, deep teal */
-  --yarn-1: #857873;
-  --yarn-2: #7fa08f;
-  --yarn-3: #6fa7b6;
-  --yarn-4: #2b8587;
-  --yarn-5: #b4622f;
-  --yarn-6: #b98b62;
-  --yarn-7: #c98f22;
-  --yarn-8: #1d5d64;
 }
 
 /* Charcoal: black paper, as near true black as still reads as a sheet
@@ -88,14 +78,6 @@
   --focus: #9fe6ef;
   --shadow: #000000;
   --ink: #050506;
-  --yarn-1: #a39792;
-  --yarn-2: #9cc2ad;
-  --yarn-3: #8cc4d2;
-  --yarn-4: #43a7a8;
-  --yarn-5: #d07a44;
-  --yarn-6: #d3a77d;
-  --yarn-7: #e3aa3c;
-  --yarn-8: #3c8e96;
 }
 
 :root {
@@ -114,7 +96,7 @@
   /* The big headings (the name, each section's title): a brush script,
      Oleo Script */
   --font-heading: var(--font-oleo), var(--font-display);
-  --font-hand: var(--font-caveat), var(--font-heading);
+  --font-hand: var(--font-pencil), var(--font-heading);
 
   /* Motion (docs/ui/ux-motion-principles.md): the only durations and
      curves anything uses. Arrive with --ease-out, travel with

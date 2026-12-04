@@ -23,11 +23,12 @@ const contrast = (a, b) => {
   return (l1 + 0.05) / (l2 + 0.05);
 };
 
-test("every paper has its four note colours, each 4.5:1 or better with the note's ink", () => {
+test("every paper has its four note colours and its pencil, 4.5:1 or better on each note and card", () => {
   for (const paper of ["cream", "charcoal"]) {
     const body = block(paper);
-    const ink = hex(body, "--note-ink");
-    assert.ok(ink, `${paper}: --note-ink`);
+    const ink = hex(body, "--pencil");
+    assert.ok(ink, `${paper}: --pencil`);
+    for (const ground of ["--card", "--tone"]) assert.ok(contrast(hex(body, ground), ink) >= 4.5, `${paper}: pencil on ${ground}`);
     for (const n of [1, 2, 3, 4]) {
       const note = hex(body, `--note-${n}`);
       assert.ok(note, `${paper}: --note-${n}`);
@@ -62,19 +63,26 @@ test("colours only from tokens: no hex or rgb() past the paper blocks", () => {
   assert.doesNotMatch(css, /\b(magenta|amber)\b/i);
 });
 
-test("each card is tilted a fixed few degrees round its centre, only on the whole board", () => {
+test("each card is tilted a degree or so round its centre, only on the whole board", () => {
   const tilts = [...css.matchAll(/--tilt: (-?[\d.]+);/g)].map((m) => Number(m[1]));
   assert.ok(tilts.length >= 8, "a tilt per kind of card");
-  for (const t of tilts) assert.ok(Math.abs(t) <= 3 && t !== 0, `--tilt ${t}`);
+  for (const t of tilts) assert.ok(Math.abs(t) <= 1.5 && t !== 0, `--tilt ${t}`);
   assert.match(css, /rotate: calc\(var\(--tilt\) \* 1deg\);/);
   // every rule that sets a tilt is on the whole board
   for (const m of css.matchAll(/([^{}]+)\{[^{}]*--tilt:/g)) assert.match(m[1], /\[data-map\]\[data-overview\]/, m[1].trim());
 });
 
-test("each section's own paper; nothing that sizes a card uses the board's scale", () => {
+test("plain light paper, one quiet shadow, no busy cues; nothing that sizes a card uses the board's scale", () => {
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/\.panel\s*$|\.project(-index|-skills)?\s*$/.test(m[1].trim()) || /\.panel \{|\.project \{/.test(m[1] + "{")) assert.doesNotMatch(m[2], /(^|\s)(border|padding|width|height|margin)(-[a-z]+)?: [^;]*--spx/, m[1].trim());
-  for (const sel of ["#about .panel", ".project-index", ".project-skills", "#experience .panel", "#interests .panel", "#contact .panel", ".project {"]) assert.ok(css.includes(sel), sel);
   assert.match(css, /border-radius: 0;/, "square corners");
+  assert.match(css, /\.track \.panel \{[^}]*background: var\(--fibre\)[^;]*, var\(--card\);/, "plain paper, its faint fibres");
+  assert.match(css, /--fibre: url\("data:image\/svg\+xml,[^"]*seed='\d+'/);
+  // no tape, curls, tears, ruling, airmail stripes or gloss
+  assert.doesNotMatch(css, /repeating-linear-gradient|conic-gradient|radial-gradient|--paper-face|--curl|--flap/);
+  // one quiet shadow (--lay) for every card and note
+  assert.match(css, /\.track \.panel \{[^}]*box-shadow: var\(--lay\);/);
+  assert.match(css, /\.map-gist \{[^}]*box-shadow: var\(--lay\)[,;]/);
+  assert.equal([...css.matchAll(/^\s*--lay:/gm)].length, 1);
 });
 
 test("the ground is cork drawn in code from the board's own measure, framed, only on the whole board", () => {
@@ -93,7 +101,17 @@ test("the sticky note: its number and a few words, in the hand, every section bu
   const notes = [...metadata.matchAll(/note: "([^"]*)"/g)].map((m) => m[1]);
   assert.equal(notes.length, 6);
   for (const n of notes) assert.ok(n.split(/\s+/).length <= 5, `a few words: ${n}`);
-  assert.match(css, /\.map-gist \{[^}]*font: 700 [^;]*var\(--font-hand\);/);
+  assert.match(css, /\.map-gist \{[^}]*font: 400 [^;]*var\(--font-hand\);/);
+  // its colour flat but for an adhesive band and a lifted foot; written in pencil
+  assert.match(css, /\.map-gist \{[^}]*linear-gradient\(var\(--note\), var\(--note\)\);/);
+  assert.match(css, /\.map-gist \{[^}]*background-clip: text, text, border-box/);
+});
+
+test("the board's words are written in pencil: graphite with a fixed grain, cut out by the words", () => {
+  assert.match(css, /--pencil-grain: url\("data:image\/svg\+xml,[^"]*seed='\d+'/);
+  assert.match(css, /\{\s*background: var\(--pencil-grain\)[^;]*var\(--pencil\);\s*-webkit-background-clip: text;\s*background-clip: text;\s*color: transparent;/);
+  // more contrast: plain graphite, no grain
+  assert.match(css.slice(css.indexOf("@media (prefers-contrast: more)")), /background: none;\s*color: var\(--pencil\);/);
 });
 
 test("pinning up moves only by transform and opacity, on the motion tokens, never in still view or loops", () => {
@@ -112,5 +130,5 @@ test("more contrast and forced colours: plain cards edged in the text's colour, 
   const plain = css.slice(css.indexOf("@media (prefers-contrast: more), (forced-colors: active)"));
   assert.match(plain, /outline: [^;]*solid var\(--text\);/);
   assert.match(plain, /background: var\(--panel\);/);
-  assert.match(plain, /::before,[\s\S]*display: none;/);
+  assert.match(plain, /::before \{\s*display: none;/);
 });

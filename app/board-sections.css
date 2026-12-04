@@ -42,18 +42,23 @@
   :root[data-map][data-overview] .track .board-face {
     display: grid;
     align-content: start;
-    gap: 0.3em;
+    gap: 0.45em;
     width: 6.5em;
-    padding: 1.6em 0.6em 4.2em;
-    font: 400 calc(1.7 * var(--u)) / 1.2 var(--font-text);
+    padding: 1.6em 0.8em 4.2em;
+    font: 400 calc(1.7 * var(--u)) / 1.3 var(--font-hand);
     color: var(--text);
-    overflow-wrap: anywhere;
+    text-wrap: pretty;
     pointer-events: none;
   }
 
+  /* (an item or a word that never breaks inside: BoardFace's Unbroken) */
+  .board-nowrap {
+    white-space: nowrap;
+  }
+
+  /* (all in the one pencil hand, written: board.css) */
   .board-face :is(.board-role, .board-label) {
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 400;
   }
 
   .board-label {
@@ -67,14 +72,16 @@
 
   .board-hand {
     justify-self: center;
-    font: 700 1.25em/1.05 var(--font-hand);
+    font: 400 1.15em/1.2 var(--font-hand);
     text-align: center;
+    text-wrap: balance;
   }
 
   /* Home: the subject's card (drawn 1.7 times on the board, so its own
      words at --u) */
   :root[data-map][data-overview] .track .board-home {
     justify-items: start;
+    gap: 0.8em;
     width: auto;
     padding: 2em 1.4em 1.6em;
     font-size: var(--u);
@@ -86,18 +93,20 @@
   }
 
   .board-home .board-typed {
-    padding-top: 0.5em;
+    padding-top: 0.7em;
+    line-height: 1.35;
     border-top: 1px solid var(--line);
   }
 
   :root[data-map][data-overview] .track .board-about {
-    width: 8em;
+    width: 9em;
+    text-wrap: balance;
   }
 
   /* The index: its name over a contact sheet of every cover */
   :root[data-map][data-overview] .track .board-index {
     width: 9em;
-    gap: 0.4em;
+    gap: 0.5em;
   }
 
   .board-sheet {
@@ -118,15 +127,19 @@
     object-position: top;
   }
 
+  /* Skills: as wide as its longest item (never broken), the rest
+     wrapping between items */
   :root[data-map][data-overview] .track .board-skills {
-    width: 7.5em;
+    width: min-content;
+    min-width: 7.5em;
   }
 
   /* A project: a photo print, big or small, its title written under it */
   :root[data-map][data-overview] .track .board-print {
     justify-items: center;
+    gap: 0.4em;
     width: 10em;
-    padding: 0.9em 0.7em 0.5em;
+    padding: 0.9em 0.8em 0.6em;
   }
 
   :root[data-map][data-overview] .track .project:nth-child(3n) .board-print {
@@ -147,33 +160,40 @@
     width: 60%;
   }
 
-  /* Background: three slips down a line, joined by short drawn lines */
+  /* Background: three slips down a line, joined by short drawn lines
+     that stop short of each slip */
   :root[data-map][data-overview] .track .board-slips {
-    gap: 0.6em;
-    width: 9.5em;
+    gap: 1em;
+    width: 12.5em;
   }
 
   .board-slip {
     position: relative;
     display: grid;
-    padding: 0.3em 0.5em;
+    gap: 0.15em;
+    padding: 0.4em 0.6em 0.45em;
     border: 1px solid var(--line);
     background: var(--panel);
-    rotate: -1deg;
+    line-height: 1.25;
+    rotate: -0.5deg;
   }
 
   .board-slip:nth-child(2) {
     margin-left: 0.6em;
-    rotate: 1.5deg;
+    rotate: 0.75deg;
+  }
+
+  .board-role {
+    text-wrap: balance;
   }
 
   .board-slip + .board-slip::before {
     content: "";
     position: absolute;
-    bottom: 100%;
+    bottom: calc(100% + 0.2em);
     left: 1em;
     height: 0.6em;
-    border-left: 0.1em dashed var(--accent-2);
+    border-left: 0.1em dashed var(--pencil);
   }
 
   /* Interests: loose polaroids in a heap, spilling past the card, each
@@ -218,6 +238,6 @@
   /* Contact: a business card */
   :root[data-map][data-overview] .track .board-card {
     width: auto;
-    padding-bottom: 5.5em;
+    padding: 1.6em 1em 5.5em;
   }
 }

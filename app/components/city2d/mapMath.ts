@@ -355,57 +355,16 @@ export function branch(a: Pt, b: Pt, bend = 0.12, n = 96): Pt[] {
   return out;
 }
 
-// A fixed noise in 0..1, the same for the same i every time
-function grain(i: number): number {
-  const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
-  return v - Math.floor(v);
-}
-
-// The normal (unit, to the left of the way) at point i of a polyline
-function normal(poly: Pt[], i: number): Pt {
-  const a = poly[Math.max(0, i - 1)];
-  const b = poly[Math.min(poly.length - 1, i + 1)];
-  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-  return { x: -(b.y - a.y) / l, y: (b.x - a.x) / l };
-}
-
-/** A tapered stroke along a polyline, as one closed shape: `w0` wide at its start, `w1` at its end (SVG path data, relative to `origin`) */
-export function taper(poly: Pt[], w0: number, w1: number, origin: Pt = { x: 0, y: 0 }): string {
-  if (poly.length < 2) return "";
-  const side = (sign: number) =>
-    poly.map((p, i) => {
-      const k = normal(poly, i);
-      // (a rough edge: the width swells and frays along it, from a fixed
-      // noise, never the same on both sides)
-      const w = ((w0 + ((w1 - w0) * i) / (poly.length - 1)) / 2) * (1 + 0.1 * Math.sin(i * 0.7 + sign * 2.3) + 0.14 * (grain(i * 2 + (sign > 0 ? 1 : 0)) - 0.5));
-      return { x: p.x + sign * k.x * w, y: p.y + sign * k.y * w };
-    });
-  return `${pathD(side(1), origin)} ${pathD(side(-1).reverse(), origin).replace("M", "L")} Z`;
-}
-
-/** Points along a polyline, `step` px apart (its ends kept) */
-export function resample(poly: Pt[], step: number): Pt[] {
-  if (poly.length < 2) return poly;
-  const table = arcTable(poly);
-  const length = table[table.length - 1];
-  const n = Math.max(1, Math.round(length / step));
-  return Array.from({ length: n + 1 }, (_, i) => pointAt(poly, table, (length * i) / n));
-}
-
 /**
- * One ply of a yarn: a strand wound round the yarn's middle, `amp` px to
- * either side, a whole turn every `period` px, started `phase` radians in,
- * and `lift` px toward the light (up and to the left).
- * Sampled ten times a turn, so it winds smoothly: the strands of a yarn,
- * laid over one another out of step, read as its twist.
+ * The layer (1 the lowest, `top` the highest) a string from the hub to a
+ * card goes in on the whole board: never under its own card's station
+ * (`own`, that station's rank), so it ends on its card; in turn the top
+ * one, just over its own card, or between; and one lying nearly level
+ * (dx, dy: the hub to its card) the lowest it may, so it lies along as few
+ * cards' lines of words as it can.
  */
-const PLY_STEPS = 10;
-export function ply(poly: Pt[], amp: number, period: number, phase: number, lift = 0): Pt[] {
-  const p = resample(poly, period / PLY_STEPS);
-  return p.map((q, i) => {
-    const k = normal(p, i);
-    // (lift: that far toward the light, up and to the left, the paper's)
-    const o = amp * Math.sin((i / PLY_STEPS) * 2 * Math.PI + phase) + (k.x + k.y < 0 ? lift : -lift);
-    return { x: q.x + k.x * o, y: q.y + k.y * o };
-  });
+export function stringLayer(own: number, top: number, j: number, dx: number, dy: number): number {
+  const low = Math.min(Math.max(own, 1), top);
+  if (Math.abs(dy) < 0.3 * Math.abs(dx)) return low;
+  return [top, low, Math.ceil((low + top) / 2)][j % 3];
 }

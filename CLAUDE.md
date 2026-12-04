@@ -230,15 +230,16 @@ the sideways journey, phones the stacked page. Plan and history:
   board. Home's card at the centre; the other five clockwise from 1
   o'clock, far apart (`ringLayout`, `ringAngle`); `map.css` places each
   station (`--bx`, `--by`).
-- Drawn in code (`MapString.tsx`, filled by `CityTrack`) as cotton yarn,
-  each way its own colour (`--yarn-1..8` per paper, round 17, from a photo
-  of a yarn basket): a branch from the name to each section (none to
+- Drawn in code (`MapString.tsx`, filled by `CityTrack`) as plain red
+  string (`--board-string`, one soft shadow; 4 December 2026, it replaced
+  the cotton yarn): a branch from the name to each section (none to
   Contact), a rope from each section to the next and from Contact back to
-  the name, a thin twig to each project. Every branch and rope is a way:
-  a faint "To …" note, a brighter yarn on hover, a click travels it.
-  Each yarn lies on the paper in its light (from the upper left): a soft
-  shadow cast down to the right, a cylinder dark below and lit on top,
-  three strands with lit tops and glints, loose fibres.
+  the name, a thin twig to each project, under the cards, a flat pushpin
+  at each card's top-centre (`.map-pins`). Every branch and rope is a
+  way: a faint "To …" note, a thicker string on hover, a click travels
+  it. Close up, the stage's ground is cork (`.track-stage::before`, still
+  as you travel) and the cards light paper with dark ink in both papers
+  (board.css re-points the panel's tokens), no tilt, no notes.
 - Scrolling goes out along About's branch, then along each rope to the
   next section; the address follows (`history.replaceState`, `#about`…,
   bare `/` at Home). A rope is clickable: a subtle hover, and a click
@@ -256,7 +257,8 @@ the sideways journey, phones the stacked page. Plan and history:
   paper cards in both papers, each tilted (`--tilt` on the `.panel`) and
   showing its board face, pictures first (`sections/BoardFace.tsx`,
   `board-sections.css`: sized by `--u`, never by `--wk`, no word under
-  12px), a big sticky note in Caveat (`--font-hand`; `metadata.ts:
+  12px), a big sticky note in pencil (Architects Daughter, `--font-hand`, in
+  `--pencil` graphite; `metadata.ts:
   note`), a coloured pushpin at its top-centre. Home is the centre; red
   string (`--board-string`) fans out from its hub pin to every card
   (`.map-board`), each string a way to its card; the cards crowd round it
@@ -292,7 +294,9 @@ at my word): `homeInitialJs` 206,851, `totalJs` 212,486, `totalCss` 16,922.
 Its cork, hub of string and crowded layout (4 December 2026, JS raised to
 207,900, CSS to 17,700 at my word): `homeInitialJs` 207,877, `totalJs`
 213,512, `totalCss` 17,632. Titles kept clear (JS raised to 208,000 at
-my word): `homeInitialJs` 207,938, `totalJs` 213,573, `totalCss` 17,629.
+my word): `homeInitialJs` 207,938, `totalJs` 213,573, `totalCss` 17,629. Close up as the board, layered string,
+pencil (4 December 2026): `homeInitialJs` 207,150, `totalJs` 212,785,
+`totalCss` 17,040.
 
 ### Standing rules
 

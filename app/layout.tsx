@@ -51,14 +51,15 @@ const heading = localFont({
   display: "swap",
 });
 
-// The mind map's sticky notes and marks on its whole board: Caveat at its
-// semibold (OFL, text alongside), a hand-written marker, its Latin subset
-// as Google Fonts cuts it (3 December 2026, Richard's choice of a
-// handwriting font). Not preloaded: only the whole board uses it
+// The mind map's board: its sticky notes and what's written on its cards,
+// as if in pencil: Architects Daughter (Kimberly Geswein, OFL, text
+// alongside), a neat drafting hand, its Latin subset as Google Fonts cuts
+// it (4 December 2026, Richard: "pick a different font, make the stuff
+// look like it's written in pencil"). Not preloaded: only the board uses it
 const hand = localFont({
-  src: "./fonts/caveat-latin.woff2",
-  weight: "600",
-  variable: "--font-caveat",
+  src: "./fonts/architects-daughter-latin.woff2",
+  weight: "400",
+  variable: "--font-pencil",
   display: "swap",
   preload: false,
 });

@@ -32,9 +32,22 @@ test("every face is a server piece of its section, from the data, hidden from as
   assert.doesNotMatch(faces, /alt="[^"]/);
 });
 
-test("one marker ring per face", () => {
-  const bodies = faces.split(/export function /).slice(1);
-  for (const body of bodies) assert.equal((body.match(/board-mark/g) ?? []).length, 1, body.slice(0, 20));
+test("no marker rings; comfortable lines; no item or role broken inside", () => {
+  assert.doesNotMatch(faces + css + read("app/board.css"), /board-mark|board-underline/);
+  assert.match(css, /\.board-face \{[^}]*font: 400 calc\(1\.7 \* var\(--u\)\) \/ 1\.3 /);
+  assert.doesNotMatch(css, /overflow-wrap: anywhere/, "no break mid-word");
+  assert.match(css, /\.board-nowrap \{\s*white-space: nowrap;/);
+  // each skill, each word of a role, the email: never broken inside
+  assert.match(faces, /<Unbroken words=\{group\.skills/);
+  assert.match(faces, /<Unbroken words=\{entry\.role\.split/);
+  assert.match(faces, /className="board-nowrap">\{profile\.emails/);
+  // the slips' connectors stop short of each slip
+  assert.match(css, /\.board-slip \+ \.board-slip::before \{[^}]*bottom: calc\(100% \+ /);
+});
+
+test("About's face: its first point", () => {
+  assert.match(faces, /\{about\[0\]\.points\[0\]\}/);
+  assert.doesNotMatch(faces, /internship|co\.\?op/i);
 });
 
 test("shown only on the whole board, the card's own words kept for assistive technology, sized from the screen", () => {

@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { pageSections, type SectionId } from "../../sections/registry";
 import { focusPanel, panelOf } from "./jump";
 import MapString from "./MapString";
-import { arcTable, boardAngle, boardLayout, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, ply, pointAt, ringAngle, ringLayout, type Box, type Piece, type Pt, type Rect } from "./mapMath";
+import { arcTable, boardAngle, boardLayout, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, pointAt, ringAngle, ringLayout, stringLayer, type Box, type Piece, type Pt, type Rect } from "./mapMath";
 import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
 
 // The horizontal journey (city-track.css): the six stations side by side,
@@ -86,6 +86,10 @@ const PIN_R = 6.5;
 const HUB_R = 10;
 const PIN_IN = 16;
 const BOARD_SAG = 0.025;
+// (close up: a pin's and the hub's radius, its centre this far into its card's top, in board px)
+const PIN_CLOSE = 7;
+const HUB_CLOSE = 10;
+const PIN_TOP = 14;
 // (and Home, your name, drawn larger there, round its centre: map.css)
 const HOME_GROW = 1.7;
 // (how far a rope between two sections bows)
@@ -593,65 +597,40 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       });
       offsets = stops.map((_, k) => places.find((q) => q.stop === k)?.x ?? 0).concat(travel);
       marks = stops.map((_, k) => top + offsets[k]);
-      // The drawing close up: each branch and rope a yarn in its own colour; a twig off Projects to each project
+      // The drawing close up: each branch and rope a red string, as on the
+      // whole board, under the cards; a twig off Projects to each project;
+      // a pin in each card's top, your name's the hub
       const b = bounds([...stops.map((_, k) => ({ ...at[k], ...close.boxes[k] })), ...cardRects], 80);
       const ns = "http://www.w3.org/2000/svg";
+      const el = (tag: string, a: Record<string, string | number>, kids: Element[] = []) => {
+        const e = document.createElementNS(ns, tag);
+        for (const n in a) e.setAttribute(n, `${a[n]}`);
+        e.append(...kids);
+        return e;
+      };
+      // A string: its shadow, cast down and to the right (the paper's light
+      // is from the upper left), the same few px on screen at any scale
+      // (wk, the scale it is read at: map.css sizes the line by it), and it
+      const strand = (d: string, wk: number) => [el("path", { class: "board-shade", d, transform: `translate(${2 / wk} ${3.2 / wk})` }), el("path", { class: "board-line", d })];
+      // A pushpin: its small shadow and its flat head, one of four colours
+      // (map.css: --pin), the hub's its own
+      const pinAt = (x: number, y: number, r: number, j: number) =>
+        el("g", { class: "board-pin" }, [
+          el("circle", { class: "pin-cast", cx: x + r * 0.25, cy: y + r * 0.4, r: r * 0.9 }),
+          el("circle", { class: j ? "pin-head" : "pin-hub", cx: x, cy: y, r, ...(j % 4 && { style: `--pin: var(--board-pin-${(j % 4) + 1})` }) }),
+        ]);
+      for (const layer of [svg, stage.querySelector<SVGSVGElement>(".map-pins")]) {
+        if (!layer) continue;
+        Object.assign(layer.style, { left: `${b.x}px`, top: `${b.y}px` });
+        layer.setAttribute("width", `${b.w}`);
+        layer.setAttribute("height", `${b.h}`);
+        layer.setAttribute("viewBox", `${Math.round(b.x)} ${Math.round(b.y)} ${Math.round(b.w)} ${Math.round(b.h)}`);
+      }
       if (svg) {
-        Object.assign(svg.style, { left: `${b.x}px`, top: `${b.y}px` });
-        svg.setAttribute("width", `${b.w}`);
-        svg.setAttribute("height", `${b.h}`);
-        svg.setAttribute("viewBox", `0 0 ${Math.round(b.w)} ${Math.round(b.h)}`);
-        const o = { x: b.x, y: b.y };
-        const shapes: Element[] = [];
-        // A yarn, in one of the basket's colours (map.css: --yarn-1..8),
-        // drawn in layers (below)
-        const yarn = (into: Element, line: Pt[], w: number, hue: number) => {
-          const g = document.createElementNS(ns, "g");
-          g.setAttribute("class", "yarn");
-          g.setAttribute("style", `--yarn:var(--yarn-${(hue % 8) + 1})`);
-          const turn = w * 1.35;
-          // One layer: a class (its colour, map.css), its width (of the
-          // yarn's), how it winds (amp, turns, phase, of the yarn), how far
-          // toward the light, its opacity, and a shift (the cast shadow's)
-          const layer = (cls: string, wide: number, amp = 0, turns = 1, phase = 0, lift = 0, alpha = 1, dx = 0, dy = 0) => {
-            const el = document.createElementNS(ns, "path");
-            el.setAttribute("d", pathD(amp || lift ? ply(line, w * amp, turn * turns, phase, w * lift) : line, { x: o.x - dx, y: o.y - dy }));
-            el.setAttribute("class", cls);
-            el.setAttribute("stroke-width", `${w * wide}`);
-            el.setAttribute("opacity", `${alpha}`);
-            g.append(el);
-          };
-          // Lying on the paper, lit from the upper left as the paper is:
-          // its shadow cast down and to the right, soft (five widening,
-          // fainter bands) and darkest where it touches; then a cylinder,
-          // dark at its edges and underside, lit along its top
-          for (let k = 5; k > 0; k--) layer("yarn-cast", 0.7 + k * 0.38, 0, 1, 0, 0, 0.15 - k * 0.023, k * 1.4, k * 2.1);
-          layer("yarn-edge", 1);
-          layer("yarn-body", 0.8, 0, 1, 0, 0.06);
-          layer("yarn-edge", 0.32, 0, 1, 0, -0.3, 0.55);
-          layer("yarn-lit", 0.3, 0, 1, 0, 0.22, 0.5);
-          // three strands wound round it: between them a groove in the
-          // dark; on each, its rounded top lit, and a glint on the lit side
-          for (const phase of [0, 2.09, 4.19]) {
-            layer("yarn-edge", 0.1, 0.44, 1, phase);
-            layer("yarn-lit", 0.16, 0.3, 1, phase + 0.75, 0.1, 0.7);
-            layer("yarn-glint", 0.06, 0.26, 1, phase + 0.95, 0.2, 0.75);
-          }
-          // and loose fibres off it, catching the light
-          for (let k = 0; k < 4; k++) layer("yarn-fuzz", 0.05, 0.56 + k * 0.05, 2.2 + k * 1.4, k * 1.7, 0, 0.55 - k * 0.06);
-          into.append(g);
-        };
-        // A way (a rope between sections, a branch from the name): a yarn,
-        // with a wide, unseen band along it to point at, and its note
-        const rope = (line: Pt[], i: number, hue: number, w: number) => {
-          const link = document.createElementNS(ns, "g");
-          link.setAttribute("class", "rope-link");
-          link.setAttribute("data-rope", `${i}`);
-          const hit = document.createElementNS(ns, "path");
-          hit.setAttribute("d", pathD(line, o));
-          hit.setAttribute("class", "rope-hit");
-          link.append(hit);
-          yarn(link, line, w, hue);
+        // A way (a rope between sections, a branch from the name): a
+        // string with a wide, unseen band along it to point at, and its note
+        const shapes = ropes.map((r, i) => {
+          const line = limbTo(r.a, r.b, r.bend);
           // Its note: a few faint words on the paper above its middle,
           // along it and always upright (noteRopes fills them in)
           const m = Math.floor(line.length / 2);
@@ -663,28 +642,26 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           let turn = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
           if (turn > 90) turn -= 180;
           if (turn < -90) turn += 180;
-          const lift = w + 18;
-          const note = document.createElementNS(ns, "text");
-          note.setAttribute("class", "rope-note");
-          note.setAttribute("text-anchor", "middle");
-          note.setAttribute("transform", `translate(${Math.round(p0.x - o.x + nx * lift)} ${Math.round(p0.y - o.y + ny * lift)}) rotate(${turn.toFixed(1)})`);
-          link.append(note);
-          shapes.push(link);
-        };
-        // (each way its own colour round the basket; a branch a thicker yarn than a rope)
-        ropes.forEach((r, i) => rope(limbTo(r.a, r.b, r.bend), i, i, r.ink === undefined ? 18 : 24));
+          const d = pathD(line);
+          return el("g", { class: "rope-link", "data-rope": i }, [
+            el("path", { class: "rope-hit", d }),
+            ...strand(d, 1),
+            el("text", { class: "rope-note", "text-anchor": "middle", transform: `translate(${Math.round(p0.x + nx * 26)} ${Math.round(p0.y + ny * 26)}) rotate(${turn.toFixed(1)})` }),
+          ]);
+        });
+        // (the twigs read at the projects' own size: the camera at twice)
         const index = showing.find((p) => stopOf(p) === pi);
         if (index) {
           const from = pts[showing.indexOf(index)];
-          let h = ropes.length;
-          for (const r of branchBox.values()) {
-            const g = document.createElementNS(ns, "g");
-            yarn(g, limbTo(from, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 0.08), 9, h++);
-            shapes.push(...g.children);
-          }
+          const k = 1 / TWIG_SCALE;
+          shapes.push(el("g", { style: `--wk: ${k}` }, [...branchBox.values()].flatMap((r) => strand(pathD(limbTo(from, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 0.08)), k))));
         }
         svg.querySelector('[data-string="branches"]')?.replaceChildren(...shapes);
       }
+      stage.querySelector('.map-pins [data-string="pins"]')?.replaceChildren(
+        ...close.rel.map((r, j) => pinAt(r.x + r.w / 2 + at[r.k].x, r.y + at[r.k].y + PIN_TOP, j ? PIN_CLOSE : HUB_CLOSE, j)),
+        ...[...branchBox.values()].map((r, j) => pinAt(r.x + r.w / 2, r.y + PIN_TOP * TWIG_SCALE, PIN_CLOSE * TWIG_SCALE, showing.length + j)),
+      );
 
       // The whole board, a detective's: your name the big piece in the
       // middle of the board and of the screen (between the bar and the
@@ -775,9 +752,11 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         });
         pieces.sort((a, b) => b.w * b.h - a.w * a.h);
         const at1 = boardLayout(homeRect, pieces, aspect);
-        // (each station's layer: your name's the top)
+        // (each station's layer: your name's the top; every other z, so a
+        // layer of string goes between each two: map.css's --lz)
         const zs = stops.map((_, k) => pieces.find((u) => u.k === k)?.z ?? -Infinity);
-        const sz = zs.map((z, k) => (k ? 1 + zs.filter((y, j) => j && y < z).length : stops.length));
+        // (every other one: a layer of string between each two, map.css: --lz)
+        const sz = zs.map((z, k) => 2 * (k ? 1 + zs.filter((y, j) => j && y < z).length : stops.length));
         const tl: Pt[] = stops.map((_, k) => (k ? at[k] : { x: -W / 2, y: -H / 2 }));
         const twigs: Rect[] = [];
         pieces.forEach((u, j) => {
@@ -831,68 +810,45 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         c.style.setProperty("--wpx", `${q.at.x - lay.tl[pi].x}px`);
         c.style.setProperty("--wpy", `${q.at.y - lay.tl[pi].y}px`);
       });
-      const sheet = stage.querySelector<SVGSVGElement>(".map-board");
+      const sheet = stage.querySelector<SVGSVGElement>(".map-board:not(.board-layer)");
+      const layers = [...stage.querySelectorAll<SVGSVGElement>(".board-layer")];
       if (sheet) {
         const pad = 80 / wk;
         const v = bounds([box], pad);
-        Object.assign(sheet.style, { left: `${v.x}px`, top: `${v.y}px` });
-        sheet.setAttribute("width", `${v.w}`);
-        sheet.setAttribute("height", `${v.h}`);
-        sheet.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
-        const el = (tag: string, a: Record<string, string | number>, kids: Element[] = []) => {
-          const e = document.createElementNS(ns, tag);
-          for (const n in a) e.setAttribute(n, `${a[n]}`);
-          e.append(...kids);
-          return e;
-        };
-        const card = (fill?: string) => lay.placed.map((q) => el("rect", { width: q.c.w, height: q.c.h, transform: `${q.mx}`, ...(fill && { fill }) }));
-        sheet.querySelector("#board-on-cards")?.replaceChildren(...card());
-        sheet.querySelector("#board-off-cards")?.replaceChildren(el("rect", { x: v.x, y: v.y, width: v.w, height: v.h, fill: "white" }), ...card("black"));
+        for (const s of [sheet, ...layers]) {
+          Object.assign(s.style, { left: `${v.x}px`, top: `${v.y}px` });
+          s.setAttribute("width", `${v.w}`);
+          s.setAttribute("height", `${v.h}`);
+          s.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+        }
         // The strings: one from your name's pin, the hub, out to every
-        // other card's, each a way to its card (a click goes to it)
-        const ways = all.slice(1).map((z, j) => [all[0], z, j + 1] as const);
+        // other card's, each a way to its card (a click goes to it), taut,
+        // a slight sag (gravity's: down the board) at its middle
         const r0 = (n: number) => Math.round(n);
-        // taut, a slight sag (gravity's: down the board) at its middle
-        const d = ways.map(([a, z]) => {
-          const [p, q] = [pin.get(a)!.pin, pin.get(z)!.pin];
-          return `M ${r0(p.x)} ${r0(p.y)} Q ${r0((p.x + q.x) / 2)} ${r0((p.y + q.y) / 2 + Math.hypot(q.x - p.x, q.y - p.y) * BOARD_SAG)} ${r0(q.x)} ${r0(q.y)}`;
-        });
-        // Its shadow: close under it on a card, farther on the paper
-        const shade = (attr: string, url: string, dx: number) =>
-          el("g", { class: "board-shade", [attr]: `url(#${url})` }, [el("g", { transform: `translate(${dx / wk} ${(dx * 1.6) / wk})` }, d.map((x) => el("path", { d: x })))]);
-        const head = (q: (typeof lay.placed)[number], j: number) => {
-          const hub = !j;
-          const r = (hub ? HUB_R : PIN_R) / wk;
-          const { x, y } = q.pin;
-          return el("g", { class: "board-pin" }, [
-            el("circle", { class: "pin-cast", cx: x + r * 0.45, cy: y + r * 0.7, r: r * 0.95 }),
-            el("circle", { class: hub ? "pin-hub" : "pin-head", cx: x, cy: y, r, ...(!hub && j % 4 && { style: `--pin-fill: url(#board-pin-${(j % 4) + 1})` }) }),
-          ]);
-        };
-        // The string passes under your name's card, out from the hub (the
-        // board less that card, the hub's ring kept: nonzero, the card
-        // wound the other way round)
         const hub = lay.placed[0];
+        const ways = all.slice(1).map((z, j) => {
+          const [p, q] = [hub.pin, pin.get(z)!.pin];
+          const d = `M ${r0(p.x)} ${r0(p.y)} Q ${r0((p.x + q.x) / 2)} ${r0((p.y + q.y) / 2 + Math.hypot(q.x - p.x, q.y - p.y) * BOARD_SAG)} ${r0(q.x)} ${r0(q.y)}`;
+          return { d, i: j + 1, layer: stringLayer(lay.sz[stopOf(z)] / 2, stops.length - 1, j, q.x - p.x, q.y - p.y) };
+        });
+        // Each in its layer, just over its own card's station or higher
+        // (stringLayer): over the cards under it, under the ones above,
+        // all under your name; its shadow under every string of the layer
+        layers.forEach((s, n) => {
+          s.style.setProperty("--lz", `${2 * (n + 1) + 1}`);
+          const mine = ways.filter((w) => w.layer === n + 1);
+          s.querySelector("[data-string]")?.replaceChildren(
+            ...mine.map((w) => el("path", { class: "board-shade", d: w.d, transform: `translate(${2 / wk} ${3.2 / wk})` })),
+            ...mine.map((w) => el("g", { class: "rope-link", "data-card": w.i }, [el("path", { class: "rope-hit", d: w.d }), el("path", { class: "board-line", d: w.d })])),
+          );
+        });
+        // On top: the strings' few px round the hub, out from under its
+        // pin over your name's card, and every pin
         const hr = (HUB_R * 2.4) / wk;
-        const loop = (pts: Pt[]) => `M ${pts.map((q) => `${r0(q.x)} ${r0(q.y)}`).join(" L ")} Z`;
-        const homeHole = [0, 2, 3, 1].map((n) => hub.mx.transformPoint({ x: (n & 1) * hub.c.w, y: (n >> 1) * hub.c.h }));
-        sheet.querySelector("#board-off-home")?.replaceChildren(
-          el("path", {
-            d: `${loop([{ x: v.x, y: v.y }, { x: v.x + v.w, y: v.y }, { x: v.x + v.w, y: v.y + v.h }, { x: v.x, y: v.y + v.h }])} ${loop(homeHole)} M ${r0(hub.pin.x - hr)} ${r0(hub.pin.y)} a ${r0(hr)} ${r0(hr)} 0 1 1 ${r0(2 * hr)} 0 a ${r0(hr)} ${r0(hr)} 0 1 1 ${r0(-2 * hr)} 0 Z`,
-          }),
-        );
+        sheet.querySelector("#board-hub-ring")?.replaceChildren(el("circle", { cx: r0(hub.pin.x), cy: r0(hub.pin.y), r: r0(hr) }));
         sheet.querySelector("[data-string]")?.replaceChildren(
-          el("g", { "clip-path": "url(#board-off-home)" }, [
-            shade("clip-path", "board-on-cards", 3),
-            shade("mask", "board-off-cards", 1.6),
-            ...ways.map(([, z, i], j) => {
-              const line = el("path", { class: "board-line", d: d[j] });
-              // (a few tied: wound once round the pin they end at)
-              const tie = j % 3 === 1 ? [el("circle", { class: "board-tie", cx: pin.get(z)!.pin.x, cy: pin.get(z)!.pin.y, r: (PIN_R * 1.35) / wk })] : [];
-              return el("g", { class: "rope-link", "data-card": i }, [el("path", { class: "rope-hit", d: d[j] }), line, ...tie]);
-            }),
-          ]),
-          ...lay.placed.map(head),
+          el("g", { "clip-path": "url(#board-hub-ring)" }, ways.map((w) => el("path", { class: "board-line", d: w.d }))),
+          ...lay.placed.map((q, j) => pinAt(q.pin.x, q.pin.y, (j ? PIN_R : HUB_R) / wk, j)),
         );
       }
       whole = { p: lay.p, k: lay.k };
