@@ -426,9 +426,11 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     // moving camera that dropped the frames)
     const intoClose = (to: { p: Pt; k: number } | null, card: HTMLElement | undefined, then?: () => void) => {
       turns++;
+      entering = true;
       const goal = to ?? { p: pointAt(poly, table, along()), k: 1 };
       zoomTo(toWhole(goal, card), 560, () =>
         morph(card, () => {
+          entering = false;
           snap(() => html.removeAttribute("data-overview"));
           view = to;
           then?.();
@@ -437,7 +439,16 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       );
     };
     let turns = 0;
+    // (a zoom in under way: the board still wears its whole look until it
+    // lands, so the key asked for the whole board again turns it back)
+    let entering = false;
     const overview = (open: boolean) => {
+      if (map() && open && entering && wide()) {
+        entering = false;
+        turns++;
+        zoomKey?.setAttribute("aria-pressed", "true");
+        return zoomTo(whole);
+      }
       if (!map() || open === wide()) return;
       turns++;
       zoomKey?.setAttribute("aria-pressed", String(open));
@@ -468,6 +479,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const go = () => {
         branch = card;
         html.setAttribute("data-branch", "");
+        if (location.hash !== `#${card.id}`) history.replaceState(history.state, "", `#${card.id}`);
       };
       if (location.hash !== `#${card.id}`) history.replaceState(history.state, "", `#${card.id}`);
       if (fromWhole) return intoClose(reading(card), card, go);
@@ -1026,6 +1038,10 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         html.toggleAttribute("data-map", mapped);
         if (!mapped) {
           html.removeAttribute("data-overview");
+          zoomKey?.setAttribute("aria-pressed", "false");
+          // (and a zoom waiting on a card's shrink never goes)
+          entering = false;
+          turns++;
           cancelAnimationFrame(zoomRaf);
           view = null;
           opening = false;
@@ -1157,7 +1173,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     const onClick = (e: MouseEvent) => {
       if (!on() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const t = e.target as Element;
-      if (t.closest?.(".map-zoom")) return overview(!wide());
+      if (t.closest?.(".map-zoom")) return overview(entering || !wide());
       const rope = t.closest?.("[data-rope]");
       if (rope) return travelRope(Number(rope.getAttribute("data-rope")));
       const a = t.closest?.("a[href]") as HTMLAnchorElement | null;

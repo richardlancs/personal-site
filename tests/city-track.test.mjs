@@ -380,7 +380,12 @@ test("the map's zoom moves the camera alone: the board changes looks at once, be
   // out: the whole look at once, the camera put where it showed the card you were at
   assert.match(src, /morph\(card, \(\) => \{\s*snap\(\(\) => html\.setAttribute\("data-overview", ""\)\);[\s\S]{0,200}view = toWhole\(from, card\);\s*frame\(\);\s*\}\);[\s\S]{0,120}shrink\.finished\.then\(\(\) => mine === turns && wide\(\) && zoomTo\(whole\)/, "the card shrinks into its face, then the camera goes out");
   // in: the camera goes in over the whole board, which takes its close look on landing
-  assert.match(src, /zoomTo\(toWhole\(goal, card\), 560, \(\) =>\s*morph\(card, \(\) => \{\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
+  assert.match(src, /zoomTo\(toWhole\(goal, card\), 560, \(\) =>\s*morph\(card, \(\) => \{\s*entering = false;\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
+  // the key during a zoom in turns it back; the map turning off lets the key go; a project's address is its own on landing
+  assert.match(src, /if \(t\.closest\?\.\("\.map-zoom"\)\) return overview\(entering \|\| !wide\(\)\);/);
+  assert.match(src, /if \(map\(\) && open && entering && wide\(\)\) \{[\s\S]{0,160}return zoomTo\(whole\);/);
+  assert.match(src, /html\.removeAttribute\("data-overview"\);\s*zoomKey\?\.setAttribute\("aria-pressed", "false"\);/);
+  assert.match(src, /const go = \(\) => \{\s*branch = card;\s*html\.setAttribute\("data-branch", ""\);\s*if \(location\.hash !== `#\$\{card\.id\}`\) history\.replaceState/);
   // the card grows into its full self and shrinks into its face: transform and opacity only
   assert.match(src, /card\.animate\(\[\{ transform: `translate\(\$\{dx\}px, \$\{dy\}px\) scale\(/);
   assert.match(src, /if \(fade\) for \(const c of card\.children\) c\.animate\(\[\{ opacity: 0 \}, \{ opacity: 1 \}\], how\)/);
@@ -388,5 +393,11 @@ test("the map's zoom moves the camera alone: the board changes looks at once, be
   assert.match(src, /if \(!open\) return intoClose\(null,/);
   // nothing on the board eases meanwhile; the track stays one layer on the whole board too
   assert.match(read("app/map.css"), /:root\[data-map\]:is\(\[data-measuring\], \[data-snap\]\) \.track :is\(\.station, \.panel\),\s*:root\[data-map\]\[data-snap\] :is\(\.map-string \[data-string\], \.map-pins, \.map-board\) \{\s*transition: none;/);
-  assert.doesNotMatch(read("app/map.css"), /\[data-overview\] \.track \{\s*will-change: auto;/);
+  // ...and the board is never held as one layer drawn at a fixed scale: a
+  // layer held at a close-up scale needs more tiles than the GPU has once
+  // the whole board shows, and the board went unpainted (4 December 2026;
+  // docs/ui/scripts/board-zoom.mjs checks it in a browser)
+  const map = read("app/map.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(map, /:root\[data-map\]\[data-track\] \.track \{[^}]*will-change: auto;/);
+  assert.doesNotMatch(map, /will-change: transform/);
 });

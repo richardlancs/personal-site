@@ -29,14 +29,17 @@
     height: 0;
     overflow: visible;
     transform-origin: 0 0;
-    will-change: transform;
+    /* Never held as one layer drawn at a fixed scale (will-change:
+       transform): the board is far larger than the screen, and a layer
+       drawn at the scale it had when held (close up, ~0.75 of a big
+       screen) needs ~23,000 x 11,000 device px of tiles once the whole
+       board shows; the GPU can't hold them and parts of the board go
+       unpainted (the wall through it). Let go, it is drawn at the scale
+       it shows, every frame of a zoom (it costs no frames: only the
+       camera moves, CityTrack's snap) */
+    will-change: auto;
     animation: none;
   }
-
-  /* (one layer on the whole board too: let go of there, every frame of
-     a zoom out drew the board again at the new scale, and dropped
-     frames; held, it is drawn whole and sharp at rest, checked 4
-     December 2026 at 1440x900 and 1024x768, 2x) */
 
   /* A station: its card's own size, at its place on the board ([id]: over
      the journey's last stop and row) */

@@ -127,3 +127,42 @@ Frames shown in the 1 s after a click (prod, 2x density): out 109-116
 CPU, out 72-106 (15-21 dropped), in 109-110 (one 83-92 ms frame at the
 landing). Budgets: `homeInitialJs` 208,255 (OVER the 208,000 limit:
 needs raising, e.g. to 208,400), `totalJs` and `totalCss` within.
+
+## Round 5: the board left unpainted on the way out (4 December 2026)
+
+Richard: "sometimes on the animation back it glitches out completely".
+His screenshot: on the whole board only a strip of the board painted,
+the rest the wall.
+
+Cause, confirmed: `.track` was held as one layer (`will-change:
+transform`) on the whole board as well as close up. A layer held that way
+is drawn at the scale it had when held: leaving a card close up on a
+large retina screen (2048x1152 at 2x), about 0.75. Once the camera is
+out, the whole board at that scale is about 23,000 x 11,000 device px of
+tiles, more than the GPU keeps: the tiles it can't hold are never
+painted, and the wall shows through, even at rest. Reproduced in Chrome
+drawing in software (less tile memory): with the layer held, 90% of the
+board unpainted mid-zoom and 40% still unpainted once settled.
+
+Fix, for every way at once: the track is never held as a layer on the
+map (`map.css`: `will-change: auto`), so it is always drawn at the scale
+it shows. It costs no frames: since round 3 only the camera moves during
+a zoom (measured: 1440x900@2 out 114 shown / 7 dropped, in 118 / 2;
+2048x1152@2 out 101, in 105, longest gap 25-50 ms).
+
+The check, kept: `docs/ui/scripts/board-zoom.mjs` (31 ways in and out:
+the key, Esc, the opening, a card, a project and back, a string, a rope
+close up, wheel, PageDown, arrows, Space, Tab, the metro map and the
+Sections menu, the spotlight cord mid-zoom, Back/Forward, a cold anchor,
+resizes mid-zoom and off the map, double/triple clicks, toggling
+mid-zoom, the key during a zoom in, hover during, reduced motion), each
+at 1440x900, 1024x768 and 2048x1152, 1x and 2x, in software Chrome
+(`--soft`) and Chrome on the GPU: no wall inside the board during the
+move or after it, nothing half-done, the camera where the look says,
+the way ending in or out (and at its address) as it should.
+
+Found and fixed with it: the key left pressed when the screen went too
+narrow for the map mid-zoom (`measure` lets it go); a project opened
+from the whole board left the address at `#projects` (written again on
+landing); the key pressed during a zoom in restarted the zoom in instead
+of turning back out (`entering`).
