@@ -8,7 +8,8 @@
 
 .map-string,
 .map-zoom,
-.map-back {
+.map-back,
+.map-gist {
   display: none;
 }
 
@@ -110,6 +111,27 @@
      clip and note) */
   :root[data-map] .track > .station > .decor {
     display: none;
+  }
+
+  /* On the whole board each card shows its gist instead (Station.tsx:
+     MapGist), its words sized by the board's scale (--wk, CityTrack) so
+     they read zoomed out (12px at the least, smaller screens' cards
+     being smaller) */
+  :root[data-map][data-overview] .track .map-gist {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: grid;
+    align-content: center;
+    padding: 0 calc(0.5rem / var(--wk));
+    background: inherit;
+    font: calc(clamp(0.75rem, min(0.97vw, 1.55vh), 0.875rem) / var(--wk)) / 1.2 var(--font-text);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .map-gist-title {
+    font: 700 1.25em/1.1 var(--font-heading);
   }
 
   /* "Whole map": in the stage's corner right of the metro map, in the

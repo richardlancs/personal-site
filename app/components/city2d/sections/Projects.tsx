@@ -5,7 +5,7 @@ import { newTab } from "../ProfileLinks";
 import Figures from "../Figures";
 import Heading from "../Heading";
 import { section } from "../../../sections/registry";
-import { NextStop, StationHead, order } from "../Station";
+import { MapGist, NextStop, StationHead, order } from "../Station";
 import Tilt from "../Tilt";
 import { IndexNote, PaperClip } from "../Decor";
 import ProjectReveal from "../ProjectReveal";
@@ -136,6 +136,7 @@ export default function Projects() {
           ))}
         </ol>
         </nav>
+        <MapGist section={section("projects")} />
       </div>
 
       {projects.map((project, index) => {

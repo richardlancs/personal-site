@@ -259,7 +259,7 @@ the sideways journey, phones the stacked page. Plan and history:
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
 Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 205,100;
-`totalJs` ≤ 214,000; `totalCss` ≤ 14,300; `resumeJs` ≤ 470,000;
+`totalJs` ≤ 214,000; `totalCss` ≤ 14,350; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
 these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
@@ -273,6 +273,8 @@ folded into `city.css`: one stylesheet compresses smaller),
 The mind map's yarn (raised to 14,300 at my word): `homeInitialJs` 204,889,
 `totalJs` 210,524, `totalCss` 14,248; lit as it lies on the paper (JS
 raised to 205,100 at my word): `homeInitialJs` 205,017, `totalCss` 14,240.
+The whole map's section summaries (CSS raised to 14,350 at my word):
+`homeInitialJs` 205,034, `totalJs` 210,669, `totalCss` 14,340.
 
 ### Standing rules
 

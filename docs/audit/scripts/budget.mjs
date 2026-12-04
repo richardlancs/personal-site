@@ -56,8 +56,9 @@ const HOME_JS_LIMIT = 205_100;
 // 14,100 on 3 December 2026 for the mind map (map.css: 14,019 when ruled),
 // at his word, and to 14,300 the same day for its yarn (the eight yarn
 // colours of each paper and their styling: 14,218 when ruled), at his
-// word. Only goes down from here.
-const TOTAL_CSS_LIMIT = 14_300;
+// word, and to 14,350 the same day for the whole map's section summaries
+// (map.css: 14,340 when ruled), at his word. Only goes down from here.
+const TOTAL_CSS_LIMIT = 14_350;
 // About 5% over the city's measurement (203,727, the whole build's JS
 // except the résumé viewer's, finish pass, 19 November 2026)
 const TOTAL_JS_LIMIT = 214_000;

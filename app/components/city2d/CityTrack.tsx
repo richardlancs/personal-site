@@ -676,6 +676,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         }
       }
       whole = { p: { x: 0, y: 0 }, k: fitScale({ x: -reach.x, y: -reach.y, w: 2 * reach.x, h: 2 * reach.y }, vw * 0.96, vh * 0.82) };
+      // (the whole board's scale, so each card's gist reads at it: map.css)
+      track.style.setProperty("--wk", `${whole.k}`);
       if (wide()) view = whole;
       else if (branch && branchBox.has(branch)) view = reading(branch);
       return was;

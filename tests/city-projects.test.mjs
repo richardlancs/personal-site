@@ -179,7 +179,7 @@ test("a picture that fails to load is a quiet framed box with its description (c
 });
 
 test("Skills, the row's last panel, ends with the way on", () => {
-  assert.match(source, /import \{ NextStop, StationHead, order \} from "\.\.\/Station"/);
+  assert.match(source, /import \{ (MapGist, )?NextStop, StationHead, order \} from "\.\.\/Station"/);
   const skills = source.slice(source.indexOf('id="skills"'));
   assert.match(skills, /<NextStop section=\{section\("projects"\)\} \/>\s*<\/section>/);
 });

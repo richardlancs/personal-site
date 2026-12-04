@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { pageSections, sectionNumber, type Section } from "../../sections/registry";
+import { sectionWords } from "../../sections/metadata";
 
 // One section of the page, one stop of the journey (city.css, "Stations";
 // city-track.css): its words, on the crumpled paper of the page.
@@ -55,6 +56,19 @@ export function NextStop({ section }: { section: Section }) {
   );
 }
 
+// On the mind map's whole board (map.css), the card under its gist: its
+// title and one-line summary (metadata.ts), large enough to read
+// zoomed out. Hidden everywhere else, and from assistive technology (the
+// card's own words are there)
+export function MapGist({ section }: { section: Section }) {
+  return (
+    <div className="map-gist" aria-hidden="true">
+      <span className="map-gist-title">{section.title}</span>
+      {sectionWords[section.id].summary}
+    </div>
+  );
+}
+
 // `decor`: the stop's doodles on the paper around its panel (Decor.tsx)
 export default function Station({ section, heading, row, decor, children }: { section: Section; heading?: ReactNode; row?: boolean; decor?: ReactNode; children?: ReactNode }) {
   const id = section.hash || "home";
@@ -68,6 +82,7 @@ export default function Station({ section, heading, row, decor, children }: { se
           {heading ?? <StationHead section={section} />}
           {children}
           <NextStop section={section} />
+          {id !== "home" && <MapGist section={section} />}
         </div>
       )}
     </section>
