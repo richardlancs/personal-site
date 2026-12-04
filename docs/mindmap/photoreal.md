@@ -197,3 +197,64 @@ come near:
   in a row with Skills, where a note beside it would land on Skills.
 Cards stay straight close up (readable), the scroll travel along the
 ways is unchanged, and the strings between sections keep their routes.
+
+## Round 7: unhurried, continuous camera moves; thicker string close up (4 December 2026)
+
+Richard: "just make the animations more smooth, go online and do some
+research on easing into so that it [isn't] like really rushed and
+jumpy, apply to all applicable perspective shifts. Then thicken the
+strings in the zoomed in view significantly and reapply the highlight
+we had previously".
+
+### What the research says
+- **The path.** Van Wijk and Nuij, "Smooth and efficient zooming and
+  panning" (IEEE InfoVis 2003, pp. 15-23), define the perceived speed of
+  a camera that pans and zooms at once and solve for the path that keeps
+  it even: zoom out a little, pan, zoom in, on one curve, its length S
+  giving a duration in proportion (S·V). d3's `interpolateZoom` is this
+  path (curvature ρ = √2 by default; a scale factor slows or speeds it).
+  https://d3js.org/d3-interpolate/zoom ,
+  https://faculty.cc.gatech.edu/~stasko/7450/11s/Talks/zoom.pdf
+- **Its ends.** Reach and North, "Smooth, efficient, and interruptible
+  zooming and panning" (arXiv 1801.09358): the path is smooth while it
+  moves but its speed jumps at the start and the end; ease the time
+  along it so it starts and stops softly. https://arxiv.org/pdf/1801.09358
+- **Easing and length.** Material (m1/m2): large, full-screen
+  transitions run longer than small ones and ease in and out; a long
+  move with too short a time feels rushed, but past a point it drags.
+  Atlassian lists 400-600 ms for page-level and full-screen moves.
+  Apple's HIG: motion follows expectation, never forces a wait, and can
+  be interrupted. https://m1.material.io/motion/duration-easing.html ,
+  https://m2.material.io/go/design-easing ,
+  https://atlassian.design/foundations/motion/applying-motion ,
+  https://developer.apple.com/design/human-interface-guidelines/motion
+
+### What changed
+- **One path for every zoom** (`mapMath.ts: zoomPath`, d3's formula,
+  ρ = √2), used by `CityTrack: zoomTo` for the key both ways, Esc, a card,
+  a project, a string from the whole board, a project's way back and the
+  opening. Before, the centre moved in a straight line while the scale
+  changed on its own log curve, so a far pan zoomed and slid at once.
+- **Its length sets its time**: S × 520 ms (`ZOOM_MS`), within the
+  glides' caps (0.7 to 1.6 s). A zoom out from a card now takes about
+  0.95-1 s (was 0.56 s), a zoom in about 0.95 s, the opening the same
+  rule (was a fixed 1.4 s).
+- **Every camera move eased sine in-out** (`trackMath: glideEase`, was
+  cubic in-out): it still starts and lands at rest, but its fastest is
+  about half the cubic's (π/2 against 3, of the mean speed), so a long
+  move doesn't race through its middle. Used by the zooms, the glides
+  (metro map, Sections, keys, anchors on the map) and travelling a
+  string (which started at full speed before, `glideOn`; that stays only
+  for a glide sent on while one is already moving).
+- **The morph hands on to the camera at rest**: the card's shrink and
+  grow use the same sine in-out curve (cubic-bezier(0.37, 0, 0.63, 1)),
+  so their speed is nil where the camera takes over or hands back: no
+  jolt. They run in turn, not together (together they dropped frames,
+  round 4); the shrink takes 0.32 s, the grow 0.46 s.
+- **Still view** cuts as before.
+
+### The string close up
+Twice as thick (5 px, `.map-string { --thread-w }`; the whole board keeps
+2.4 screen px), its twist and glint scaled with it. A way pointed at
+brightens as the yarn did (brightness 1.25, saturate 1.3), a quarter
+thicker, its "To …" note plain, the pointer a hand; a click travels it.

@@ -368,3 +368,39 @@ export function stringLayer(own: number, top: number, j: number, dx: number, dy:
   if (Math.abs(dy) < 0.3 * Math.abs(dx)) return low;
   return [top, low, Math.ceil((low + top) / 2)][j % 3];
 }
+
+/**
+ * The camera's way from one view to another (a centre on the board, a
+ * scale), as van Wijk and Nuij's "Smooth and efficient zooming and
+ * panning" (InfoVis 2003) has it, d3.interpolateZoom's path: out a little,
+ * across, in again, along the curve that keeps the motion the eye sees
+ * even, ρ = √2. `at(u)` is the view a fraction u along it (u in time: ease
+ * it, since the path itself starts and stops at speed); `S` its length,
+ * in screens (vw: the screen's width in px), for its duration.
+ */
+export function zoomPath(a: { p: Pt; k: number }, b: { p: Pt; k: number }, vw: number) {
+  const R = Math.SQRT2;
+  const [w0, w1] = [vw / a.k, vw / b.k];
+  const [dx, dy] = [b.p.x - a.p.x, b.p.y - a.p.y];
+  const d2 = dx * dx + dy * dy;
+  const view = (s: number, w: number) => ({ p: { x: a.p.x + s * dx, y: a.p.y + s * dy }, k: vw / w });
+  if (d2 < 1e-6) {
+    const S = Math.log(w1 / w0) / R;
+    return { S: Math.abs(S), at: (u: number) => view(u, w0 * Math.exp(R * u * S)) };
+  }
+  const d = Math.sqrt(d2);
+  const r = (w: number, sign: number) => {
+    const q = (w1 * w1 - w0 * w0 + sign * R ** 4 * d2) / (2 * w * R * R * d);
+    return Math.log(Math.sqrt(q * q + 1) - q);
+  };
+  const [r0, r1] = [r(w0, 1), r(w1, -1)];
+  const S = (r1 - r0) / R;
+  return {
+    S,
+    at: (u: number) => {
+      const s = u * S;
+      const c = Math.cosh(r0);
+      return view((w0 / (R * R * d)) * (c * Math.tanh(R * s + r0) - Math.sinh(r0)), (w0 * c) / Math.cosh(R * s + r0));
+    },
+  };
+}
