@@ -672,55 +672,37 @@ body::after {
    own fill: bronze by day, gold leaf by night) hanging under the bar. The
    whole cord moves (translate only) by --pull, which the drag writes; let
    go and it springs back on --ease-spring over --t-slow. A click, a tap or
-   a key gives it one tug (cord-tug, once, --t-morph). Hover (a pointer
-   that hovers) swings it a little. The bead's hit area is 44px square.
-   Still view and reduced motion: no spring, no tug, no swing. */
+   a key gives it one tug (cord-tug, once, --t-morph). The bead's hit area
+   is 44px square; focus rings the slot, as any key. Still view and
+   reduced motion: no spring, no tug. */
 .day-night {
   --pull: 0px;
   position: relative;
   width: 44px;
   height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
   cursor: grab;
   touch-action: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
-.day-night[data-pulling] {
-  cursor: grabbing;
-}
-
-.day-night:focus-visible {
-  outline: none;
-}
-
+/* (the cord in --muted ink, the bead centred on it; both take hits) */
 .day-night-cord {
   position: absolute;
   top: -6rem;
   bottom: -2.625rem;
-  left: 50%;
+  left: calc(50% - 0.75px);
   width: 1.5px;
-  margin-left: -0.75px;
-  background: color-mix(in srgb, var(--text) 75%, transparent);
+  background: var(--muted);
   translate: 0 var(--pull);
-  transform-origin: 50% 0;
-  pointer-events: none;
 }
 
 .day-night-bead {
   position: absolute;
-  left: 50%;
+  left: calc(50% - 7px);
   bottom: 0;
   width: 14px;
   height: 18px;
-  margin-left: -7px;
-  border-radius: 7px 7px 8px 8px;
+  border-radius: 7px;
   background: var(--accent-fill, none), var(--accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent);
-  pointer-events: auto;
 }
 
 /* The bead's own 44px target, centred on it */
@@ -730,32 +712,19 @@ body::after {
   inset: -13px -15px;
 }
 
-.day-night:focus-visible .day-night-bead {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 7px color-mix(in srgb, var(--paper) 80%, transparent);
-}
-
+/* (from and to: the cord at rest) */
 @keyframes cord-tug {
-  0% {
-    translate: 0 0;
-  }
   35% {
     translate: 0 1.25rem;
   }
   70% {
     translate: 0 -0.25rem;
   }
-  100% {
-    translate: 0 0;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-still="on"]) .day-night:not([data-pulling]) .day-night-cord {
-    transition:
-      translate var(--t-slow) var(--ease-spring),
-      rotate var(--t-base) var(--ease-out);
+    transition: translate var(--t-slow) var(--ease-spring);
   }
 
   :root:not([data-still="on"]) .day-night[data-tug] .day-night-cord {
@@ -767,19 +736,6 @@ body::after {
   :root[data-cord-turn]::view-transition-new(root) {
     animation: none;
     mix-blend-mode: normal;
-  }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-still="on"]) .day-night:hover:not([data-pulling]) .day-night-cord {
-    rotate: 2deg;
-  }
-}
-
-@media (forced-colors: active) {
-  .day-night-cord,
-  .day-night-bead {
-    background: CanvasText;
   }
 }
 
@@ -1628,6 +1584,12 @@ details[open] > summary.glass {
   .glass:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], [aria-current="location"], [aria-expanded="true"], [data-copied]),
   .pick:checked + .glass {
     border-width: 3px;
+  }
+
+  /* (the day/night cord and its bead, drawn in the system's ink) */
+  .day-night-cord,
+  .day-night-bead {
+    background: CanvasText;
   }
 }
 

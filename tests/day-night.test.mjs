@@ -87,19 +87,18 @@ test("the cord: pulled far enough it turns the paper, a short pull springs back;
   // The bead is the accent's brass, its hit area 44px square
   assert.match(css, /\.day-night-bead \{[^}]*background: var\(--accent-fill, none\), var\(--accent\);/);
   assert.match(css, /\.day-night-bead::before \{[^}]*inset: -13px -15px;/);
-  assert.match(css, /\.day-night:focus-visible \.day-night-bead \{\s*outline: 2px solid var\(--focus\);/);
+  // Focus: the site's own ring on the slot, never taken away
+  assert.doesNotMatch(css, /\.day-night[^{]*:focus-visible[^{]*\{[^}]*outline: none/);
 });
 
-test("the spring, the tug and the swing move only where motion is welcome; the swing only on a pointer that hovers", () => {
+test("the spring and the tug move only where motion is welcome", () => {
   assert.match(css, /--t-morph: \d+ms;/);
   const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\s*(:root:not\(\[data-still="on"\]\) \.day-night[\s\S]*?)\n\}/)?.[1];
   assert.ok(motion, "the spring and the tug sit behind the still-view guard");
   assert.match(motion, /translate var\(--t-slow\) var\(--ease-spring\)/);
   assert.match(motion, /animation: cord-tug var\(--t-morph\) var\(--ease-out\);/);
-  const hover = css.match(/@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
-  assert.match(hover, /:root:not\(\[data-still="on"\]\) \.day-night:hover:not\(\[data-pulling\]\) \.day-night-cord \{\s*rotate: 2deg;/);
-  // Outside those blocks, nothing on the cord transitions or animates
-  const rest = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-still="on"\]\) \.day-night[\s\S]*?\n\}/, "").replace(/@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "");
+  // Outside that block, nothing on the cord transitions or animates
+  const rest = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-still="on"\]\) \.day-night[\s\S]*?\n\}/, "");
   assert.doesNotMatch(rest.match(/[^{}]*\.day-night[^{]*\{[^}]*\}/g)?.join("\n") ?? "", /transition|animation/);
   // The click's tug is skipped in still view
   assert.match(key, /if \(button && !isStill\(\)\)/);

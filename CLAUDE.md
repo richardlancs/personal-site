@@ -112,12 +112,12 @@ of the screen to a brass bead (the accent's fill) hanging under the bar
 (translate only); past 22px, letting go turns the paper; shorter, it
 springs back (`--ease-spring`, `--t-slow`) and nothing changes. A click, a
 tap, Enter or Space give it one tug (`cord-tug`, `--t-morph`) and turn it.
-A toggle button: "Night mode", `aria-pressed` at night, the focus ring on
-the bead; hidden without scripts. The new paper spreads from the bead as
-a growing circle (a view transition, `--t-morph` on `--ease-in-out`);
-hover (`hover: hover` only) swings the cord a little. Still view: an
-instant swap, no tug, no swing. A turn saves, sets `data-paper` and the
-`theme-color` at once.
+A toggle button: "Night mode", `aria-pressed` at night, the site's focus
+ring on its slot; hidden without scripts. The new paper spreads from the
+bead as a growing circle (a view transition, `--t-morph` on
+`--ease-in-out`). Still view: an instant swap, no tug. A turn saves, sets
+`data-paper` and the `theme-color` at once. (No hover swing and no bead
+ring of its own: they didn't fit the CSS budget.)
 
 The texture (`app/paper.css`): one inline SVG drawn in code (crease noise
 lit as a surface, a fine grain, fixed seeds, about 1.3 KB gzip), on a
@@ -263,7 +263,9 @@ these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
 folded into `city.css`: one stylesheet compresses smaller),
 `homeInitialJs` 198,608, `totalJs` 204,243. The mind map (3 December
 2026, both limits raised at my word): `homeInitialJs` 203,933,
-`totalJs` 209,568, `totalCss` 14,019.
+`totalJs` 209,568, `totalCss` 14,019. The day/night cord (3 December
+2026): `homeInitialJs` 204,810, `totalJs` 210,445, `totalCss` 14,098
+(2 bytes under: the next CSS needs a trim or my word).
 
 ### Standing rules
 
