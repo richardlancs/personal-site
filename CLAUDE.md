@@ -236,6 +236,9 @@ the sideways journey, phones the stacked page. Plan and history:
   Contact), a rope from each section to the next and from Contact back to
   the name, a thin twig to each project. Every branch and rope is a way:
   a faint "To …" note, a brighter yarn on hover, a click travels it.
+  Each yarn lies on the paper in its light (from the upper left): a soft
+  shadow cast down to the right, a cylinder dark below and lit on top,
+  three strands with lit tops and glints, loose fibres.
 - Scrolling goes out along About's branch, then along each rope to the
   next section; the address follows (`history.replaceState`, `#about`…,
   bare `/` at Home). A rope is clickable: a subtle hover, and a click
@@ -255,7 +258,7 @@ the sideways journey, phones the stacked page. Plan and history:
 
 ### Budgets (`docs/audit/scripts/budget.mjs`)
 
-Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 205,000;
+Bundles (gzip bytes; limits only go down): `homeInitialJs` ≤ 205,100;
 `totalJs` ≤ 214,000; `totalCss` ≤ 14,300; `resumeJs` ≤ 470,000;
 `resumeCss` ≤ 2,500. It also fails on three.js in any chunk and on any
 stylesheet `/` doesn't link (besides the résumé's). Fonts are not in
@@ -268,7 +271,8 @@ folded into `city.css`: one stylesheet compresses smaller),
 `totalJs` 209,568, `totalCss` 14,019. The day/night cord (3 December
 2026): `homeInitialJs` 204,810, `totalJs` 210,445, `totalCss` 14,098.
 The mind map's yarn (raised to 14,300 at my word): `homeInitialJs` 204,889,
-`totalJs` 210,524, `totalCss` 14,248.
+`totalJs` 210,524, `totalCss` 14,248; lit as it lies on the paper (JS
+raised to 205,100 at my word): `homeInitialJs` 205,017, `totalCss` 14,240.
 
 ### Standing rules
 

@@ -33,9 +33,10 @@ const dir = process.argv[2] || ".next";
 // Raised to 203,000 at Richard's ruling, 23 November 2026, for the UX
 // panel's 22 fixes (snap, dissolving jumps, the place label, the résumé on
 // phones: 202,609 when ruled). Raised to 205,000 at his ruling, 3 December
-// 2026, for the mind map on laptops and desktops (203,933 when ruled).
-// Only goes down from here.
-const HOME_JS_LIMIT = 205_000;
+// 2026, for the mind map on laptops and desktops (203,933 when ruled),
+// and to 205,100 the same day for its yarn drawn in the paper's light
+// (205,017 when ruled), at his word. Only goes down from here.
+const HOME_JS_LIMIT = 205_100;
 // About 5% over the city's measurement after round 2 (10,247, round 2's
 // finish pass, 20 November 2026), set only after its dead CSS was gone:
 // the unused interest-card rules, and the utilities Tailwind made for the
