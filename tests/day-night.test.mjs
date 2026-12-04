@@ -53,46 +53,55 @@ test("the layout runs the paper script in the head, first, and the browser's the
   assert.match(key, /meta\[name="theme-color"\]/);
 });
 
-test("one square glass key, pressed at night, named, saved and applied at once", () => {
+test("a pull-cord toggle, pressed at night, named, saved and applied at once", () => {
   assert.match(paper, /PAPERS = \["cream", "charcoal"\] as const/);
   assert.doesNotMatch(key + css, /kraft/i);
-  assert.match(key, /className="glass glass-icon day-night"/);
+  assert.match(key, /className="day-night"/);
+  assert.match(key, /type="button"/);
   assert.match(key, /aria-label="Night mode"/);
   assert.match(key, /aria-pressed=\{night\}/);
-  assert.match(key, /onClick=\{\(\) => choose\(night \? DEFAULT_PAPER : NIGHT_PAPER\)\}/);
+  assert.match(key, /const turn = \(\) => choose\(currentPaper\(\) === NIGHT_PAPER \? DEFAULT_PAPER : NIGHT_PAPER, beadCentre\(\)\);/);
   assert.match(key, /localStorage\.setItem\(PAPER_KEY, paper\)/);
   assert.match(key, /html\.setAttribute\("data-paper", paper\)/);
   assert.doesNotMatch(key, /location\.reload|prefers-color-scheme/);
-  // A cross-fade only where things may move; at once in still view
-  assert.match(key, /const still = html\.getAttribute\("data-still"\) === "on" \|\| matchMedia\(REDUCED_MOTION\)\.matches;/);
-  assert.match(key, /if \(!still && typeof document\.startViewTransition === "function"\) document\.startViewTransition\(apply\);\s*else apply\(\);/);
+  // At once in still view; elsewhere a view transition
+  assert.match(key, /const isStill = \(\) => document\.documentElement\.getAttribute\("data-still"\) === "on" \|\| matchMedia\(REDUCED_MOTION\)\.matches;/);
+  assert.match(key, /if \(isStill\(\) \|\| typeof document\.startViewTransition !== "function"\) \{\s*apply\(\);\s*return;/);
   assert.match(css, /::view-transition-old\(root\),\s*::view-transition-new\(root\) \{\s*animation-duration: var\(--t-slow\);\s*animation-timing-function: var\(--ease-in-out\);/);
 });
 
-test("the icon: an outline sun whose carving circle turns it into an outline crescent, drawn from data-paper", () => {
-  // Outline only: no fill on the drawing, a mask and a clip for the crescent
-  assert.match(key, /<svg [^>]*aria-hidden="true"[^>]*fill="none" stroke="currentColor"/);
-  assert.match(key, /<mask id="day-night-cut"/);
-  assert.match(key, /<clipPath id="day-night-disc">/);
-  assert.equal((key.match(/className="day-night-cutter"/g) ?? []).length, 2, "the same circle cuts the disc and draws the inner curve");
-  // Day: the circle off the disc; night: over it, the rays gone, the disc grown
-  assert.match(css, /\n\.day-night-cutter \{\s*transform: translate\(4\.5px, -4\.5px\);/);
-  assert.match(css, /:root\[data-paper="charcoal"\] \.day-night-cutter \{\s*transform: none;/);
-  assert.match(css, /:root\[data-paper="charcoal"\] \.day-night-rays \{\s*opacity: 0;/);
-  assert.match(css, /:root\[data-paper="charcoal"\] \.day-night-body \{[^}]*transform: scale\(1\.45\);/);
+test("the cord: pulled far enough it turns the paper, a short pull springs back; a click, tap or key tugs it", () => {
+  // The drag follows the pointer, with give; only a long enough pull turns
+  assert.match(key, /setPointerCapture\(event\.pointerId\)/);
+  assert.match(key, /if \(!cancelled && now\.pull >= TURN_AT\) turn\(\);/);
+  assert.match(key, /onPointerCancel=\{\(event\) => letGo\(event, true\)\}/);
+  // A pull's click is spent; any other click (a tap, Enter, Space) tugs and turns
+  assert.match(key, /if \(spent\.current\) \{\s*spent\.current = false;\s*return;/);
+  assert.match(key, /button\.setAttribute\("data-tug", ""\)/);
+  // The new paper spreads from the bead over --t-morph, no cross-fade then
+  assert.match(key, /pseudoElement: "::view-transition-new\(root\)"/);
+  assert.match(key, /token\("--t-morph"\)/);
+  assert.match(css, /:root\[data-cord-turn\]::view-transition-old\(root\),\s*:root\[data-cord-turn\]::view-transition-new\(root\) \{\s*animation: none;/);
+  // Only the pull's own element moves: translate, never layout
+  assert.match(css, /\.day-night-cord \{[^}]*translate: 0 var\(--pull\);/);
+  // The bead is the accent's brass, its hit area 44px square
+  assert.match(css, /\.day-night-bead \{[^}]*background: var\(--accent-fill, none\), var\(--accent\);/);
+  assert.match(css, /\.day-night-bead::before \{[^}]*inset: -13px -15px;/);
+  // Focus: the site's own ring on the slot, never taken away
+  assert.doesNotMatch(css, /\.day-night[^{]*:focus-visible[^{]*\{[^}]*outline: none/);
 });
 
-test("the turn and the hover move only where motion is welcome; hover only on a pointer that hovers", () => {
+test("the spring and the tug move only where motion is welcome", () => {
   assert.match(css, /--t-morph: \d+ms;/);
-  const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-still="on"\]\) \.day-night :is\([^)]*\) \{([^}]*)\}/)?.[1];
-  assert.ok(motion, "the turn's transition sits behind the still-view guard");
-  assert.match(motion, /transform var\(--t-morph\) var\(--ease-in-out\)/);
-  const hover = css.match(/@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
-  assert.match(hover, /\.day-night:hover \.day-night-cutter \{\s*transform: translate\(3\.2px, -3\.2px\);/, "the circle peeks over the sun");
-  for (const rule of hover.match(/[^{}]+\{/g) ?? []) assert.match(rule, /:not\(\[data-still="on"\]|:not\(\[data-still="on"\],/, rule.trim());
-  // Outside those blocks, nothing on the icon transitions
-  const rest = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-still="on"\]\) \.day-night[\s\S]*?\n\}/, "").replace(/@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/, "");
+  const motion = css.match(/@media \(prefers-reduced-motion: no-preference\) \{\s*(:root:not\(\[data-still="on"\]\) \.day-night[\s\S]*?)\n\}/)?.[1];
+  assert.ok(motion, "the spring and the tug sit behind the still-view guard");
+  assert.match(motion, /translate var\(--t-slow\) var\(--ease-spring\)/);
+  assert.match(motion, /animation: cord-tug var\(--t-morph\) var\(--ease-out\);/);
+  // Outside that block, nothing on the cord transitions or animates
+  const rest = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-still="on"\]\) \.day-night[\s\S]*?\n\}/, "");
   assert.doesNotMatch(rest.match(/[^{}]*\.day-night[^{]*\{[^}]*\}/g)?.join("\n") ?? "", /transition|animation/);
+  // The click's tug is skipped in still view
+  assert.match(key, /if \(button && !isStill\(\)\)/);
 });
 
 test("on the bar at every width, beside Sections; not in the Sections menu; none without scripts", () => {

@@ -102,20 +102,22 @@ Two: day is cream, night is charcoal. `<html data-paper="cream|charcoal">`,
 set before the first paint by `lib/paper.ts: PAPER_SCRIPT` from
 `localStorage["paper"]` (cream when missing, unknown, an old `kraft`, or
 blocked), so no flash. Chosen by the visitor, never by the system's
-appearance (no `prefers-color-scheme`). The day/night key (`ui/DayNight.tsx`):
-one square glass icon key (`.glass-icon`, 44px) in the bar at every width,
-before Sections; "Night mode", `aria-pressed` at night; hidden without
-scripts. Its icon is an outline sun that turns into an outline crescent
-moon (the rays draw in and turn away, the disc grows, a carving circle
-slides over it: an SVG mask cuts the disc's edge, the same circle's edge
-clipped to the disc draws the inner curve), over `--t-morph` (460ms) on
-`--ease-in-out`, and back. It is drawn from `data-paper`, so it is right
-from the first paint and nothing turns on load. Hover (`hover: hover`
-only) plays a small part of the turn (the rays in a little, the circle
-peeking over the sun; at night the circle backing off) over `--t-base`
-and takes it back. Still view: an instant swap, nothing on hover. A press
-saves, sets `data-paper` and the `theme-color` at once, with a cross-fade
-(a view transition over `--t-slow`; instant in still view).
+appearance (no `prefers-color-scheme`). The day/night key
+(`ui/DayNight.tsx`) is a lamp's pull-cord (3 December 2026, from a video of
+app animations: "implement the light switch for light and dark mode"; it
+replaced the sun/moon icon key): a 44px slot in the bar at every width,
+before Sections, that a thin ink cord passes through, from above the top
+of the screen to a brass bead (the accent's fill) hanging under the bar
+(the bead's hit area 44px). Drag the bead down: the cord follows with give
+(translate only); past 22px, letting go turns the paper; shorter, it
+springs back (`--ease-spring`, `--t-slow`) and nothing changes. A click, a
+tap, Enter or Space give it one tug (`cord-tug`, `--t-morph`) and turn it.
+A toggle button: "Night mode", `aria-pressed` at night, the site's focus
+ring on its slot; hidden without scripts. The new paper spreads from the
+bead as a growing circle (a view transition, `--t-morph` on
+`--ease-in-out`). Still view: an instant swap, no tug. A turn saves, sets
+`data-paper` and the `theme-color` at once. (No hover swing and no bead
+ring of its own: they didn't fit the CSS budget.)
 
 The texture (`app/paper.css`): one inline SVG drawn in code (crease noise
 lit as a surface, a fine grain, fixed seeds, about 1.3 KB gzip), on a
@@ -263,8 +265,10 @@ these: Fredoka and Nunito are about 68.9 KB of woff2, both preloaded
 folded into `city.css`: one stylesheet compresses smaller),
 `homeInitialJs` 198,608, `totalJs` 204,243. The mind map (3 December
 2026, both limits raised at my word): `homeInitialJs` 203,933,
-`totalJs` 209,568, `totalCss` 14,019; with its yarn (raised again at my
-word): `homeInitialJs` 204,493, `totalCss` 14,218.
+`totalJs` 209,568, `totalCss` 14,019. The day/night cord (3 December
+2026): `homeInitialJs` 204,810, `totalJs` 210,445, `totalCss` 14,098.
+The mind map's yarn (raised to 14,300 at my word): `homeInitialJs` 204,889,
+`totalJs` 210,524, `totalCss` 14,248.
 
 ### Standing rules
 
@@ -507,12 +511,12 @@ it (the panel, then its heading, pictures, points and links in sequence,
 `--stagger` apart), on the runway's timeline (`--at`, `city-track.css`),
 so scrolling back plays it in reverse; live hover and press feedback on
 every control; the map animating between stations; the day/night
-key's sun turning into the moon and the papers' cross-fade. Transform and opacity only. Where there's no scroll timeline,
+cord's pull, tug and spring and the new paper spreading from its bead. Transform and opacity only. Where there's no scroll timeline,
 the stops simply show (`ui/arrive.ts`). The paper itself never moves.
 
 The tokens are in `city.css` (`--ease-out`, `--ease-in-out`,
 `--ease-spring`, `--t-fast` 120ms, `--t-base` 200ms, `--t-slow` 280ms,
-`--stagger` 60ms, `--t-morph` 460ms for the day/night key's turn); no
+`--stagger` 60ms, `--t-morph` 460ms for the day/night cord's tug and turn); no
 transition writes its own duration or curve.
 Nothing loops (`tests/city-motion.test.mjs`).
 
