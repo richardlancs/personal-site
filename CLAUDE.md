@@ -264,22 +264,51 @@ the sideways journey, phones the stacked page. Plan and history:
   were 3d i want an extremely premium and polished look ... each pin have
   shadows with a focal point of light and nothing abstract or look drawn
   ... prioritize realism over anything"): the board's pieces are
-  photographs rendered in Blender (`public/board/`, about 100 KB at 1x and
-  200 KB at 2x, AVIF with WebP behind it, loaded only on the map), all
-  under one key light from the upper left, every shadow falling down and
-  to the right: granulated cork (`cork*`, a seamless 512px tile), cotton
-  paper for the cards and notes (`paper*`), the aluminium frame
-  (`frame*`, a 9-slice `border-image`), glossy push pins with their soft
-  shadows (`pin-<colour>.webp`, `CityTrack: pinAt`, `PIN_IMG`), and a
-  sheet's corner lifting off the board, its light and its shadow
-  (`corner*.webp`: on a station's `::after` close up, on the card's on the
-  whole board, at the foot corner the note leaves free). The lamp's pool
-  on the cork (`--spot`) is brightest at the middle and falls off to the
-  edges into `--board-dusk`. The string stays SVG, drawn as thread: a
-  darker core, its twist (`.board-twist`), a glint on its lit side
-  (`.board-glint`), a tight shadow and a soft one. More contrast and
-  forced colours: no pictures, plain discs and string. The scenes and the
-  scripts that made them: `docs/mindmap/photoreal.md`.
+  photographs rendered in Blender (`public/board/`, AVIF with WebP behind
+  it, loaded only on the map): granulated cork (`cork*`, a seamless 512px
+  tile), cotton paper for the cards and notes (`paper*`), the aluminium
+  frame (`frame*`, a 9-slice `border-image`), glossy push pins
+  (`pin-<colour>.webp`) and their cast shadow (`pin-shadow.webp`), a
+  sheet's corner lifting off the board (`corner*.webp`: on a station's
+  `::after` close up, on the card's on the whole board, at the foot corner
+  the note leaves free), and the wall (`wall*`).
+- The light (4 December 2026, my words: "adjust the lighting such that the
+  light is coming towards the screen in a circular shape"): the lamp is
+  the viewer's. A round pool on the cork (`--spot`), brightest round your
+  name, falling off in a circle into `--board-dusk`; every shadow falls
+  outward from the middle, the longer the farther out: each card's
+  (`--lay` from CityTrack's `--lx`, `--ly`, `--ld`; the farther cards a
+  touch dimmer, `--sheet`), each pin's (`pinAt`: the shadow picture turned
+  outward and stretched, `PIN_SHADE`). Close up the card you're at stands
+  in the middle of the light: its shadow soft all round, its pin's short
+  and up. The string stays SVG, drawn as thread (a darker core, its twist,
+  a glint, its shadow under it). More contrast and forced colours: no
+  pictures, plain discs and string, no corners, a plain bar.
+- The wall (4 December 2026, my words: "change the background to something
+  more fitting"): on the map only, white-painted brick behind the board
+  and the bar (`body::before`, the bar's `::before` a strip of it washed
+  62% for 4.5:1); the journey on tablets and the page on phones keep the
+  cream paper, where nothing hangs.
+- Your name, larger (4 December 2026, "make my main card significantly
+  bigger proportionally in the zoomed out view"): `HOME_GROW` 3 (was 1.7;
+  `map.css` scales Home's station to match), the board packing round it;
+  the smallest word on the board 12.9px at 1024×768, 15.9px at 1440×900.
+- Hover (4 December 2026, "make each section enlarge slightly on hover and
+  add a proportional shadow behind it"): on the whole board a card grows
+  3% round its own pin (a `translate` keeps the pin and its string's end
+  where they are), and a longer, softer shadow fades in behind it (its
+  `::before`, by opacity); a static change in still view.
+- Speed (4 December 2026, "right now it is extremely laggy to go to the
+  zoomed out view"): the `ResizeObserver` no longer re-measures the board
+  when the overview swaps the cards' faces (sizes remembered per look,
+  2px of rounding let pass), and the hand's face is fetched as soon as
+  the map is on, so the board is measured in it before anyone zooms out.
+  The pencil is graphite with its grain as a `mask`, not words cut out of
+  a fill (`background-clip: text` dropped glyphs on the zoomed-out board
+  and cost every frame). At 4x CPU and 2x density the worst zoom-out
+  frame went 584 → 104 ms (1440×900) and 617 → 91 ms (1024×768), the
+  rest about 9 ms; zooming in 389 → 76 ms. The scenes and scripts:
+  `docs/mindmap/photoreal.md`.
 - The paper stays fixed behind the board (it never moves). Cards are near
   solid paper so the branches pass under them. No arrivals on the map; the
   card you rest at lifts (`data-here`). The doodles are hidden on the map
@@ -315,7 +344,9 @@ pencil (4 December 2026): `homeInitialJs` 207,150, `totalJs` 212,785,
 `totalCss` 17,040. One paper and the spotlight cord (4 December 2026):
 `homeInitialJs` 207,134, `totalJs` 212,769, `totalCss` 16,626. The board photographed (4 December 2026):
 `homeInitialJs` 207,261, `totalJs` 212,896, `totalCss` 16,894; desktop
-LCP on `/` 850 ms (median of 3 cold runs).
+LCP on `/` 850 ms (median of 3 cold runs). The light from the front, the wall,
+your name larger, hover, the faster zoom (4 December 2026):
+`homeInitialJs` 207,685, `totalJs` 213,320, `totalCss` 17,243.
 
 ### Standing rules
 

@@ -84,10 +84,14 @@ test("real paper, one shadow from the one light, a lifted corner; nothing that s
   assert.match(css, /\.station:not\(#projects\)::after,\s*:root\[data-map\]\[data-overview\] \.track \.panel::after \{[^}]*background: var\(--corner-left-photo\)/);
   // no tape, tears, ruling, airmail stripes
   assert.doesNotMatch(css, /repeating-linear-gradient|conic-gradient|--paper-face|--flap/);
-  // one quiet shadow (--lay) for every card and note
+  // one shadow (--lay) for every card and note, from the viewer's lamp:
+  // all round close up, outward on the whole board (CityTrack's --lx, --ly)
   assert.match(css, /\.track \.panel \{[^}]*box-shadow: var\(--lay\);/);
   assert.match(css, /\.map-gist \{[^}]*box-shadow: var\(--lay\)[,;]/);
-  assert.equal([...css.matchAll(/^\s*--lay:/gm)].length, 1);
+  assert.equal([...css.matchAll(/^\s*--lay:/gm)].length, 2);
+  assert.match(css, /:root\[data-map\]\[data-overview\] \.track \.panel \{\s*--lay:[^;]*calc\(var\(--lx, 0\)[^;]*var\(--ly, 0\)/);
+  // a card pointed at lifts round its own pin, its shadow fading in (opacity only)
+  assert.match(css, /@media \(hover: hover\) \{\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover::before \{\s*opacity: 1;\s*\}\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover \{\s*scale: 1\.03;\s*translate: 0 calc\(1\.5% - 0\.48px \/ var\(--wk, 1\)\);/);
 });
 
 test("the ground is photographed cork from the board's own measure, lit like a spotlight, framed in aluminium, only on the whole board", () => {
@@ -108,16 +112,17 @@ test("the sticky note: its number and a few words, in the hand, every section bu
   assert.equal(notes.length, 6);
   for (const n of notes) assert.ok(n.split(/\s+/).length <= 5, `a few words: ${n}`);
   assert.match(css, /\.map-gist \{[^}]*font: 400 [^;]*var\(--font-hand\);/);
-  // its colour flat but for an adhesive band and a lifted foot; written in pencil
+  // its colour, an adhesive band, a lifted foot, its paper; written in graphite
   assert.match(css, /\.map-gist \{[^}]*linear-gradient\(var\(--note\), var\(--note\)\);/);
-  assert.match(css, /\.map-gist \{[^}]*background-clip: text, text, border-box/);
+  assert.match(css, /\.map-gist \{[^}]*color: var\(--pencil\);/);
+  assert.doesNotMatch(css, /background-clip: text/, "no words cut out of a fill: Chrome dropped their glyphs");
 });
 
-test("the board's words are written in pencil: graphite with a fixed grain, cut out by the words", () => {
+test("the board's words are written in pencil: graphite, the paper showing through its fixed grain", () => {
   assert.match(css, /--pencil-grain: url\("data:image\/svg\+xml,[^"]*seed='\d+'/);
-  assert.match(css, /\{\s*background: var\(--pencil-grain\)[^;]*var\(--pencil\);\s*-webkit-background-clip: text;\s*background-clip: text;\s*color: transparent;/);
+  assert.match(css, /\{\s*color: var\(--pencil\);\s*mask: var\(--pencil-grain\)[^;]*;\s*mask-composite: exclude;/);
   // more contrast: plain graphite, no grain
-  assert.match(css.slice(css.indexOf("@media (prefers-contrast: more)")), /background: none;\s*color: var\(--pencil\);/);
+  assert.match(css.slice(css.indexOf("@media (prefers-contrast: more)")), /color: var\(--pencil\);\s*mask: none;/);
 });
 
 test("pinning up moves only by transform and opacity, on the motion tokens, never in still view or loops", () => {
@@ -136,5 +141,6 @@ test("more contrast and forced colours: plain cards edged in the text's colour, 
   const plain = css.slice(css.indexOf("@media (prefers-contrast: more), (forced-colors: active)"));
   assert.match(plain, /outline: [^;]*solid var\(--text\);/);
   assert.match(plain, /background: var\(--panel\);/);
-  assert.match(plain, /::before \{\s*display: none;/);
+  assert.match(plain, /::after \{\s*display: none;/);
+  assert.match(plain, /\.top-bar::before \{\s*background: var\(--paper\);/, "the bar plain, no bricks");
 });

@@ -22,7 +22,7 @@ const contrast = (a, b) => {
 test("close up, the stage's ground is cork, still as you travel, giving way to the framed board", () => {
   assert.match(css, /:root\[data-map\] \.track-stage::before \{[^}]*position: absolute;[^}]*inset: 0;[^}]*var\(--cork-photo\)[^;]*var\(--cork\);/);
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track-stage::before \{\s*opacity: 0;/);
-  assert.match(css, /prefers-contrast: more\), \(forced-colors: active\)[\s\S]*:is\(\.track, \.track-stage\)::before \{\s*display: none;/);
+  assert.match(css, /prefers-contrast: more\), \(forced-colors: active\)[\s\S]*:is\(\.track, \.track-stage, \.track \.panel\)::before,\s*:root\[data-map\] \.track :is\(> \.station, \.panel\)::after \{\s*display: none;/, "no cork, no corner photos");
 });
 
 test("every card on the map, close up too, takes the board's paper and re-points the page's tokens", () => {

@@ -180,7 +180,7 @@
     box-shadow: none;
   }
 
-  :root :is(.map-string, .map-pins, .map-board) :is(.board-shade, .board-twist, .board-glint, .pin-img) {
+  :root :is(.map-string, .map-pins, .map-board) :is(.board-shade, .board-twist, .board-glint, .pin-img, .pin-shade) {
     display: none;
   }
 
@@ -246,7 +246,7 @@
   /* ...and Home, your name, larger there, round its centre (CityTrack:
      HOME_GROW); its own size again close up */
   :root[data-map][data-overview] .track > #home.station {
-    scale: 1.7;
+    scale: 3;
   }
 
   /* ...each project round Projects there, on a string from its pin

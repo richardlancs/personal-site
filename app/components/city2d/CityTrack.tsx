@@ -92,10 +92,14 @@ const HUB_CLOSE = 10;
 const PIN_TOP = 14;
 // (a pin's picture, public/board/pin-*.webp: its side, in head radii, and
 // its head's centre, of its side; the colours by turn, the hub's apart)
-const PIN_IMG = { size: 8.4, x: 0.221, y: 0.294 };
+const PIN_IMG = { size: 3.2, x: 0.5, y: 0.5 };
+// (its shadow's picture, cast to the right: its side, in head radii, the
+// head's centre across it; how dark it falls; and how long, the nearest
+// the light and the farthest)
+const PIN_SHADE = { size: 8, x: 0.3, dark: 0.42, near: 0.35, far: 1.25 };
 const PIN_COLOURS = ["red", "blue", "yellow", "green"];
 // (and Home, your name, drawn larger there, round its centre: map.css)
-const HOME_GROW = 1.7;
+const HOME_GROW = 3;
 // (how far a rope between two sections bows)
 const ROPE_SAG = 0.1;
 // (room above a project's card for the bar and the way back)
@@ -630,18 +634,27 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       // (wk, the scale it is read at: map.css sizes the line by it), and it
       // reads as thread: its red over a darker core, the twist of its
       // plies, a glint along its lit side (map.css)
-      const shades = (d: string, wk: number) => [el("path", { class: "board-shade board-shade-soft", d, transform: `translate(${2.6 / wk} ${3.6 / wk})` }), el("path", { class: "board-shade", d, transform: `translate(${1.2 / wk} ${1.8 / wk})` })];
+      // (the lamp is the viewer's, so a string's shadow lies under it, a
+      // little soft round it: the string runs out from the light)
+      const shades = (d: string) => [el("path", { class: "board-shade board-shade-soft", d }), el("path", { class: "board-shade", d })];
       const thread = (d: string) => [el("path", { class: "board-line", d }), el("path", { class: "board-twist", d }), el("path", { class: "board-glint", d })];
-      const strand = (d: string, wk: number) => [...shades(d, wk), ...thread(d)];
+      const strand = (d: string) => [...shades(d), ...thread(d)];
       // A pushpin: a photograph of a real one (public/board/pin-*.webp,
-      // rendered: its glossy head lit from the upper left, its shadow cast
-      // down and to the right on whatever it is pinned to), one of four
-      // colours, the hub's its own; its head centred at (x, y), radius r
-      // (PIN_IMG). Under more contrast and forced colours a plain disc
-      // stands in for it (map.css: .pin-head, .pin-hub)
-      const pinAt = (x: number, y: number, r: number, j: number) => {
+      // rendered lit from the front, as the board is: the lamp is the
+      // viewer's), one of four colours, the hub's its own; its head centred
+      // at (x, y), radius r (PIN_IMG). Its shadow (pin-shadow.webp) falls
+      // away from the middle of the light, along v (from the light's
+      // middle, 1 at the board's edge), the longer the farther out.
+      // Under more contrast and forced colours a plain disc stands in for
+      // it (map.css: .pin-head, .pin-hub)
+      const pinAt = (x: number, y: number, r: number, j: number, v: Pt) => {
         const s = r * PIN_IMG.size;
+        const t = r * PIN_SHADE.size;
+        const far = Math.min(1, Math.hypot(v.x, v.y));
+        const turn = (Math.atan2(v.y, v.x) * 180) / Math.PI;
+        const long = PIN_SHADE.near + (PIN_SHADE.far - PIN_SHADE.near) * far;
         return el("g", { class: "board-pin" }, [
+          el("image", { class: "pin-shade", href: "/board/pin-shadow.webp", x: -t * PIN_SHADE.x, y: -t / 2, width: t, height: t, opacity: PIN_SHADE.dark, transform: `translate(${x} ${y}) rotate(${turn.toFixed(1)}) scale(${long.toFixed(3)} 1)` }),
           el("image", { class: "pin-img", href: `/board/pin-${j ? PIN_COLOURS[j % 4] : "hub"}.webp`, x: x - s * PIN_IMG.x, y: y - s * PIN_IMG.y, width: s, height: s }),
           el("circle", { class: j ? "pin-head" : "pin-hub", cx: x, cy: y, r, ...(j % 4 && { style: `--pin: var(--board-pin-${(j % 4) + 1})` }) }),
         ]);
@@ -672,7 +685,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           const d = pathD(line);
           return el("g", { class: "rope-link", "data-rope": i }, [
             el("path", { class: "rope-hit", d }),
-            ...strand(d, 1),
+            ...strand(d),
             el("text", { class: "rope-note", "text-anchor": "middle", transform: `translate(${Math.round(p0.x + nx * 26)} ${Math.round(p0.y + ny * 26)}) rotate(${turn.toFixed(1)})` }),
           ]);
         });
@@ -681,13 +694,15 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         if (index) {
           const from = pts[showing.indexOf(index)];
           const k = 1 / TWIG_SCALE;
-          shapes.push(el("g", { style: `--wk: ${k}` }, [...branchBox.values()].flatMap((r) => strand(pathD(limbTo(from, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 0.08)), k))));
+          shapes.push(el("g", { style: `--wk: ${k}` }, [...branchBox.values()].flatMap((r) => strand(pathD(limbTo(from, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 0.08))))));
         }
         svg.querySelector('[data-string="branches"]')?.replaceChildren(...shapes);
       }
       stage.querySelector('.map-pins [data-string="pins"]')?.replaceChildren(
-        ...close.rel.map((r, j) => pinAt(r.x + r.w / 2 + at[r.k].x, r.y + at[r.k].y + PIN_TOP, j ? PIN_CLOSE : HUB_CLOSE, j)),
-        ...[...branchBox.values()].map((r, j) => pinAt(r.x + r.w / 2, r.y + PIN_TOP * TWIG_SCALE, PIN_CLOSE * TWIG_SCALE, showing.length + j)),
+        // (close up the light's middle is the middle of the card you're at:
+        // a pin at its top casts its shadow up, short)
+        ...close.rel.map((r, j) => pinAt(r.x + r.w / 2 + at[r.k].x, r.y + at[r.k].y + PIN_TOP, j ? PIN_CLOSE : HUB_CLOSE, j, { x: 0, y: -0.2 })),
+        ...[...branchBox.values()].map((r, j) => pinAt(r.x + r.w / 2, r.y + PIN_TOP * TWIG_SCALE, PIN_CLOSE * TWIG_SCALE, showing.length + j, { x: 0, y: -0.2 })),
       );
 
       // The whole board, a detective's: your name the big piece in the
@@ -812,7 +827,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         const rx = Math.max(c.x - box.x, box.x + box.w - c.x);
         const ry = Math.max(c.y - box.y, box.y + box.h - c.y);
         const k = fitScale({ x: 0, y: 0, w: 2 * rx, h: 2 * ry }, vw - 2 * L, B - T);
-        return { tl, placed, box, k, p: { x: c.x, y: c.y + (vh - T - B) / (2 * k) }, sz };
+        return { tl, placed, box, k, c, p: { x: c.x, y: c.y + (vh - T - B) / (2 * k) }, sz };
       };
       // (the faces' sizes are their own, not the scale's: read once at a
       // guess, once at the scale that gives, the camera's and --wk the same)
@@ -831,6 +846,20 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       for (const [v, n] of [["x", box.x], ["y", box.y], ["w", box.w], ["h", box.h]] as const) track.style.setProperty(`--board-${v}`, `${Math.round(n)}px`);
       const pin = new Map(lay.placed.map((q, j) => [all[j], q] as const));
       boardCards = all;
+      // The lamp is the viewer's, its pool round your name: each card's way
+      // out from it (--lx, --ly: 1 at the board's edge; --ld, how far,
+      // squared) casts its shadow that way, the longer and the dimmer the
+      // farther out (board.css); the pins' shadows the same
+      const R = Math.max(box.x + box.w - lay.c.x, lay.c.x - box.x, box.y + box.h - lay.c.y, lay.c.y - box.y) || 1;
+      const outward = (p: Pt) => ({ x: (p.x - lay.c.x) / R, y: (p.y - lay.c.y) / R });
+      lay.placed.forEach((q, j) => {
+        const v = j ? outward(q.mx.transformPoint({ x: q.c.w / 2, y: q.c.h / 2 })) : { x: 0, y: 0 };
+        all[j].style.setProperty("--lx", v.x.toFixed(3));
+        all[j].style.setProperty("--ly", v.y.toFixed(3));
+        all[j].style.setProperty("--ld", Math.min(1, v.x * v.x + v.y * v.y).toFixed(3));
+      });
+      track.style.setProperty("--hx", `${(((lay.c.x - box.x) / box.w) * 100).toFixed(1)}%`);
+      track.style.setProperty("--hy", `${(((lay.c.y - box.y) / box.h) * 100).toFixed(1)}%`);
       cards.forEach((c, j) => {
         const q = lay.placed[showing.length + j];
         c.style.setProperty("--wz", `${-1 - j}`);
@@ -865,7 +894,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           s.style.setProperty("--lz", `${2 * (n + 1) + 1}`);
           const mine = ways.filter((w) => w.layer === n + 1);
           s.querySelector("[data-string]")?.replaceChildren(
-            ...mine.flatMap((w) => shades(w.d, wk)),
+            ...mine.flatMap((w) => shades(w.d)),
             ...mine.map((w) => el("g", { class: "rope-link", "data-card": w.i }, [el("path", { class: "rope-hit", d: w.d }), ...thread(w.d)])),
           );
         });
@@ -875,7 +904,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         sheet.querySelector("#board-hub-ring")?.replaceChildren(el("circle", { cx: r0(hub.pin.x), cy: r0(hub.pin.y), r: r0(hr) }));
         sheet.querySelector("[data-string]")?.replaceChildren(
           el("g", { "clip-path": "url(#board-hub-ring)" }, ways.flatMap((w) => thread(w.d))),
-          ...lay.placed.map((q, j) => pinAt(q.pin.x, q.pin.y, (j ? PIN_R : HUB_R) / wk, j)),
+          ...lay.placed.map((q, j) => pinAt(q.pin.x, q.pin.y, (j ? PIN_R : HUB_R) / wk, j, outward(q.pin))),
         );
       }
       whole = { p: lay.p, k: lay.k };

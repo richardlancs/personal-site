@@ -32,3 +32,21 @@ Seen in headless Chromium at 1024×768 on the whole board: a few words on
 the sticky notes (text cut out of the pencil, `background-clip: text`)
 drop out of a full-page screenshot yet show in an element's own; the same
 with the notes' old background, so not from the photographs.
+
+## Round 2: the light from the front, the wall (4 December 2026)
+
+Richard: "adjust the lighting such that the light is coming towards the
+screen in a circular shape, and view the photo and change the background
+to something more fitting".
+
+| Picture | Scene | Size |
+|---|---|---|
+| `pin-*.webp` (again) | The same pin, upright, lit by a 36 mm disc lamp straight above it (the viewer's), world 0.04; its alpha masked to the head (the shadow is apart). Head centred, radius 0.3125 of the side (`PIN_IMG`). | 128 |
+| `pin-shadow.webp` | The pin unseen by the camera, its shadow alone on the catcher from a sun at 50° to the left (14° soft), so it falls to the right; head centre at (0.3, 0.5), head radius 0.125 of the side (`PIN_SHADE`). CityTrack turns it outward from the light's middle and stretches it with distance. | 160 |
+| `corner*.webp` (again) | The lifted sheet under a 60 mm disc lamp above its middle: its shadow falls out from the card. | 320 |
+| `wall*` | White-painted brick: a Brick node (10 bricks by 30 courses on the tile, so it repeats), its space warped a little by periodic noise (irregular edges), rounded arrises, recessed joints a shade darker, uneven paint; lit from the front and a little above (62°) so the relief reads. WebP only (smaller than AVIF here). Mean `#e0dfde` = `--wall`. | 1024 and 512 |
+
+The pencil is no longer words cut out of a grained fill
+(`background-clip: text`): in Chrome that dropped glyphs on the
+zoomed-out board (the note above), and it is now graphite with the grain
+as a mask.

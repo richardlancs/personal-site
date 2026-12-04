@@ -68,6 +68,11 @@
      one's at 38% across) */
   --frame-photo: image-set(url("/board/frame.avif") type("image/avif"), url("/board/frame.webp") type("image/webp"));
   --corner-photo: url("/board/corner.webp");
+  /* ...and the wall the board hangs on: white-painted brick, lit from
+     the front as the board is (a seamless 512px tile, ten bricks by
+     thirty courses); --wall its mean, the ground it stands for */
+  --wall-photo: image-set(url("/board/wall.webp") 1x, url("/board/wall@2x.webp") 2x);
+  --wall: #e0dfde;
   --corner-left-photo: url("/board/corner-left.webp");
   /* A pencil's grain: the paper's light showing through the graphite in
      fine specks (fixed seed), laid over --pencil in the written words */
@@ -75,30 +80,70 @@
 }
 
 @media screen {
-  /* (--lay: a sheet's shadow on the cork under the one key light from
-     the upper left: tight where it lies flat, a short soft one beyond it,
-     both falling down and to the right; the sheet's own edge a shade
-     darker away from the light. --sheet: its light, a touch brighter
-     toward the lamp and dimmer away. --spot: the lamp's pool on the
-     board, brightest at the middle (your name) and falling off to the
-     edges) */
+  /* The lamp is the viewer's: it shines toward the screen, a round pool
+     brightest at the middle (your name) and falling off in a circle to
+     the edges (--spot), so every shadow falls outward from the middle,
+     the longer the farther out. --lay: a sheet's shadow on the cork:
+     close up the card you're at stands in the middle of the light, its
+     shadow tight and soft all round; on the whole board each card's falls
+     its own way out (CityTrack: --lx, --ly), and the farther out (--ld)
+     the longer and softer, the card itself a touch dimmer (--sheet) */
   :root[data-map] .track {
     --spx: 1px;
     --lay:
-      inset calc(-1 * var(--spx)) calc(-1 * var(--spx)) 0 color-mix(in srgb, var(--shadow) 8%, transparent),
-      calc(0.6 * var(--spx)) var(--spx) calc(1.5 * var(--spx)) color-mix(in srgb, var(--shadow) 42%, transparent),
-      calc(3 * var(--spx)) calc(5 * var(--spx)) calc(9 * var(--spx)) calc(-1 * var(--spx)) color-mix(in srgb, var(--shadow) 30%, transparent);
-    --sheet: linear-gradient(135deg, color-mix(in srgb, var(--frame-hi) 22%, transparent), transparent 45%, color-mix(in srgb, var(--shadow) 6%, transparent));
+      inset 0 0 0 var(--spx) color-mix(in srgb, var(--shadow) 6%, transparent),
+      0 0 calc(2 * var(--spx)) color-mix(in srgb, var(--shadow) 34%, transparent),
+      0 var(--spx) calc(14 * var(--spx)) var(--spx) color-mix(in srgb, var(--shadow) 24%, transparent);
+    --sheet: linear-gradient(transparent, transparent);
   }
 
-  :root[data-map] :is(.track, .track-stage) {
+  :root[data-map][data-overview] .track .panel {
+    --lay:
+      inset 0 0 0 var(--spx) color-mix(in srgb, var(--shadow) 6%, transparent),
+      calc(var(--lx, 0) * 2 * var(--spx)) calc(var(--ly, 0) * 2 * var(--spx)) calc(2 * var(--spx)) color-mix(in srgb, var(--shadow) 36%, transparent),
+      calc(var(--lx, 0) * 14 * var(--spx)) calc(var(--ly, 0) * 14 * var(--spx)) calc((8 + 10 * var(--ld, 0)) * var(--spx)) color-mix(in srgb, var(--shadow) 30%, transparent);
+    --sheet: linear-gradient(color-mix(in srgb, var(--board-dusk) calc(var(--ld, 0) * 16%), transparent), color-mix(in srgb, var(--board-dusk) calc(var(--ld, 0) * 16%), transparent));
+  }
+
+  :root[data-map] .track-stage {
     --spot:
-      radial-gradient(ellipse 48% 52% at 50% 47%, color-mix(in srgb, var(--cork-light) 16%, transparent), transparent),
-      radial-gradient(ellipse 78% 82% at 50% 47%, transparent 35%, color-mix(in srgb, var(--board-dusk) 24%, transparent) 72%, color-mix(in srgb, var(--board-dusk) 50%, transparent));
+      radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cork-light) 16%, transparent), transparent 30vmax),
+      radial-gradient(circle at 50% 50%, transparent 22vmax, color-mix(in srgb, var(--board-dusk) 24%, transparent) 46vmax, color-mix(in srgb, var(--board-dusk) 52%, transparent) 72vmax);
+  }
+
+  :root[data-map] .track {
+    --spot:
+      radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), color-mix(in srgb, var(--cork-light) 16%, transparent), transparent calc(420 * var(--spx))),
+      radial-gradient(circle at var(--hx, 50%) var(--hy, 50%), transparent calc(300 * var(--spx)), color-mix(in srgb, var(--board-dusk) 24%, transparent) calc(640 * var(--spx)), color-mix(in srgb, var(--board-dusk) 52%, transparent) calc(980 * var(--spx)));
   }
 
   :root[data-map][data-overview] .track {
     --spx: calc(1px / var(--wk, 1));
+  }
+
+  /* The wall the board hangs on, behind it and the bar, on the map only
+     (the journey on tablets and the page on phones keep their paper:
+     nothing hangs there). Fixed, as the paper was; the lamp's light on
+     it falling off toward the screen's edges. The bar a strip of it
+     over the board's top edge, the bricks faint behind its words (4.5:1
+     or better: a 62% wash of --wall over the darkest joint) */
+  :root[data-map] body::before {
+    background:
+      radial-gradient(circle at 50% 50%, transparent 30vmax, color-mix(in srgb, var(--board-dusk) 14%, transparent) 75vmax),
+      var(--wall-photo) 0 0 / 512px 512px,
+      var(--wall);
+    mix-blend-mode: normal;
+    opacity: 1;
+  }
+
+  :root[data-map] .top-bar::before {
+    background:
+      linear-gradient(color-mix(in srgb, var(--wall) 62%, transparent), color-mix(in srgb, var(--wall) 62%, transparent)),
+      var(--wall-photo) 0 0 / 512px 512px fixed,
+      var(--wall);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 1px 6px color-mix(in srgb, var(--shadow) 22%, transparent);
   }
 
   /* The ground close up: cork filling the stage behind the cards, still
@@ -211,6 +256,49 @@
 
   :root[data-map][data-overview] .track .panel::after {
     --curl: calc(110 * var(--spx));
+    translate: calc(var(--lx, 0) * 4 * var(--spx)) calc(var(--ly, 0) * 4 * var(--spx));
+  }
+
+  /* A card you point at on the whole board lifts toward the lamp: a
+     little larger (3%), round its own pin, so the pin and its string's
+     end stay put (the move: the pin's offset from the card's middle,
+     times what it grows), its shadow longer and softer by as much (the
+     card's ::before, the journey's "More" cue's, free here: a shadow
+     beyond --lay's that shows as it lifts). Home grows round its smaller
+     pin (its station is drawn large); a project round its own top-left,
+     at its half size */
+  :root[data-map][data-overview] .track .panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: block;
+    height: auto;
+    margin: 0;
+    background: none;
+    box-shadow: calc(var(--lx, 0) * 26 * var(--spx)) calc(var(--ly, 0) * 26 * var(--spx) + 6 * var(--spx)) calc((22 + 14 * var(--ld, 0)) * var(--spx)) color-mix(in srgb, var(--shadow) 30%, transparent);
+    opacity: 0;
+    animation: none;
+  }
+
+  @media (hover: hover) {
+    :root[data-map][data-overview] .track .panel:hover::before {
+      opacity: 1;
+    }
+
+    :root[data-map][data-overview] .track .panel:hover {
+      scale: 1.03;
+      translate: 0 calc(1.5% - 0.48px / var(--wk, 1));
+    }
+
+    :root[data-map][data-overview] .track #home .panel:hover {
+      translate: 0 calc(1.5% - 0.16px / var(--wk, 1));
+    }
+
+    :root[data-map][data-overview] .track article.project:hover {
+      scale: 0.515;
+      translate: -0.75% calc(-0.48px / var(--wk, 1));
+    }
   }
 
   /* On the whole board: a little crooked, each its own turn */
@@ -256,11 +344,6 @@
     --tilt: 0.5;
   }
 
-  /* (the journey's "More" cue has no place on the whole board) */
-  :root[data-map][data-overview] .track .panel::before {
-    display: none;
-  }
-
   /* The sticky note: a flat bright square over a foot corner, a little
      crooked, in the hand: its number large, its few words under it.
      Sized on the screen (/ --wk), about 30% of its card's width */
@@ -274,21 +357,16 @@
     width: max(30%, 5.2em);
     min-height: 4.6em;
     padding: 0.4em 0.45em 0.45em;
-    /* written in pencil (the first two layers, cut out by its words: see
-       below); its adhesive band along the top, a touch glossier; its foot
-       lifting off the cork, shaded */
+    /* written in graphite (--pencil); its adhesive band along the top, a
+       touch glossier; its foot lifting off the cork, shaded; its paper */
     background:
-      var(--pencil-grain) 0 0 / calc(90 * var(--spx)) calc(90 * var(--spx)),
-      linear-gradient(var(--pencil), var(--pencil)),
       linear-gradient(color-mix(in srgb, var(--card) 22%, transparent) 0 0.7em, transparent 0),
       linear-gradient(to top, color-mix(in srgb, var(--shadow) 9%, transparent), transparent 0.8em),
       var(--sheet),
       var(--paper-photo) 0 0 / calc(512 * var(--spx)) calc(512 * var(--spx)),
       linear-gradient(var(--note), var(--note));
-    background-blend-mode: normal, normal, normal, normal, normal, multiply, normal;
-    -webkit-background-clip: text, text, border-box, border-box, border-box, border-box, border-box;
-    background-clip: text, text, border-box, border-box, border-box, border-box, border-box;
-    color: transparent;
+    background-blend-mode: normal, normal, normal, multiply, normal;
+    color: var(--pencil);
     box-shadow: var(--lay), 0 calc(7 * var(--spx)) calc(6 * var(--spx)) calc(-4 * var(--spx)) color-mix(in srgb, var(--shadow) 35%, transparent);
     font: 400 calc(clamp(0.95rem, min(1.3vw, 2.1vh), 1.25rem) / var(--wk, 1)) / 1.05 var(--font-hand);
     text-align: start;
@@ -300,13 +378,15 @@
     line-height: 1;
   }
 
-  /* Written in pencil: graphite (--pencil) with its grain, the words
-     cut out of it (background-clip: text), a screen's size at any scale */
+  /* Written in pencil: graphite (--pencil), the paper showing through
+     its grain (a mask: the grain's specks cut out of the words), a
+     screen's size at any scale. (Not words cut out of a grained fill,
+     background-clip: text: Chrome dropped glyphs of it on the zoomed-out
+     board, and it cost every frame of the zoom) */
   :root[data-map][data-overview] .track :is(.board-typed, .board-role, .board-label, .board-hand, .board-about > span, .board-card > span) {
-    background: var(--pencil-grain) 0 0 / calc(90 * var(--spx)) calc(90 * var(--spx)), var(--pencil);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--pencil);
+    mask: var(--pencil-grain) 0 0 / calc(90 * var(--spx)) calc(90 * var(--spx)), linear-gradient(var(--pencil), var(--pencil));
+    mask-composite: exclude;
   }
 
   :root[data-map][data-overview] .track :is(#experience, #contact) .map-gist {
@@ -332,11 +412,16 @@
     :root[data-map]:not([data-still="on"]) .track .panel {
       transition:
         translate var(--t-base) var(--ease-out),
-        rotate var(--t-morph) var(--ease-spring);
+        rotate var(--t-morph) var(--ease-spring),
+        scale var(--t-base) var(--ease-out);
     }
 
     :root[data-map][data-overview]:not([data-still="on"]) .track .panel {
-      transition-delay: 0s, var(--t-slow);
+      transition-delay: 0s, var(--t-slow), 0s;
+    }
+
+    :root[data-map][data-overview]:not([data-still="on"]) .track .panel::before {
+      transition: opacity var(--t-base) var(--ease-out);
     }
 
     :root[data-map]:not([data-still="on"]) :is(.track, .track-stage)::before {
@@ -367,8 +452,14 @@
     box-shadow: none;
   }
 
-  :root[data-map] :is(.track, .track-stage)::before {
+  :root[data-map] :is(.track, .track-stage, .track .panel)::before,
+  :root[data-map] .track :is(> .station, .panel)::after {
     display: none;
+  }
+
+  :root[data-map] .top-bar::before {
+    background: var(--paper);
+    box-shadow: none;
   }
 
   :root[data-map][data-overview] .track .map-gist {
@@ -379,7 +470,7 @@
   }
 
   :root[data-map][data-overview] .track :is(.board-typed, .board-role, .board-label, .board-hand, .board-about > span, .board-card > span) {
-    background: none;
     color: var(--pencil);
+    mask: none;
   }
 }

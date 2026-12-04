@@ -81,7 +81,7 @@ test("the board's drawing: red thread from the hub, under your name, photographe
   assert.match(css, /\.pin-head \{\s*fill: var\(--pin, var\(--board-pin\)\)/);
   assert.match(css, /\.pin-hub \{\s*fill: var\(--accent-2\)/, "the name's pin, the hub, its own colour");
   assert.match(css, /:root\[data-map\]:not\(\[data-overview\]\) \.map-board,/, "only on the whole board");
-  assert.match(css, /@media \(prefers-contrast: more\), \(forced-colors: active\) \{[^@]*:is\(\.board-shade, \.board-twist, \.board-glint, \.pin-img\) \{\s*display: none;[^@]*:is\(\.pin-head, \.pin-hub\) \{\s*display: inline;/, "plain discs and string under more contrast");
+  assert.match(css, /@media \(prefers-contrast: more\), \(forced-colors: active\) \{[^@]*:is\(\.board-shade, \.board-twist, \.board-glint, \.pin-img, \.pin-shade\) \{\s*display: none;[^@]*:is\(\.pin-head, \.pin-hub\) \{\s*display: inline;/, "plain discs and string under more contrast");
   assert.match(track, /`--board-\$\{v\}`/, "the board's extent for the ground and frame");
   assert.doesNotMatch(track.slice(track.indexOf("const sheet")), /rope-note/, "no notes on the board");
 });
