@@ -10,7 +10,7 @@ const css = read("app/board.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const station = read("app/components/city2d/Station.tsx");
 const metadata = read("app/sections/metadata.ts");
 
-// The paper blocks: the cream one (also plain :root) and the charcoal one
+// The paper block: cream's (also plain :root)
 const block = (paper) => css.match(new RegExp(`:root\\[data-paper="${paper}"\\] \\{([^}]*)\\}`))[1];
 const hex = (body, name) => body.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1];
 
@@ -24,7 +24,7 @@ const contrast = (a, b) => {
 };
 
 test("every paper has its four note colours and its pencil, 4.5:1 or better on each note and card", () => {
-  for (const paper of ["cream", "charcoal"]) {
+  for (const paper of ["cream"]) {
     const body = block(paper);
     const ink = hex(body, "--pencil");
     assert.ok(ink, `${paper}: --pencil`);
@@ -37,8 +37,8 @@ test("every paper has its four note colours and its pencil, 4.5:1 or better on e
   }
 });
 
-test("light paper cards on cork in both papers, dark ink on them at 4.5:1 or better", () => {
-  for (const paper of ["cream", "charcoal"]) {
+test("light paper cards on cork, dark ink on them at 4.5:1 or better", () => {
+  for (const paper of ["cream"]) {
     const body = block(paper);
     for (const t of ["--cork", "--cork-dark", "--cork-light", "--frame-hi", "--frame-lo", "--board-string", "--board-pin", "--board-pin-2", "--board-pin-3", "--board-pin-4"]) assert.ok(hex(body, t), `${paper}: ${t}`);
     for (const ground of ["--card", "--tone"]) {
@@ -58,7 +58,7 @@ test("light paper cards on cork in both papers, dark ink on them at 4.5:1 or bet
 });
 
 test("colours only from tokens: no hex or rgb() past the paper blocks", () => {
-  const rules = css.slice(css.indexOf(":root[data-paper=\"charcoal\"]")).replace(/^[^}]*\}/, "");
+  const rules = css.slice(css.indexOf(":root[data-paper=\"cream\"]")).replace(/^[^}]*\}/, "");
   assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
   assert.doesNotMatch(css, /\b(magenta|amber)\b/i);
 });

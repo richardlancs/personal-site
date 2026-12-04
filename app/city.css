@@ -20,11 +20,9 @@
 @source not inline("container visible static fixed absolute sticky inline table grow transform resize rounded ring outline shadow blur transition italic");
 
 /*
-  Paper (docs/city/style.md): two crumpled papers, each with its own
-  colours: cream by day, charcoal by night, chosen with the day/night key
-  (DayNight.tsx) and kept on <html data-paper="cream|charcoal"> by a head
-  script before the first paint; never by the system's appearance. Cream
-  is the default, so it is also plain :root. Components use these names only, never a
+  Paper (docs/city/style.md): one crumpled paper, cream (the night paper
+  went on 4 December 2026, when the cord became a spotlight:
+  DayNight.tsx), on <html data-paper="cream"> and plain :root. Components use these names only, never a
   hex. Every text colour is 4.5:1 or better on --paper, --paper-2 and
   --panel, and the grounds still are at the texture's darkest crease and
   lightest ridge (paper.css, measured per paper); the accent fill 3:1 or better on each ground, its label
@@ -54,30 +52,6 @@
   --shadow: #4a3b22;
   /* The darkest ink on this paper */
   --ink: #1d2330;
-}
-
-/* Charcoal: black paper, as near true black as still reads as a sheet
-   (hue 240, no saturation to speak of), in chalk-white; its crumple is
-   carried by light on the ridges (paper.css). Cards are sheets laid a
-   step above it, with a deep black shadow. Gold leaf (40, the complement
-   of a cool black: deep, warm, a foil's light band across it) for the
-   primary action, the mark's cyan for links, chosen states and the line */
-:root[data-paper="charcoal"] {
-  color-scheme: dark;
-  --paper: #080809;
-  --paper-2: #050506;
-  --panel: #141416;
-  --line: #2a2b2f;
-  --text: #ece6da;
-  --muted: #b5afa4;
-  --accent: #c99a3e;
-  --accent-hover: #d9ad55;
-  --accent-fill: linear-gradient(#f3d99099, #0000 2px), linear-gradient(115deg, #ad7f30, #d4a64c 32%, #e6c477 46%, #c29440 60%, #a97c2e);
-  --on-accent: #0b0b0c;
-  --accent-2: #7fd4df;
-  --focus: #9fe6ef;
-  --shadow: #000000;
-  --ink: #050506;
 }
 
 :root {
@@ -666,16 +640,16 @@ body::after {
   border: 0;
 }
 
-/* ---------- The day/night cord (components/ui/DayNight.tsx) ----------
-   A lamp's pull-cord in the key's old place on the bar: a 44px slot (the
-   bar's row keeps its height and width) that a thin ink cord passes
-   through, from above the top of the screen to a brass bead (the accent's
-   own fill: bronze by day, gold leaf by night) hanging under the bar. The
-   whole cord moves (translate only) by --pull, which the drag writes; let
-   go and it springs back on --ease-spring over --t-slow. A click, a tap or
-   a key gives it one tug (cord-tug, once, --t-morph). The bead's hit area
-   is 44px square; focus rings the slot, as any key. Still view and
-   reduced motion: no spring, no tug. */
+/* ---------- The lamp's cord (components/ui/DayNight.tsx) ----------
+   A lamp's pull-cord on the bar: a 44px slot (the bar's row keeps its
+   height and width) that a thin ink cord passes through, from above the
+   top of the screen to a brass bead (the accent's own fill) hanging under
+   the bar. The whole cord moves (translate only) by --pull, which the drag
+   writes; let go and it springs back on --ease-spring over --t-slow. A
+   click, a tap or a key gives it one tug (cord-tug, once, --t-morph).
+   Each pull switches the spotlight (.spotlight, below) on or off. The
+   bead's hit area is 44px square; focus rings the slot, as any key.
+   Still view and reduced motion: no spring, no tug. */
 .day-night {
   --pull: 0px;
   position: relative;
@@ -732,26 +706,64 @@ body::after {
     animation: cord-tug var(--t-morph) var(--ease-out);
   }
 
-  /* The new paper spreads from the bead (DayNight.tsx): no cross-fade */
-  :root[data-cord-turn]::view-transition-old(root),
-  :root[data-cord-turn]::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
 }
 
-/* Without JavaScript (no data-paper from the head script) the cord
+/* Without JavaScript (no data-still from the head script) the cord
    couldn't work: none */
-:root:not([data-paper]) .day-night {
+:root:not([data-still]) .day-night {
   display: none;
 }
 
-/* A new paper cross-fades in (DayNight.tsx, a view transition), over
-   --t-slow; in still view and with reduced motion it is never started */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: var(--t-slow);
-  animation-timing-function: var(--ease-in-out);
+/* The spotlight (DayNight.tsx): the page dimmed but for one circle of
+   light on a card (--sx, --sy, its centre; --sr, its reach), under the
+   bar. It eases on and off, grows out of the bead and glides from card
+   to card over --t-morph; in still view it simply is */
+@property --sx {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sr {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--sx) var(--sy), transparent calc(var(--sr) * 0.82), color-mix(in srgb, var(--shadow) 64%, transparent) var(--sr));
+  opacity: 0;
+}
+
+.spotlight[data-on] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-still="on"]) .spotlight {
+    transition: opacity var(--t-morph) var(--ease-in-out);
+  }
+
+  /* (gliding to a new card; otherwise it keeps up with the page at once) */
+  :root:not([data-still="on"]) .spotlight[data-glide] {
+    transition: opacity var(--t-morph) var(--ease-in-out), --sx var(--t-morph) var(--ease-in-out), --sy var(--t-morph) var(--ease-in-out), --sr var(--t-morph) var(--ease-in-out);
+  }
+}
+
+@media (forced-colors: active) {
+  .spotlight {
+    display: none;
+  }
 }
 
 /* A résumé link while the viewer is on its way (ResumeHost.tsx) */
@@ -1414,7 +1426,7 @@ details[open] > summary.glass {
 
   The states, the same on every control, in every paper:
   - secondary (.glass); primary (.glass-primary): the paper's textured
-    --accent-fill (charcoal's gold leaf), an --on-accent label (4.5:1 or
+    --accent-fill, an --on-accent label (4.5:1 or
     better over every grain of it, palette-contrast.mjs), its edge the
     accent toward the ink, a heavier weight; .glass-icon, a square key
     for an icon
@@ -1475,7 +1487,7 @@ details[open] > summary.glass {
   --glass-ink: var(--on-accent);
   border-color: color-mix(in srgb, var(--accent) 75%, var(--text));
   /* Its face: the grain over a light wash (hover only) over the paper's
-     --accent-fill (charcoal's gold leaf), over the flat --accent */
+     --accent-fill, over the flat --accent */
   background-image: var(--key-grain), var(--key-wash, none), var(--accent-fill, none);
   background-blend-mode: soft-light, normal, normal, normal;
   font-weight: 700;

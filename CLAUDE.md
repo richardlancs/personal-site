@@ -96,28 +96,24 @@ The old addresses (`/about`, `/projects`, `/experience`, `/interests`,
 city's (`/city`, `/city/<section>`) to `/` and the anchors, all temporary
 (`next.config.ts`).
 
-### The papers
+### The paper and the lamp's cord
 
-Two: day is cream, night is charcoal. `<html data-paper="cream|charcoal">`,
-set before the first paint by `lib/paper.ts: PAPER_SCRIPT` from
-`localStorage["paper"]` (cream when missing, unknown, an old `kraft`, or
-blocked), so no flash. Chosen by the visitor, never by the system's
-appearance (no `prefers-color-scheme`). The day/night key
-(`ui/DayNight.tsx`) is a lamp's pull-cord (3 December 2026, from a video of
-app animations: "implement the light switch for light and dark mode"; it
-replaced the sun/moon icon key): a 44px slot in the bar at every width,
+One paper, cream (4 December 2026, my words: "get rid of the darkmode
+instead make the tug lightswitch shine a spotlight on a random area, but
+the first time it is tugged always shine it at the main block"):
+`<html data-paper="cream">` in the layout, no head script, no night. The
+lamp's cord (`ui/DayNight.tsx`): a 44px slot in the bar at every width,
 before Sections, that a thin ink cord passes through, from above the top
-of the screen to a brass bead (the accent's fill) hanging under the bar
-(the bead's hit area 44px). Drag the bead down: the cord follows with give
-(translate only); past 22px, letting go turns the paper; shorter, it
-springs back (`--ease-spring`, `--t-slow`) and nothing changes. A click, a
-tap, Enter or Space give it one tug (`cord-tug`, `--t-morph`) and turn it.
-A toggle button: "Night mode", `aria-pressed` at night, the site's focus
-ring on its slot; hidden without scripts. The new paper spreads from the
-bead as a growing circle (a view transition, `--t-morph` on
-`--ease-in-out`). Still view: an instant swap, no tug. A turn saves, sets
-`data-paper` and the `theme-color` at once. (No hover swing and no bead
-ring of its own: they didn't fit the CSS budget.)
+of the screen to a brass bead under the bar (its hit area 44px). Drag the
+bead down: the cord follows with give; past 22px, letting go switches the
+spotlight; shorter, it springs back. A click, a tap, Enter or Space give
+it one tug (`cord-tug`) and switch it. A toggle button, "Spotlight",
+`aria-pressed` while on; hidden without scripts. On, the page dims but
+for one circle of light (`.spotlight`, under the bar) on a card: the
+first time Home's (the name), after that one at random of the cards on
+the screen; it grows out of the bead and glides over `--t-morph`, keeps
+to its card as the page moves, and a second pull switches it off. Still
+view: no tug, no glide. Forced colours: none.
 
 The texture (`app/paper.css`): one inline SVG drawn in code (crease noise
 lit as a surface, a fine grain, fixed seeds, about 1.3 KB gzip), on a
@@ -283,7 +279,7 @@ folded into `city.css`: one stylesheet compresses smaller),
 `homeInitialJs` 198,608, `totalJs` 204,243. The mind map (3 December
 2026, both limits raised at my word): `homeInitialJs` 203,933,
 `totalJs` 209,568, `totalCss` 14,019. The day/night cord (3 December
-2026): `homeInitialJs` 204,810, `totalJs` 210,445, `totalCss` 14,098.
+2026, now the spotlight cord): `homeInitialJs` 204,810, `totalJs` 210,445, `totalCss` 14,098.
 The mind map's yarn (raised to 14,300 at my word): `homeInitialJs` 204,889,
 `totalJs` 210,524, `totalCss` 14,248; lit as it lies on the paper (JS
 raised to 205,100 at my word): `homeInitialJs` 205,017, `totalCss` 14,240.
@@ -296,7 +292,8 @@ Its cork, hub of string and crowded layout (4 December 2026, JS raised to
 213,512, `totalCss` 17,632. Titles kept clear (JS raised to 208,000 at
 my word): `homeInitialJs` 207,938, `totalJs` 213,573, `totalCss` 17,629. Close up as the board, layered string,
 pencil (4 December 2026): `homeInitialJs` 207,150, `totalJs` 212,785,
-`totalCss` 17,040.
+`totalCss` 17,040. One paper and the spotlight cord (4 December 2026):
+`homeInitialJs` 207,134, `totalJs` 212,769, `totalCss` 16,626.
 
 ### Standing rules
 
@@ -356,7 +353,8 @@ Contrast floors (`docs/ui/scripts/palette-contrast.mjs`, live
 `city-contrast.mjs`): `--text`, `--muted` and `--accent-2` 4.5:1 or
 better on every ground, the texture's darkest crease and brightest ridge
 included; `--accent` and `--focus` 3:1 on every ground; `--on-accent`
-4.5:1 on the accent. Avoid: pure white text, magenta, glow, the city's
+4.5:1 on the accent. Charcoal (night) is gone (4 December 2026); only cream's column holds.
+Avoid: pure white text, magenta, glow, the city's
 old token names (`--cyan`, `--ink-2`, `--seam*`, `--glow-cyan`,
 `--focus-halo`, the `--glass-*` colours: `tests/glass.test.mjs`).
 

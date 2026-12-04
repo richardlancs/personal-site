@@ -1,5 +1,5 @@
-// The papers (app/city.css, from docs/city/style.md): two, day and night,
-// chosen by the day/night key on <html data-paper>, never by the system's appearance;
+// The paper (app/city.css, from docs/city/style.md): one, cream, on
+// <html data-paper> (the night paper went on 4 December 2026);
 // every palette token is defined in its paper's block with the hex the
 // style names; the texture is code (app/paper.css), glow is never relied
 // on for contrast, and no Chinese or Japanese characters are in the source.
@@ -17,17 +17,17 @@ test("the layout loads city.css, city.css the paper, and none of the park", () =
   assert.match(read("app/city.css"), /^@import "tailwindcss";\n@import "\.\/paper\.css";/);
 });
 
-const PAPERS = ["cream", "charcoal"];
+const PAPERS = ["cream"];
 const css = () => read("app/city.css");
 // A paper's own token block (cream's selector is ":root,\n:root[data-paper="cream"]")
 const block = (paper) => css().match(new RegExp(`\\n:root\\[data-paper="${paper}"\\] \\{([^}]*)\\}`))?.[1] ?? "";
 
-test("two papers, day and night, picked on <html data-paper>, never by the system's appearance", () => {
+test("one paper, cream, never by the system's appearance", () => {
   const text = css();
   assert.doesNotMatch(text, /prefers-color-scheme|light-dark\(/);
   assert.match(text, /\n:root,\n:root\[data-paper="cream"\] \{/, "cream is the default on :root");
-  const schemes = { cream: "light", charcoal: "dark" };
-  for (const paper of PAPERS) assert.match(block(paper), new RegExp(`\\n\\s*color-scheme: ${schemes[paper]};`), `${paper}'s color-scheme`);
+  assert.match(block("cream"), /\n\s*color-scheme: light;/, "cream's color-scheme");
+  assert.doesNotMatch(text, /charcoal/);
   // Kraft is gone, and its swatches with it
   assert.doesNotMatch(text, /kraft|--swatch-/i);
   assert.doesNotMatch(read("app/paper.css"), /kraft/i);
@@ -60,12 +60,10 @@ test("the paper tokens are Tailwind colours, and the page's ground is the paper"
 test("the paper texture is drawn in code: no image file, a fixed seed, no motion, gone under prefers-contrast: more", () => {
   const paper = read("app/paper.css");
   const data = [...paper.matchAll(/url\("data:image\/svg\+xml,[^"]*"\)/g)];
-  assert.equal(data.length, 2, "two inline SVGs: the light papers' sheet and charcoal's");
+  assert.equal(data.length, 1, "one inline SVG: the paper's sheet");
   assert.doesNotMatch(data.reduce((rest, [m]) => rest.replace(m, ""), paper), /url\(/, "and no other image");
   assert.match(paper, /feTurbulence/);
   assert.match(paper, /feDiffuseLighting/);
-  // On near-black the creases are carried by light: a specular sheet, added in screen
-  assert.match(paper, /:root\[data-paper="charcoal"\] body::before \{\s*background-image: url\("data:image\/svg\+xml,[^"]*feSpecularLighting[^"]*"\);\s*mix-blend-mode: screen;/);
   for (const m of paper.matchAll(/feTurbulence[^>]*>/g)) assert.match(m[0], /seed='\d+'/, "every noise has a fixed seed");
   assert.doesNotMatch(paper, /animation|transition|@keyframes/);
   assert.match(paper, /@media \(prefers-contrast: more\) \{[^}]*\{[^}]*display: none;/);

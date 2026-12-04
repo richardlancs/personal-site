@@ -3,7 +3,6 @@ import localFont from "next/font/local";
 import TopBar from "./components/city2d/TopBar";
 import ResumeHost from "./components/resume/ResumeHost";
 import GlassPress from "./components/ui/GlassPress";
-import { PAPER_SCRIPT } from "./lib/paper";
 import { STILL_SCRIPT } from "./lib/still";
 import { TRACK_SCRIPT } from "./lib/track";
 import { siteUrl } from "./sections/registry";
@@ -75,13 +74,10 @@ export const metadata: Metadata = {
     "Portfolio of Richard Lan, a Computer Science student at the University of Waterloo seeking software engineering internship and co-op roles.",
 };
 
-// Two papers, day and night, chosen by the visitor (lib/paper.ts), never by
-// the system: each paper sets its own color-scheme (city.css), so form
-// controls and scrollbars match it. The theme-color here is the default
-// cream paper's ground; the day/night key sets it to the chosen paper's
-// once the page is here (ui/DayNight.tsx)
+// One paper, cream (data-paper below; the night paper went on 4 December
+// 2026): light form controls and scrollbars, the bar the paper's ground
 export const viewport: Viewport = {
-  colorScheme: "light dark",
+  colorScheme: "light",
   themeColor: "#efe7d6",
   // The page may run under a phone's notch and home bar; the layout pads
   // for them with env(safe-area-inset-*)
@@ -93,14 +89,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
+      data-paper="cream"
       className={`${display.variable} ${text.variable} ${heading.variable} ${hand.variable}`}
-      // The scripts below set data-paper, data-still and data-track on <html> before React hydrates
+      // The scripts below set data-still and data-track on <html> before React hydrates
       suppressHydrationWarning
     >
       <head>
-        {/* The paper, before the first paint: the visitor's saved choice,
-            day (cream) by default (lib/paper.ts) */}
-        <script dangerouslySetInnerHTML={{ __html: PAPER_SCRIPT }} />
         {/* Still view, before the first paint: the system's reduced-motion
             setting (lib/still.ts) */}
         <script dangerouslySetInnerHTML={{ __html: STILL_SCRIPT }} />

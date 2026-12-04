@@ -80,14 +80,11 @@ test("a key is 44px tall, clear glass with labels in opaque --text, no blur", ()
   assert.match(block(".glass::before,\n.glass::after"), /z-index: -1/);
 });
 
-test("the primary key's face: one grain in code over the accent (charcoal's gold leaf), kept on hover, dropped when chosen or for more contrast", () => {
+test("the primary key's face: one grain in code over the accent, kept on hover, dropped when chosen or for more contrast", () => {
   const root = css.match(/\n:root \{([^}]*)\}/)?.[1] ?? "";
   const grain = root.match(/--key-grain: url\("data:image\/svg\+xml,([^"]*)"\);/)?.[1];
   assert.ok(grain, "one inline SVG grain on :root");
   assert.match(grain, /feTurbulence[^>]*seed='\d+'/, "a fixed seed");
-  // Charcoal's face is gold leaf: a foil gradient; cream lays the grain on the flat accent
-  const charcoal = css.match(/\n:root\[data-paper="charcoal"\] \{([^}]*)\}/)?.[1] ?? "";
-  assert.match(charcoal, /\n\s*--accent-fill: [^;]*linear-gradient\(115deg, /);
   const primary = block(".glass-primary");
   assert.match(primary, /background-image: var\(--key-grain\), var\(--key-wash, none\), var\(--accent-fill, none\);/);
   assert.match(primary, /background-blend-mode: soft-light, normal/);

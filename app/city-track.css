@@ -169,13 +169,6 @@
       0 1.25rem 2.5rem -1.25rem color-mix(in srgb, var(--shadow) 45%, transparent);
   }
 
-  :root[data-paper="charcoal"][data-track="on"] .track .panel {
-    --hi: color-mix(in srgb, var(--text) 45%, transparent);
-    --rim: color-mix(in srgb, var(--text) 24%, transparent);
-    --sheen: 18%;
-    --reed: 9%;
-  }
-
   /* While a panel has more below, its foot says so: the words fade into
      the paper (::before) and on the solid part of that fade, never over a
      word, a small pill reads "More" (::after, hidden from assistive
@@ -505,8 +498,7 @@
 
 :root:not([data-track="on"]) .decor,
 .station:not(:has(.project:not([hidden]))) [data-gap],
-[data-paper="charcoal"] .decor .d,
-:root:not([data-paper="charcoal"]) .decor .n {
+.decor .n {
   display: none;
 }
 

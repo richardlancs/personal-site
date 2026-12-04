@@ -49,7 +49,6 @@ test("every panel is a pane of clear glass: a whisper of --panel, a texture and 
   assert.match(panel, /color-mix\(in srgb, var\(--panel\) [0-9]%, transparent\);/, "no more than a whisper of tint");
   assert.doesNotMatch(panel, /background: var\(--panel\);/, "see-through, not a card");
   assert.match(panel, /box-shadow:[^;]*inset 0 1px 0 color-mix\(in srgb, var\(--hi\)[^;]*color-mix\(in srgb, var\(--shadow\) \d+%, transparent\)/);
-  assert.match(rule(':root[data-paper="charcoal"][data-track="on"] .track .panel'), /--rim: color-mix\(in srgb, var\(--text\) \d+%, transparent\);/, "a light rim on black");
   assert.doesNotMatch(css, /backdrop-filter|text-shadow|--shade|--sky-tone\)/, "no blur, and its words need no halo");
   assert.doesNotMatch(css, /rgb\(|#[0-9a-f]{3,8}\b/i, "only tokens");
   assert.match(css, /border-width: 1px 0 0;/, "the phone's sheet: its top edge");

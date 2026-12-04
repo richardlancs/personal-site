@@ -8,9 +8,7 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../app/board.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const day = css.match(/:root,\s*:root\[data-paper="cream"\] \{([^}]*)\}/)[1];
-const night = css.match(/:root\[data-paper="charcoal"\] \{([^}]*)\}/)[1];
-// a token by night: its own, else the day's (the same on both)
-const hex = (paper, name) => (paper === "charcoal" && night.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1]) || day.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1];
+const hex = (paper, name) => day.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1];
 
 const luminance = (h) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -32,8 +30,8 @@ test("every card on the map, close up too, takes the board's paper and re-points
   for (const t of ["--text: var(--board-ink)", "--muted: var(--board-muted)", "--paper: var(--card)", "--accent: var(--board-accent)", "--accent-fill: var(--board-accent-fill)", "--on-accent: var(--board-on-accent)", "--accent-2: var(--board-teal)", "--focus: var(--board-focus)", "color-scheme: light", "border-radius: 0"]) assert.ok(card.includes(t), t);
 });
 
-test("the keys, links and focus ring read on the light cards in both papers", () => {
-  for (const paper of ["cream", "charcoal"]) {
+test("the keys, links and focus ring read on the light cards", () => {
+  for (const paper of ["cream"]) {
     for (const ground of ["--card", "--tone"]) {
       const g = hex(paper, ground);
       for (const [t, floor] of [["--board-ink", 4.5], ["--board-muted", 4.5], ["--board-teal", 4.5], ["--board-focus", 3], ["--board-accent", 3]]) {
@@ -48,7 +46,7 @@ test("the keys, links and focus ring read on the light cards in both papers", ()
 
 test("the string's and pins' colours are there close up as well as on the whole board", () => {
   for (const t of ["--board-string", "--board-pin", "--board-pin-2", "--board-pin-3", "--board-pin-4"]) {
-    assert.ok(hex("cream", t) && hex("charcoal", t), t);
+    assert.ok(hex("cream", t), t);
   }
   // (defined on the papers' blocks, not under data-map or data-overview)
   assert.doesNotMatch(css.slice(css.indexOf("@media screen")), /--board-(string|pin)[\w-]*:/);

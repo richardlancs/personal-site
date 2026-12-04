@@ -18,10 +18,10 @@ test("the doodles are hidden from assistive technology and take no pointer", () 
   assert.doesNotMatch(decor, /"use client"/, "a server component");
 });
 
-test("every doodle has a day and a night drawing, and each paper shows its own", () => {
+test("every doodle has its day drawing shown; the night ones stay hidden", () => {
   assert.ok((decor.match(/className="d"/g) ?? []).length >= 8);
   assert.ok((decor.match(/className="n"/g) ?? []).length >= 8);
-  assert.match(rules, /\[data-paper="charcoal"\] \.decor \.d,\s*:root:not\(\[data-paper="charcoal"\]\) \.decor \.n \{\s*display: none;/);
+  assert.match(rules, /\.decor \.n \{\s*display: none;/);
 });
 
 test("the doodles use the papers' tokens, never a colour of their own, and never move", () => {
