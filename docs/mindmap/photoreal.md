@@ -50,3 +50,51 @@ The pencil is no longer words cut out of a grained fill
 (`background-clip: text`): in Chrome that dropped glyphs on the
 zoomed-out board (the note above), and it is now graphite with the grain
 as a mask.
+
+## Round 3: a smooth zoom, the shadow growing on hover, cork close up (4 December 2026)
+
+Richard: "it is still extremely laggy, make the animation smoother when
+switching between zoomed in and zoomed out (both ways of the
+animations). Adjust the shadows as it expands so that the shadow
+enlarges on hover. The brick wall background works well in the zoomed
+out form but in the zoomed in form match the background of the theme".
+
+The lag was on the compositor, not the main thread: a trace counting the
+frames actually shown (`Display::FrameDisplayed`, `DroppedFrame`, in the
+750 ms after the click; production build, 2x density, headless Chrome)
+showed zoom-out drawing 17 to 35 frames with 26 to 33 dropped, while
+requestAnimationFrame looked fine. With the stations', cards' and notes'
+transitions off it drew 84 with 4 dropped: every station sliding in,
+every card turning and every note landing, each its own animated layer
+under a camera that moved each frame, was the cost. A compositor-driven
+camera (the path as Web Animations keyframes) made it worse (the moving
+board rastered at its largest scale) and was dropped.
+
+Now the board changes looks at once at the ends of the motion
+(CityTrack: `snap`, `looks`, `toWhole`, `intoClose`; map.css and
+board.css: `data-snap`): out, the whole look at once with the camera put
+where it shows the card you were at at its size, then the camera alone
+goes out; in, the camera alone goes in to that card as the whole board
+shows it, and the close look comes on landing. The track stays one
+promoted layer on the whole board too (it paints whole and sharp at rest
+at 1440x900 and 1024x768, 2x).
+
+| 750 ms after the click | before | after |
+|---|---|---|
+| out, 1440x900, 1x CPU | 17-20 shown, 26-33 dropped, gaps up to 50 ms | 69-71 shown, 6-10 dropped, longest gap 17-25 ms |
+| out, 1024x768, 1x | 23-35 shown, 28-29 dropped, gaps up to 50 | 69-72 shown, 4-5 dropped, longest 17 |
+| in, 1440x900, 1x | 76-77 shown, 7-8 dropped, gaps up to 50 | 87 shown, 3-4 dropped, longest 33 |
+| in, 1024x768, 1x | 76-77 shown, 7-10 dropped, gaps up to 75 | 87 shown, 4 dropped, longest 33 |
+| out, 4x CPU | (not measured this way before) | 72-73 shown, 14-17 dropped, longest 17-25 |
+| in, 4x CPU | | 82 shown, 9 dropped, longest 58-67 (the landing) |
+
+Left: the first frame after a zoom-out click is still 50-90 ms (110-130
+at 4x): the cards changing to their board faces. Rope travel from the
+whole board still eases the stations under the camera.
+
+Hover: the shadow under a lifted card (its `::before`) now swells
+(scale 0.94 to 1.05), darkens in and slides out from the light with it,
+transform and opacity only. Close up the page behind the bar is the
+board's cork, the bar a pale strip of it (80% `--card` wash); the brick
+wall only on the whole board. Budgets: `homeInitialJs` 207,962 (limit
+208,000, not raised), `totalJs` 213,597, `totalCss` 17,326.

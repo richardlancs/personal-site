@@ -374,3 +374,15 @@ test("Task 9: a panel needs 20em of room, or the page reads stacked", () => {
   assert.ok(trackRoom(1024, 768) >= 320 && trackRoom(390, 844) >= 320 && trackRoom(1440, 900) >= 320);
   assert.ok(!trackFits(844, 390) && trackFits(1024, 768) && !trackFits(390, 844) && trackFits(768, 1024) && !trackFits(390, 844, 32));
 });
+
+test("the map's zoom moves the camera alone: the board changes looks at once, before going out and after coming in", () => {
+  const src = code(read("app/components/city2d/CityTrack.tsx"));
+  // out: the whole look at once, the camera put where it showed the card you were at
+  assert.match(src, /snap\(\(\) => html\.setAttribute\("data-overview", ""\)\);[\s\S]{0,200}view = toWhole\(from, card\);\s*frame\(\);\s*zoomTo\(whole\);/);
+  // in: the camera goes in over the whole board, which takes its close look on landing
+  assert.match(src, /zoomTo\(toWhole\(goal, card\), 560, \(\) => \{\s*snap\(\(\) => html\.removeAttribute\("data-overview"\)\);/);
+  assert.match(src, /if \(!open\) return intoClose\(null,/);
+  // nothing on the board eases meanwhile; the track stays one layer on the whole board too
+  assert.match(read("app/map.css"), /:root\[data-map\]:is\(\[data-measuring\], \[data-snap\]\) \.track :is\(\.station, \.panel\) \{\s*transition: none;/);
+  assert.doesNotMatch(read("app/map.css"), /\[data-overview\] \.track \{\s*will-change: auto;/);
+});

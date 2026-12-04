@@ -90,8 +90,9 @@ test("real paper, one shadow from the one light, a lifted corner; nothing that s
   assert.match(css, /\.map-gist \{[^}]*box-shadow: var\(--lay\)[,;]/);
   assert.equal([...css.matchAll(/^\s*--lay:/gm)].length, 2);
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track \.panel \{\s*--lay:[^;]*calc\(var\(--lx, 0\)[^;]*var\(--ly, 0\)/);
-  // a card pointed at lifts round its own pin, its shadow fading in (opacity only)
-  assert.match(css, /@media \(hover: hover\) \{\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover::before \{\s*opacity: 1;\s*\}\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover \{\s*scale: 1\.03;\s*translate: 0 calc\(1\.5% - 0\.48px \/ var\(--wk, 1\)\);/);
+  // a card pointed at lifts round its own pin, its shadow growing with it
+  // (swelling and sliding out from the light: transform and opacity only)
+  assert.match(css, /@media \(hover: hover\) \{\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover::before \{\s*opacity: 1;\s*scale: 1\.05;\s*translate: calc\(var\(--lx, 0\)[^;]*;\s*\}\s*:root\[data-map\]\[data-overview\] \.track \.panel:hover \{\s*scale: 1\.03;\s*translate: 0 calc\(1\.5% - 0\.48px \/ var\(--wk, 1\)\);/);
 });
 
 test("the ground is photographed cork from the board's own measure, lit like a spotlight, framed in aluminium, only on the whole board", () => {
@@ -129,6 +130,8 @@ test("pinning up moves only by transform and opacity, on the motion tokens, neve
   const motion = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
   assert.ok(motion.length < css.length, "behind the reduced-motion query");
   for (const m of css.matchAll(/transition:([^;]*);/g)) {
+    // (none: the board changing looks at once, CityTrack's snap)
+    if (m[1].trim() === "none") continue;
     for (const part of m[1].split(/,(?![^(]*\))/)) {
       assert.match(part.trim(), /^(translate|rotate|scale|opacity) var\(--t-[a-z]+\) var\(--ease-[a-z-]+\)/, part);
     }

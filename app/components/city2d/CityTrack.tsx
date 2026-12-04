@@ -161,6 +161,27 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     let view: { p: Pt; k: number } | null = null;
     let zoomRaf = 0;
     let opening = false;
+    // Each card's box in both looks (measureMap): close up, its top-left
+    // on the board and its size as drawn; on the whole board, the matrix
+    // that sets it there (its turn, its scale), its own size and scale.
+    // So the camera can be said in either look, and the board change
+    // looks while nothing moves (snap) and the camera alone moves
+    const looks = new Map<HTMLElement, [Rect, DOMMatrix, number, number, number]>();
+    const toWhole = (v: { p: Pt; k: number }, card?: HTMLElement) => {
+      const q = card && looks.get(card);
+      if (!q) return v;
+      const [r, mx, W, H, t] = q;
+      return { p: mx.transformPoint({ x: ((v.p.x - r.x) / r.w) * W, y: ((v.p.y - r.y) / r.h) * H }), k: (v.k * r.w) / (W * t) };
+    };
+    // The board changes looks at once, nothing on it easing (map.css:
+    // data-snap), for a frame or two
+    const snap = (change: () => void) => {
+      html.setAttribute("data-snap", "");
+      change();
+      requestAnimationFrame(() => requestAnimationFrame(() => html.removeAttribute("data-snap")));
+    };
+    // The card at your place on the string
+    const herePanel = () => places[nearestPlace(along(), xs())]?.panel;
     // The projects' branches: each card's box on the board, and the one shown
     const branchy = (p: Element) => p.matches("article.project");
     const branchBox = new Map<HTMLElement, { x: number; y: number; w: number; h: number }>();
@@ -343,7 +364,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
 
     // A zoom from the camera now to `to` (null: back to the string, at
     // reading size): eased, the scale on a log scale; a cut in still view
-    const zoomTo = (to: { p: Pt; k: number } | null, ms = 560) => {
+    const zoomTo = (to: { p: Pt; k: number } | null, ms = 560, then?: () => void) => {
       cancelAnimationFrame(zoomRaf);
       zoomRaf = 0;
       const from = cam();
@@ -352,6 +373,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         zoomRaf = 0;
         opening = false;
         view = to;
+        then?.();
         frame();
         settle();
       };
@@ -368,25 +390,51 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       zoomRaf = requestAnimationFrame(step);
     };
     // The whole board (the key, aria-pressed) or back to the string
+    // Out: the board takes its whole look at once, the camera put where
+    // it shows the card you're at as it was (at its size, its middle where
+    // it was), then the camera alone goes out. In: the camera alone goes
+    // in, to that card as the whole board shows it, and there the board
+    // takes its close look at once. So nothing on the board moves while
+    // the camera does (it was every station, card and note easing under a
+    // moving camera that dropped the frames)
+    const intoClose = (to: { p: Pt; k: number } | null, card: HTMLElement | undefined, then?: () => void) => {
+      const goal = to ?? { p: pointAt(poly, table, along()), k: 1 };
+      zoomTo(toWhole(goal, card), 560, () => {
+        snap(() => html.removeAttribute("data-overview"));
+        view = to;
+        then?.();
+      });
+    };
     const overview = (open: boolean) => {
       if (!map() || open === wide()) return;
-      html.toggleAttribute("data-overview", open);
       zoomKey?.setAttribute("aria-pressed", String(open));
-      if (open) for (const p of panels) p.removeAttribute("data-open");
-      zoomTo(open ? whole : null);
+      if (!open) return intoClose(null, herePanel());
+      const card = branch ?? herePanel();
+      const from = cam();
+      cancelAnimationFrame(zoomRaf);
+      zoomRaf = 0;
+      snap(() => html.setAttribute("data-overview", ""));
+      for (const p of panels) p.removeAttribute("data-open");
+      view = toWhole(from, card);
+      frame();
+      zoomTo(whole);
     };
     // A project's branch, off the string: the camera goes out to its card
     // (the string's place stays at Projects, so a scroll goes on from there)
     const toBranch = (card: HTMLElement) => {
       const q = branchBox.get(card);
       if (!map() || !q) return;
-      html.removeAttribute("data-overview");
+      const fromWhole = wide();
       zoomKey?.setAttribute("aria-pressed", "false");
       const index = places.find((p) => p.stop === stopOf(card));
       if (index) glide(index.x, true);
-      branch = card;
-      html.setAttribute("data-branch", "");
+      const go = () => {
+        branch = card;
+        html.setAttribute("data-branch", "");
+      };
       if (location.hash !== `#${card.id}`) history.replaceState(history.state, "", `#${card.id}`);
+      if (fromWhole) return intoClose(reading(card), card, go);
+      go();
       zoomTo(reading(card));
     };
     const leave = () => {
@@ -846,6 +894,12 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       for (const [v, n] of [["x", box.x], ["y", box.y], ["w", box.w], ["h", box.h]] as const) track.style.setProperty(`--board-${v}`, `${Math.round(n)}px`);
       const pin = new Map(lay.placed.map((q, j) => [all[j], q] as const));
       boardCards = all;
+      looks.clear();
+      all.forEach((el, j) => {
+        const { mx, c } = lay.placed[j];
+        const r = close.rel[j];
+        looks.set(el, [r ? { ...r, x: r.x + at[r.k].x, y: r.y + at[r.k].y } : branchBox.get(el)!, mx, c.w, c.h, j ? (r ? 1 : TWIG_SCALE) : HOME_GROW]);
+      });
       // The lamp is the viewer's, its pool round your name: each card's way
       // out from it (--lx, --ly: 1 at the board's edge; --ld, how far,
       // squared) casts its shadow that way, the longer and the dimmer the
