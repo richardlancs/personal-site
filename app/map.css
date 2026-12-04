@@ -80,10 +80,9 @@
   /* The card the camera rests at stands a little off the paper */
   :root[data-map][data-track] .track [data-here] {
     box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--hi) 80%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--hi) 22%, transparent),
-      0 2px 4px color-mix(in srgb, var(--shadow) 26%, transparent),
-      0 1.75rem 3rem -1.25rem color-mix(in srgb, var(--shadow) 55%, transparent);
+      inset -1px -1px 0 color-mix(in srgb, var(--shadow) 8%, transparent),
+      1px 2px 3px color-mix(in srgb, var(--shadow) 34%, transparent),
+      0.75rem 1.25rem 2.25rem -0.75rem color-mix(in srgb, var(--shadow) 45%, transparent);
   }
 
   /* The whole map: every card a way in, none scrolling inside, and as
@@ -181,8 +180,12 @@
     box-shadow: none;
   }
 
-  :root :is(.map-string, .map-pins, .map-board) :is(.board-shade, .pin-cast) {
+  :root :is(.map-string, .map-pins, .map-board) :is(.board-shade, .board-twist, .board-glint, .pin-img) {
     display: none;
+  }
+
+  :root :is(.map-pins, .map-board) :is(.pin-head, .pin-hub) {
+    display: inline;
   }
 
   :root :is(.map-string, .map-board) .board-line {
@@ -291,28 +294,56 @@
     z-index: var(--lz, 1);
   }
 
-  :is(.map-string, .map-board) :is(.board-line, .board-shade) {
+  /* The string is red cotton thread, pulled taut a hair off the board:
+     its red over a darker core (.board-line), the twist of its plies
+     (.board-twist: short dark ridges along it), a glint along its upper
+     left, the lit side (.board-glint); its shadow following it down and
+     to the right, a tight dark one and a soft wide one (.board-shade) */
+  :is(.map-string, .map-board) :is(.board-line, .board-shade, .board-twist, .board-glint) {
+    --thread: calc(2.4px / var(--wk, 1));
     fill: none;
     stroke: var(--board-string);
-    stroke-width: calc(2px / var(--wk, 1));
+    stroke-width: var(--thread);
     stroke-linecap: round;
   }
 
   :is(.map-string, .map-board) .board-shade {
     stroke: var(--shadow);
-    opacity: 0.28;
+    stroke-width: calc(var(--thread) * 0.9);
+    opacity: 0.3;
+  }
+
+  :is(.map-string, .map-board) .board-shade-soft {
+    stroke-width: calc(var(--thread) * 2.2);
+    opacity: 0.1;
+  }
+
+  :is(.map-string, .map-board) .board-twist {
+    stroke: var(--board-string-dark);
+    stroke-width: calc(var(--thread) * 0.8);
+    stroke-linecap: butt;
+    stroke-dasharray: calc(var(--thread) * 0.45) calc(var(--thread) * 0.75);
+    opacity: 0.55;
+  }
+
+  :is(.map-string, .map-board) .board-glint {
+    stroke: var(--board-string-glint);
+    stroke-width: calc(var(--thread) * 0.3);
+    opacity: 0.7;
+    translate: calc(var(--thread) * -0.18) calc(var(--thread) * -0.24);
   }
 
   .map-board .rope-hit {
     stroke-width: calc(12px / var(--wk, 1));
   }
 
-  :is(.map-pins, .map-board) .pin-cast {
-    fill: var(--shadow);
-    opacity: 0.3;
+  /* The pins are pictures (CityTrack: .pin-img); the plain discs stand in
+     under more contrast and forced colours only (below) */
+  :is(.map-pins, .map-board) :is(.pin-head, .pin-hub) {
+    display: none;
   }
 
-  /* (the pins in four colours, red, blue, yellow and green: CityTrack's --pin) */
+  /* (the discs in four colours, red, blue, yellow and green: CityTrack's --pin) */
   :is(.map-pins, .map-board) .pin-head {
     fill: var(--pin, var(--board-pin));
   }
@@ -322,8 +353,8 @@
   }
 
   @media (hover: hover) {
-    :is(.map-string, .map-board) .rope-link:hover .board-line {
-      stroke-width: calc(3.5px / var(--wk, 1));
+    :is(.map-string, .map-board) .rope-link:hover :is(.board-line, .board-twist, .board-glint) {
+      --thread: calc(3.5px / var(--wk, 1));
     }
   }
 

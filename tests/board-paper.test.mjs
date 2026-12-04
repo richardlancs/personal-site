@@ -2,7 +2,7 @@
 // cards' papers and tilts, the sticky notes, the ground, the pinning-up
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 // (its comments set aside)
@@ -72,23 +72,29 @@ test("each card is tilted a degree or so round its centre, only on the whole boa
   for (const m of css.matchAll(/([^{}]+)\{[^{}]*--tilt:/g)) assert.match(m[1], /\[data-map\]\[data-overview\]/, m[1].trim());
 });
 
-test("plain light paper, one quiet shadow, no busy cues; nothing that sizes a card uses the board's scale", () => {
+test("real paper, one shadow from the one light, a lifted corner; nothing that sizes a card uses the board's scale", () => {
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/\.panel\s*$|\.project(-index|-skills)?\s*$/.test(m[1].trim()) || /\.panel \{|\.project \{/.test(m[1] + "{")) assert.doesNotMatch(m[2], /(^|\s)(border|padding|width|height|margin)(-[a-z]+)?: [^;]*--spx/, m[1].trim());
   assert.match(css, /border-radius: 0;/, "square corners");
-  assert.match(css, /\.track \.panel \{[^}]*background: var\(--fibre\)[^;]*, var\(--card\);/, "plain paper, its faint fibres");
-  assert.match(css, /--fibre: url\("data:image\/svg\+xml,[^"]*seed='\d+'/);
-  // no tape, curls, tears, ruling, airmail stripes or gloss
-  assert.doesNotMatch(css, /repeating-linear-gradient|conic-gradient|radial-gradient|--paper-face|--curl|--flap/);
+  assert.match(css, /\.track \.panel \{[^}]*background: var\(--sheet\), var\(--paper-photo\)[^;]*, var\(--card\);/, "paper, photographed: its fibres and tooth");
+  for (const f of ["paper.avif", "paper@2x.avif", "paper.webp", "paper@2x.webp", "corner.webp", "corner-left.webp"]) {
+    assert.ok(existsSync(new URL(`../public/board/${f}`, import.meta.url)), f);
+    assert.ok(css.includes(`/board/${f}`), f);
+  }
+  // a corner lifting off the board, at the foot corner the note leaves free
+  assert.match(css, /\.station:not\(#projects\)::after,\s*:root\[data-map\]\[data-overview\] \.track \.panel::after \{[^}]*background: var\(--corner-left-photo\)/);
+  // no tape, tears, ruling, airmail stripes
+  assert.doesNotMatch(css, /repeating-linear-gradient|conic-gradient|--paper-face|--flap/);
   // one quiet shadow (--lay) for every card and note
   assert.match(css, /\.track \.panel \{[^}]*box-shadow: var\(--lay\);/);
   assert.match(css, /\.map-gist \{[^}]*box-shadow: var\(--lay\)[,;]/);
   assert.equal([...css.matchAll(/^\s*--lay:/gm)].length, 1);
 });
 
-test("the ground is cork drawn in code from the board's own measure, framed, only on the whole board", () => {
-  assert.match(css, /--cork-grain: url\("data:image\/svg\+xml,[^"]*feTurbulence[^"]*seed='\d+'/);
-  assert.match(css, /var\(--cork-grain\)[^;]*var\(--cork\);/);
-  assert.match(css, /border-image: linear-gradient\([^;]*var\(--frame-hi\)/);
+test("the ground is photographed cork from the board's own measure, lit like a spotlight, framed in aluminium, only on the whole board", () => {
+  assert.match(css, /--cork-photo: image-set\(url\("\/board\/cork\.avif"\) type\("image\/avif"\) 1x, url\("\/board\/cork@2x\.avif"\)[^;]*url\("\/board\/cork\.webp"\)/);
+  assert.match(css, /background: var\(--spot\), var\(--cork-photo\)[^;]*var\(--cork\);/);
+  assert.match(css, /border-image: var\(--frame-photo\) 80 \//);
+  for (const f of ["cork.avif", "cork@2x.avif", "cork.webp", "cork@2x.webp", "frame.avif", "frame.webp"]) assert.ok(existsSync(new URL(`../public/board/${f}`, import.meta.url)), f);
   for (const v of ["--board-x", "--board-y", "--board-w", "--board-h"]) assert.match(css, new RegExp(`var\\(${v}, -?\\d+px\\)`), `${v}, with a fallback`);
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track::before \{\s*opacity: 1;/);
 });

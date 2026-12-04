@@ -36,7 +36,7 @@ test("the layers sit between the stations, your name over all of them, the pins 
   assert.match(css, /:root\[data-map\] \.map-board\.board-layer \{\s*z-index: var\(--lz, 1\);/);
   // the hits only where a string shows (a card over it takes the click), none round the hub
   assert.match(css, /\.map-board \.rope-hit \{\s*stroke-width: calc\(12px \/ var\(--wk, 1\)\);/);
-  assert.match(track, /"clip-path": "url\(#board-hub-ring\)" \}, ways\.map\(\(w\) => el\("path", \{ class: "board-line", d: w\.d \}\)\)\)/);
+  assert.match(track, /"clip-path": "url\(#board-hub-ring\)" \}, ways\.flatMap\(\(w\) => thread\(w\.d\)\)\)/);
 });
 
 test("close up: red string under the cards, a pin over each, no yarn left", () => {

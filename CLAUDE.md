@@ -260,6 +260,26 @@ the sideways journey, phones the stacked page. Plan and history:
   (`.map-board`), each string a way to its card; the cards crowd round it
   and overlap (`mapMath.ts: boardLayout`), never over a pin, a note, a title or
   a card of words.
+- Photoreal (4 December 2026, my words: "make the textures look as if they
+  were 3d i want an extremely premium and polished look ... each pin have
+  shadows with a focal point of light and nothing abstract or look drawn
+  ... prioritize realism over anything"): the board's pieces are
+  photographs rendered in Blender (`public/board/`, about 100 KB at 1x and
+  200 KB at 2x, AVIF with WebP behind it, loaded only on the map), all
+  under one key light from the upper left, every shadow falling down and
+  to the right: granulated cork (`cork*`, a seamless 512px tile), cotton
+  paper for the cards and notes (`paper*`), the aluminium frame
+  (`frame*`, a 9-slice `border-image`), glossy push pins with their soft
+  shadows (`pin-<colour>.webp`, `CityTrack: pinAt`, `PIN_IMG`), and a
+  sheet's corner lifting off the board, its light and its shadow
+  (`corner*.webp`: on a station's `::after` close up, on the card's on the
+  whole board, at the foot corner the note leaves free). The lamp's pool
+  on the cork (`--spot`) is brightest at the middle and falls off to the
+  edges into `--board-dusk`. The string stays SVG, drawn as thread: a
+  darker core, its twist (`.board-twist`), a glint on its lit side
+  (`.board-glint`), a tight shadow and a soft one. More contrast and
+  forced colours: no pictures, plain discs and string. The scenes and the
+  scripts that made them: `docs/mindmap/photoreal.md`.
 - The paper stays fixed behind the board (it never moves). Cards are near
   solid paper so the branches pass under them. No arrivals on the map; the
   card you rest at lifts (`data-here`). The doodles are hidden on the map
@@ -293,7 +313,9 @@ Its cork, hub of string and crowded layout (4 December 2026, JS raised to
 my word): `homeInitialJs` 207,938, `totalJs` 213,573, `totalCss` 17,629. Close up as the board, layered string,
 pencil (4 December 2026): `homeInitialJs` 207,150, `totalJs` 212,785,
 `totalCss` 17,040. One paper and the spotlight cord (4 December 2026):
-`homeInitialJs` 207,134, `totalJs` 212,769, `totalCss` 16,626.
+`homeInitialJs` 207,134, `totalJs` 212,769, `totalCss` 16,626. The board photographed (4 December 2026):
+`homeInitialJs` 207,261, `totalJs` 212,896, `totalCss` 16,894; desktop
+LCP on `/` 850 ms (median of 3 cold runs).
 
 ### Standing rules
 

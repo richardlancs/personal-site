@@ -20,7 +20,7 @@ const contrast = (a, b) => {
 };
 
 test("close up, the stage's ground is cork, still as you travel, giving way to the framed board", () => {
-  assert.match(css, /:root\[data-map\] \.track-stage::before \{[^}]*position: absolute;[^}]*inset: 0;[^}]*var\(--cork-grain\)[^;]*var\(--cork\);/);
+  assert.match(css, /:root\[data-map\] \.track-stage::before \{[^}]*position: absolute;[^}]*inset: 0;[^}]*var\(--cork-photo\)[^;]*var\(--cork\);/);
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track-stage::before \{\s*opacity: 0;/);
   assert.match(css, /prefers-contrast: more\), \(forced-colors: active\)[\s\S]*:is\(\.track, \.track-stage\)::before \{\s*display: none;/);
 });

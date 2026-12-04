@@ -90,6 +90,10 @@ const BOARD_SAG = 0.025;
 const PIN_CLOSE = 7;
 const HUB_CLOSE = 10;
 const PIN_TOP = 14;
+// (a pin's picture, public/board/pin-*.webp: its side, in head radii, and
+// its head's centre, of its side; the colours by turn, the hub's apart)
+const PIN_IMG = { size: 8.4, x: 0.221, y: 0.294 };
+const PIN_COLOURS = ["red", "blue", "yellow", "green"];
 // (and Home, your name, drawn larger there, round its centre: map.css)
 const HOME_GROW = 1.7;
 // (how far a rope between two sections bows)
@@ -611,14 +615,24 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       // A string: its shadow, cast down and to the right (the paper's light
       // is from the upper left), the same few px on screen at any scale
       // (wk, the scale it is read at: map.css sizes the line by it), and it
-      const strand = (d: string, wk: number) => [el("path", { class: "board-shade", d, transform: `translate(${2 / wk} ${3.2 / wk})` }), el("path", { class: "board-line", d })];
-      // A pushpin: its small shadow and its flat head, one of four colours
-      // (map.css: --pin), the hub's its own
-      const pinAt = (x: number, y: number, r: number, j: number) =>
-        el("g", { class: "board-pin" }, [
-          el("circle", { class: "pin-cast", cx: x + r * 0.25, cy: y + r * 0.4, r: r * 0.9 }),
+      // reads as thread: its red over a darker core, the twist of its
+      // plies, a glint along its lit side (map.css)
+      const shades = (d: string, wk: number) => [el("path", { class: "board-shade board-shade-soft", d, transform: `translate(${2.6 / wk} ${3.6 / wk})` }), el("path", { class: "board-shade", d, transform: `translate(${1.2 / wk} ${1.8 / wk})` })];
+      const thread = (d: string) => [el("path", { class: "board-line", d }), el("path", { class: "board-twist", d }), el("path", { class: "board-glint", d })];
+      const strand = (d: string, wk: number) => [...shades(d, wk), ...thread(d)];
+      // A pushpin: a photograph of a real one (public/board/pin-*.webp,
+      // rendered: its glossy head lit from the upper left, its shadow cast
+      // down and to the right on whatever it is pinned to), one of four
+      // colours, the hub's its own; its head centred at (x, y), radius r
+      // (PIN_IMG). Under more contrast and forced colours a plain disc
+      // stands in for it (map.css: .pin-head, .pin-hub)
+      const pinAt = (x: number, y: number, r: number, j: number) => {
+        const s = r * PIN_IMG.size;
+        return el("g", { class: "board-pin" }, [
+          el("image", { class: "pin-img", href: `/board/pin-${j ? PIN_COLOURS[j % 4] : "hub"}.webp`, x: x - s * PIN_IMG.x, y: y - s * PIN_IMG.y, width: s, height: s }),
           el("circle", { class: j ? "pin-head" : "pin-hub", cx: x, cy: y, r, ...(j % 4 && { style: `--pin: var(--board-pin-${(j % 4) + 1})` }) }),
         ]);
+      };
       for (const layer of [svg, stage.querySelector<SVGSVGElement>(".map-pins")]) {
         if (!layer) continue;
         Object.assign(layer.style, { left: `${b.x}px`, top: `${b.y}px` });
@@ -838,8 +852,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           s.style.setProperty("--lz", `${2 * (n + 1) + 1}`);
           const mine = ways.filter((w) => w.layer === n + 1);
           s.querySelector("[data-string]")?.replaceChildren(
-            ...mine.map((w) => el("path", { class: "board-shade", d: w.d, transform: `translate(${2 / wk} ${3.2 / wk})` })),
-            ...mine.map((w) => el("g", { class: "rope-link", "data-card": w.i }, [el("path", { class: "rope-hit", d: w.d }), el("path", { class: "board-line", d: w.d })])),
+            ...mine.flatMap((w) => shades(w.d, wk)),
+            ...mine.map((w) => el("g", { class: "rope-link", "data-card": w.i }, [el("path", { class: "rope-hit", d: w.d }), ...thread(w.d)])),
           );
         });
         // On top: the strings' few px round the hub, out from under its
@@ -847,7 +861,7 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         const hr = (HUB_R * 2.4) / wk;
         sheet.querySelector("#board-hub-ring")?.replaceChildren(el("circle", { cx: r0(hub.pin.x), cy: r0(hub.pin.y), r: r0(hr) }));
         sheet.querySelector("[data-string]")?.replaceChildren(
-          el("g", { "clip-path": "url(#board-hub-ring)" }, ways.map((w) => el("path", { class: "board-line", d: w.d }))),
+          el("g", { "clip-path": "url(#board-hub-ring)" }, ways.flatMap((w) => thread(w.d))),
           ...lay.placed.map((q, j) => pinAt(q.pin.x, q.pin.y, (j ? PIN_R : HUB_R) / wk, j)),
         );
       }
