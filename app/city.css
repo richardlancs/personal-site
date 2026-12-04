@@ -114,6 +114,7 @@
   /* The big headings (the name, each section's title): a brush script,
      Oleo Script */
   --font-heading: var(--font-oleo), var(--font-display);
+  --font-hand: var(--font-caveat), var(--font-heading);
 
   /* Motion (docs/ui/ux-motion-principles.md): the only durations and
      curves anything uses. Arrive with --ease-out, travel with

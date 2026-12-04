@@ -12,6 +12,8 @@ import "./motion.css";
 import "./reveal.css";
 import "./city-track.css";
 import "./map.css";
+import "./board.css";
+import "./board-sections.css";
 
 // Headings, station names and the name: Fredoka, a round, bouncy display
 // face with soft terminals: cheerful, a little childlike, still easy to
@@ -49,6 +51,18 @@ const heading = localFont({
   display: "swap",
 });
 
+// The mind map's sticky notes and marks on its whole board: Caveat at its
+// semibold (OFL, text alongside), a hand-written marker, its Latin subset
+// as Google Fonts cuts it (3 December 2026, Richard's choice of a
+// handwriting font). Not preloaded: only the whole board uses it
+const hand = localFont({
+  src: "./fonts/caveat-latin.woff2",
+  weight: "600",
+  variable: "--font-caveat",
+  display: "swap",
+  preload: false,
+});
+
 export const metadata: Metadata = {
   // Makes canonical addresses and share images absolute (sections/registry.ts)
   metadataBase: new URL(siteUrl),
@@ -78,7 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${display.variable} ${text.variable} ${heading.variable}`}
+      className={`${display.variable} ${text.variable} ${heading.variable} ${hand.variable}`}
       // The scripts below set data-paper, data-still and data-track on <html> before React hydrates
       suppressHydrationWarning
     >
