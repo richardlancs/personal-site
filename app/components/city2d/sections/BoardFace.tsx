@@ -1,14 +1,16 @@
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
-import { experience, interests, profile, projects, skillGroups, about, type Project } from "../../../data/portfolio";
+import { about, experience, interests, profile, projects, skillGroups, type Project } from "../../../data/portfolio";
 import { sortNewestFirst } from "../../../lib/experience";
 import { interestPhotos } from "../../../lib/interestPhotos";
+import { section } from "../../../sections/registry";
 
 // What each card shows on the mind map's whole board (board-sections.css):
-// a piece of its section, large enough to read zoomed out, as evidence
-// pinned up. Hidden everywhere else, and from assistive technology (the
-// card's own words stay in the page for it). Every word from the data.
-// `board-mark` is the one thing on each face circled in marker (board.css).
+// evidence pinned up, pictures first and very few words, large enough to
+// read zoomed out. Hidden everywhere else, and from assistive technology
+// (the card's own words stay in the page for it). Every word and picture
+// from the data and public/. `board-mark` is the one thing on each face
+// circled in marker (board.css).
 
 function Face({ kind, children }: { kind: string; children: ReactNode }) {
   return (
@@ -19,8 +21,10 @@ function Face({ kind, children }: { kind: string; children: ReactNode }) {
 }
 
 const school = experience.find((entry) => entry.kind === "education");
+const coverOf = (project: Project) => project.screenshots?.[project.cover ?? 0];
 
-// Home: the subject's sheet, the name large, the programme typed under it
+// Home: the subject's card at the board's centre, the name large, the
+// programme and school typed under it
 export function HomeFace() {
   return (
     <Face kind="home">
@@ -36,31 +40,37 @@ export function HomeFace() {
   );
 }
 
-// About: its first point
+// About: one line, what I'm after (else the first point)
+const wanted = about.flatMap((page) => page.points).find((point) => /internship|co.?op/i.test(point)) ?? about[0].points[0];
+
 export function AboutFace() {
   return (
     <Face kind="about">
-      <span className="board-mark">{about[0].points[0]}</span>
+      <span className="board-mark">{wanted}</span>
     </Face>
   );
 }
 
-// The projects' index: every title
+// The projects' index: the section's name and a contact sheet of every cover
 export function IndexFace() {
   return (
     <Face kind="index">
-      <ol>
-        {projects.map((project, i) => (
-          <li key={project.title} className={i === 0 ? "board-mark" : undefined}>
-            {project.title}
-          </li>
-        ))}
-      </ol>
+      <span className="board-hand board-mark">{section("projects").title}</span>
+      <span className="board-sheet">
+        {projects.map((project) => {
+          const cover = coverOf(project);
+          return cover ? (
+            <span key={project.title} className="board-thumb">
+              <Image src={cover.src} alt="" fill sizes="5rem" loading="lazy" />
+            </span>
+          ) : null;
+        })}
+      </span>
     </Face>
   );
 }
 
-// Skills: the first group (the languages) and its tools, typed
+// Skills: the first group (the languages), on graph paper
 export function SkillsFace() {
   const group = skillGroups[0];
   return (
@@ -71,9 +81,9 @@ export function SkillsFace() {
   );
 }
 
-// A project: its cover as a photo print, its title written under it
+// A project: its cover as a large photo print, its title written under it
 export function ProjectFace({ project }: { project: Project }) {
-  const cover = project.screenshots?.[project.cover ?? 0];
+  const cover = coverOf(project);
   return (
     <Face kind="print">
       {cover && (
@@ -82,7 +92,7 @@ export function ProjectFace({ project }: { project: Project }) {
           alt=""
           width={cover.width}
           height={cover.height}
-          sizes="16rem"
+          sizes="24rem"
           loading="lazy"
           data-tall={cover.height > cover.width ? "" : undefined}
         />
@@ -106,20 +116,19 @@ export function ExperienceFace() {
   );
 }
 
-// Interests: the first photo of each of the first three, loose polaroids
-const tilts = ["-7deg", "4deg", "-2deg"];
+// Interests: the first photo of each, loose polaroids in a heap
+const tilts = [-7, 5, -3, 6, -5, 3];
 
 export function InterestsFace() {
   const shots = interests
     .map((interest) => ({ name: interest.name, photo: interestPhotos(interest.scene, interest.name, interest.captions)[0] }))
-    .filter((shot) => shot.photo)
-    .slice(0, 3);
+    .filter((shot) => shot.photo);
   return (
     <Face kind="loose">
       {shots.map((shot, i) => (
-        <span key={shot.name} className="board-polaroid" style={{ "--tilt": tilts[i] } as CSSProperties}>
+        <span key={shot.name} className="board-polaroid" style={{ "--turn": `${tilts[i % tilts.length]}deg` } as CSSProperties}>
           <span className="board-photo">
-            <Image src={shot.photo.src} alt="" fill sizes="10rem" loading="lazy" unoptimized={shot.photo.src.endsWith(".svg")} />
+            <Image src={shot.photo.src} alt="" fill sizes="12rem" loading="lazy" unoptimized={shot.photo.src.endsWith(".svg")} />
           </span>
           <span className={`board-hand${i === 0 ? " board-mark" : ""}`}>{shot.name}</span>
         </span>

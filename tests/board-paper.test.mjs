@@ -23,17 +23,37 @@ const contrast = (a, b) => {
   return (l1 + 0.05) / (l2 + 0.05);
 };
 
-test("every paper has its three note colours, each 4.5:1 or better with the note's ink", () => {
+test("every paper has its four note colours, each 4.5:1 or better with the note's ink", () => {
   for (const paper of ["cream", "charcoal"]) {
     const body = block(paper);
     const ink = hex(body, "--note-ink");
     assert.ok(ink, `${paper}: --note-ink`);
-    for (const n of [1, 2, 3]) {
+    for (const n of [1, 2, 3, 4]) {
       const note = hex(body, `--note-${n}`);
       assert.ok(note, `${paper}: --note-${n}`);
       assert.ok(contrast(note, ink) >= 4.5, `${paper}: --note-${n} ${contrast(note, ink).toFixed(2)}:1`);
     }
   }
+});
+
+test("light paper cards on cork in both papers, dark ink on them at 4.5:1 or better", () => {
+  for (const paper of ["cream", "charcoal"]) {
+    const body = block(paper);
+    for (const t of ["--cork", "--cork-dark", "--cork-light", "--frame-hi", "--frame-lo", "--board-string", "--board-pin", "--board-pin-2", "--board-pin-3", "--board-pin-4"]) assert.ok(hex(body, t), `${paper}: ${t}`);
+    for (const ground of ["--card", "--tone"]) {
+      for (const ink of ["--board-ink", "--board-muted"]) {
+        const c = contrast(hex(body, ground), hex(body, ink));
+        assert.ok(c >= 4.5, `${paper}: ${ink} on ${ground} ${c.toFixed(2)}:1`);
+      }
+      // the cards stand out from the cork: light paper, never a dark sheet
+      assert.ok(luminance(hex(body, ground)) > 0.6, `${paper}: ${ground} is light paper`);
+    }
+    assert.ok(contrast(hex(body, "--card"), hex(body, "--cork")) >= 2, `${paper}: the cards stand off the cork`);
+    // the string reads on the white paper it crosses
+    assert.ok(contrast(hex(body, "--board-string"), hex(body, "--card")) >= 3, `${paper}: the string on a card`);
+  }
+  // inside a card the page's ink tokens point at the board's own
+  for (const t of ["--text: var(--board-ink)", "--muted: var(--board-muted)", "--panel: var(--card)"]) assert.ok(css.includes(t), t);
 });
 
 test("colours only from tokens: no hex or rgb() past the paper blocks", () => {
@@ -57,7 +77,10 @@ test("each section's own paper; nothing that sizes a card uses the board's scale
   assert.match(css, /border-radius: 0;/, "square corners");
 });
 
-test("the ground is drawn from the board's own measure, only on the whole board", () => {
+test("the ground is cork drawn in code from the board's own measure, framed, only on the whole board", () => {
+  assert.match(css, /--cork-grain: url\("data:image\/svg\+xml,[^"]*feTurbulence[^"]*seed='\d+'/);
+  assert.match(css, /var\(--cork-grain\)[^;]*var\(--cork\);/);
+  assert.match(css, /border-image: linear-gradient\([^;]*var\(--frame-hi\)/);
   for (const v of ["--board-x", "--board-y", "--board-w", "--board-h"]) assert.match(css, new RegExp(`var\\(${v}, -?\\d+px\\)`), `${v}, with a fallback`);
   assert.match(css, /:root\[data-map\]\[data-overview\] \.track::before \{\s*opacity: 1;/);
 });
@@ -70,7 +93,7 @@ test("the sticky note: its number and a few words, in the hand, every section bu
   const notes = [...metadata.matchAll(/note: "([^"]*)"/g)].map((m) => m[1]);
   assert.equal(notes.length, 6);
   for (const n of notes) assert.ok(n.split(/\s+/).length <= 5, `a few words: ${n}`);
-  assert.match(css, /\.map-gist \{[^}]*font: 600 [^;]*var\(--font-hand\);/);
+  assert.match(css, /\.map-gist \{[^}]*font: 700 [^;]*var\(--font-hand\);/);
 });
 
 test("pinning up moves only by transform and opacity, on the motion tokens, never in still view or loops", () => {

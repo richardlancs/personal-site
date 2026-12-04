@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { pageSections, type SectionId } from "../../sections/registry";
 import { focusPanel, panelOf } from "./jump";
 import MapString from "./MapString";
-import { arcTable, boardAngle, bounds, packLayout, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, ply, pointAt, ringAngle, ringLayout, type Box, type Pt } from "./mapMath";
+import { arcTable, boardAngle, boardLayout, bounds, branch as limbTo, camera, fanLayout, fitScale, mapFits, pathD, ply, pointAt, ringAngle, ringLayout, type Box, type Piece, type Pt, type Rect } from "./mapMath";
 import { glideEase, glideMs, glideOn, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits } from "./trackMath";
 
 // The horizontal journey (city-track.css): the six stations side by side,
@@ -70,11 +70,17 @@ const RING_GAP = 720;
 // (the projects hang small off Projects, and read at their own size when the camera goes out to one)
 const TWIG_SCALE = 0.5;
 const FAN_GAP = 40;
-// (the whole board: the cards packed close, so it reads large: this far
-// apart on the screen, clear of each other's notes; the projects leaning
-// out round Projects this many degrees apart; the pins, in screen px; a
-// string's sag, of its length)
-const BOARD_GAP = 8;
+// (the whole board: the cards crowded round your name, overlapping, so it
+// reads large; kept clear round a pin and a note, in screen px, for the
+// cards' tilts; a note's corner, of its card, as large as one may grow; a
+// card of words' margin, of its size, the one part of it that may go under;
+// the projects leaning out round Projects this many degrees apart; the
+// pins, in screen px; a string's sag, of its length)
+const BOARD_PAD = 10;
+const PIN_KEEP = 18;
+const NOTE_W = 0.3;
+const NOTE_H = 0.35;
+const WORD_MARGIN = 0.06;
 const BOARD_SPREAD = 46;
 const PIN_R = 6.5;
 const HUB_R = 10;
@@ -138,6 +144,8 @@ export default function CityTrack({ children }: { children: ReactNode }) {
     let poly: Pt[] = [];
     let table: number[] = [];
     let whole = { p: { x: 0, y: 0 }, k: 1 };
+    // (the whole board's cards, your name first: its strings' data-card)
+    let boardCards: HTMLElement[] = [];
     let view: { p: Pt; k: number } | null = null;
     let zoomRaf = 0;
     let opening = false;
@@ -678,68 +686,120 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         svg.querySelector('[data-string="branches"]')?.replaceChildren(...shapes);
       }
 
-      // The whole board: the cards pinned up close in a loose cluster, as
-      // they are there (board faces: CityTrack reads them with
-      // data-overview on), filling the screen between the bar and the metro
-      // map. Their faces are sized by the board's scale (--wk) and the scale
-      // by their sizes, so it is read again until the two agree.
+      // The whole board, a detective's: your name the big piece in the
+      // middle of the board and of the screen (between the bar and the
+      // metro map), and every other card pinned on round it, crowded,
+      // each tucked under the ones nearer the middle with its pin and its
+      // note showing (boardLayout). Read as they are there (board faces:
+      // data-overview on), at the scale they'll be shown at (--wk: the
+      // notes and pins are sized by it), so it is read again until the
+      // two agree.
       const L = 24;
       const T = parseFloat(getComputedStyle(html).getPropertyValue("--bar-h") || "64") + 16;
       const B = Math.max(T + 160, (document.querySelector(".progress-line")?.getBoundingClientRect().top || vh - 90) - 16);
+      const all = [...showing, ...cards];
+      // (a part of a card by its offsets, as inStop)
+      const within = (e: HTMLElement, root: HTMLElement) => {
+        let x = 0;
+        let y = 0;
+        for (let o: HTMLElement | null = e; o && o !== root; o = o.offsetParent as HTMLElement | null) {
+          x += o.offsetLeft;
+          y += o.offsetTop;
+        }
+        return { x, y, ...size(e) };
+      };
       const board = (k0: number) => {
-        // (a station's box takes in what spills from its card, Projects' its own: its projects are apart)
-        const r = as(true, () => ({ boxes: stops.map((e, k) => (k === pi ? size(e) : { w: Math.max(e.offsetWidth, e.scrollWidth), h: Math.max(e.offsetHeight, e.scrollHeight) })), cards: [...showing, ...cards].map((p) => {
-          const cs = getComputedStyle(p);
-          const [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
-          return { ...inStop(p), ox, oy, tilt: parseFloat(cs.getPropertyValue("--tilt")) || 0 };
-        }) }));
-        const gap = BOARD_GAP / k0;
+        track.style.setProperty("--wk", `${k0}`);
+        const r = as(true, () => ({
+          boxes: stops.map(size),
+          cards: all.map((p) => {
+            const cs = getComputedStyle(p);
+            const [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
+            const note = [...p.querySelectorAll<HTMLElement>(".map-gist")].find((g) => g.closest(".panel") === p);
+            return { ...inStop(p), ox, oy, tilt: parseFloat(cs.getPropertyValue("--tilt")) || 0, note: note && within(note, p), words: !branchy(p) && !p.querySelector(".board-face img") };
+          }),
+        }));
         const aspect = (vw - 2 * L) / (B - T);
-        // Packed close (packLayout): the stations round the name, Home
-        // grown; the projects round Projects, each on its twig, before the
-        // stations after it take the room
-        const n = cards.length;
-        const tw = r.cards.slice(showing.length).map(twig);
-        const order = [...r.boxes.slice(0, pi + 1).map((b, k) => (k ? b : { w: b.w * HOME_GROW, h: b.h * HOME_GROW })), ...tw, ...r.boxes.slice(pi + 1)];
-        const packed = packLayout(
-          order,
-          order.map((_, j) => (j > pi && j <= pi + n ? pi : 0)),
-          order.map((_, j) => (j <= pi ? boardAngle(j, m) : j <= pi + n ? boardAngle(pi, m) + (j - pi - (n + 1) / 2) * BOARD_SPREAD : boardAngle(j - n, m))),
-          gap,
-          aspect,
-        );
-        const at0 = [{ x: -r.boxes[0].w / 2, y: -r.boxes[0].h / 2 }, ...packed.slice(1, pi + 1), ...packed.slice(pi + n + 1)];
-        const twigs0 = tw.map((b, j) => ({ ...packed[pi + 1 + j], ...b }));
-        // Laid out drawn apart from the name, across by fx and down by fy
-        // (each by its centre: never in, so nothing comes to overlap
-        // more), and each card's place as drawn (its turn round its
-        // origin, its scale; Home's station grown round its centre), its pin
-        const lay = (fx = 1, fy = 1) => {
-          const out = (q: Pt, b: Box) => ({ x: q.x + (q.x + b.w / 2) * (fx - 1), y: q.y + (q.y + b.h / 2) * (fy - 1) });
-          const tl = at0.map((q, k) => (k ? out(q, r.boxes[k]) : q));
-          const twigs = twigs0.map((q) => out(q, q));
-          const placed = r.cards.map((c, j) => {
-            const t = twigs[j - showing.length];
-            const s = t ? TWIG_SCALE : c.k === 0 ? HOME_GROW : 1;
-            const at = t ? { x: t.x - c.ox * (1 - s), y: t.y - c.oy * (1 - s) } : { x: tl[c.k].x + c.x, y: tl[c.k].y + c.y };
-            let mx = new DOMMatrix();
-            if (s === HOME_GROW) mx = mx.scale(s);
-            mx = mx.translate(at.x + c.ox, at.y + c.oy).rotate(c.tilt);
-            if (t) mx = mx.scale(s);
-            mx = mx.translate(-c.ox, -c.oy);
-            const corners = [0, 1, 2, 3].map((n) => mx.transformPoint({ x: (n & 1) * c.w, y: (n >> 1) * c.h }));
-            return { c, at, mx, corners, pin: mx.transformPoint({ x: c.w / 2, y: PIN_IN / k0 / s }) };
-          });
-          const box = bounds(placed.flatMap((q) => q.corners.map(({ x, y }) => ({ x, y, w: 0, h: 0 }))), 0);
-          return { tl, placed, box };
+        // What nothing may cover on a card (its own px, from its
+        // top-left): its pin, and its note (as it stands, and the corner
+        // it's stuck over, as large as a note may grow), each with a
+        // margin for the cards' tilts
+        const pad = BOARD_PAD / k0;
+        const keep = (c: (typeof r.cards)[number], s: number): Rect[] => {
+          const out: Rect[] = [{ x: c.w * s / 2 - PIN_KEEP / k0, y: -pad, w: (2 * PIN_KEEP) / k0, h: (PIN_IN + PIN_KEEP) / k0 }];
+          const g = c.note;
+          if (g) {
+            const right = g.x + g.w / 2 > c.w / 2;
+            const nw = c.w * NOTE_W;
+            const nh = c.h * NOTE_H;
+            const x0 = Math.min(g.x, right ? c.w - nw : 0);
+            const y0 = Math.min(g.y, c.h - nh);
+            const x1 = Math.max(g.x + g.w, right ? c.w : nw);
+            const y1 = Math.max(g.y + g.h, c.h);
+            out.push({ x: (x0 - pad) * s, y: (y0 - pad) * s, w: (x1 - x0 + 2 * pad) * s, h: (y1 - y0 + 2 * pad) * s });
+          }
+          // (a card of words, kept whole but for its margin: only a picture goes under another)
+          if (c.words) {
+            const e = Math.min(c.w, c.h) * WORD_MARGIN;
+            out.push({ x: e * s, y: e * s, w: (c.w - 2 * e) * s, h: (c.h - 2 * e) * s });
+          }
+          return out;
         };
-        // ...as far apart as it takes to fill the screen's shape
-        let out = lay();
-        const f = aspect / (out.box.w / out.box.h);
-        if (f > 0 && f < 9) out = lay(Math.max(f, 1), Math.max(1 / f, 1));
-        const { box } = out;
-        const k = fitScale(box, vw - 2 * L, B - T);
-        return { ...out, k, p: { x: box.x + box.w / 2, y: box.y + box.h / 2 + (vh - T - B) / (2 * k) } };
+        // Home, grown round its station's centre (on the board's origin)
+        const hc = r.cards[0];
+        const [W, H] = [r.boxes[0].w, r.boxes[0].h];
+        const homeRect = { x: (hc.x - W / 2) * HOME_GROW, y: (hc.y - H / 2) * HOME_GROW, w: hc.w * HOME_GROW, h: hc.h * HOME_GROW };
+        // The pieces round it: each section's card(s) (Projects: its index
+        // and Skills, one piece) and each project at half size. Pinned
+        // the largest first, the small filling in; the cards of words over
+        // the pictures, the smaller over the larger, and the projects just
+        // under their index (a station is one layer: CityTrack's --sz)
+        const pieces: (Piece & { k: number; off: Pt })[] = [];
+        for (let k = 1; k < stops.length; k++) {
+          const mine = r.cards.filter((c, j) => j < showing.length && c.k === k);
+          if (!mine.length) continue;
+          const u = bounds(mine, 0);
+          pieces.push({ w: u.w, h: u.h, k, off: u, z: -u.w * u.h - (mine.every((c) => c.words) ? 0 : 1e15), prefer: boardAngle(k, m), keep: mine.flatMap((c) => keep(c, 1).map((q) => ({ ...q, x: q.x + c.x - u.x, y: q.y + c.y - u.y }))) });
+        }
+        const zp = pieces.find((u) => u.k === pi)?.z ?? 0;
+        r.cards.slice(showing.length).forEach((c, j) => {
+          const t = twig(c);
+          pieces.push({ ...t, k: -1 - j, off: { x: 0, y: 0 }, z: zp - 1 - j, prefer: boardAngle(pi, m) + (j - (cards.length - 1) / 2) * BOARD_SPREAD, keep: keep(c, TWIG_SCALE) });
+        });
+        pieces.sort((a, b) => b.w * b.h - a.w * a.h);
+        const at1 = boardLayout(homeRect, pieces, aspect);
+        // (each station's layer: your name's the top)
+        const zs = stops.map((_, k) => pieces.find((u) => u.k === k)?.z ?? -Infinity);
+        const sz = zs.map((z, k) => (k ? 1 + zs.filter((y, j) => j && y < z).length : stops.length));
+        const tl: Pt[] = stops.map((_, k) => (k ? at[k] : { x: -W / 2, y: -H / 2 }));
+        const twigs: Rect[] = [];
+        pieces.forEach((u, j) => {
+          if (u.k > 0) tl[u.k] = { x: at1[j].x - u.off.x, y: at1[j].y - u.off.y };
+          else twigs[-1 - u.k] = { ...at1[j], w: u.w, h: u.h };
+        });
+        // Each card's place as drawn (its turn round its origin, its scale;
+        // Home's station grown round its centre), its pin, its note
+        const placed = r.cards.map((c, j) => {
+          const t = twigs[j - showing.length];
+          const s = t ? TWIG_SCALE : c.k === 0 ? HOME_GROW : 1;
+          const at = t ? { x: t.x - c.ox * (1 - s), y: t.y - c.oy * (1 - s) } : { x: tl[c.k].x + c.x, y: tl[c.k].y + c.y };
+          let mx = new DOMMatrix();
+          if (s === HOME_GROW) mx = mx.scale(s);
+          mx = mx.translate(at.x + c.ox, at.y + c.oy).rotate(c.tilt);
+          if (t) mx = mx.scale(s);
+          mx = mx.translate(-c.ox, -c.oy);
+          const g = c.note;
+          const corners = [0, 1, 2, 3].flatMap((n) => [mx.transformPoint({ x: (n & 1) * c.w, y: (n >> 1) * c.h }), ...(g ? [mx.transformPoint({ x: g.x + (n & 1) * g.w, y: g.y + (n >> 1) * g.h })] : [])]);
+          return { c, at, mx, corners, pin: mx.transformPoint({ x: c.w / 2, y: PIN_IN / k0 / s }) };
+        });
+        const box = bounds(placed.flatMap((q) => q.corners.map(({ x, y }) => ({ x, y, w: 0, h: 0 }))), 0);
+        // The camera on your name's centre, as close as lets the farthest
+        // card on each side in
+        const c = { x: homeRect.x + homeRect.w / 2, y: homeRect.y + homeRect.h / 2 };
+        const rx = Math.max(c.x - box.x, box.x + box.w - c.x);
+        const ry = Math.max(c.y - box.y, box.y + box.h - c.y);
+        const k = fitScale({ x: 0, y: 0, w: 2 * rx, h: 2 * ry }, vw - 2 * L, B - T);
+        return { tl, placed, box, k, p: { x: c.x, y: c.y + (vh - T - B) / (2 * k) }, sz };
       };
       // (the faces' sizes are their own, not the scale's: read once at a
       // guess, once at the scale that gives, the camera's and --wk the same)
@@ -752,12 +812,15 @@ export default function CityTrack({ children }: { children: ReactNode }) {
         s.style.setProperty("--by", `${at[k].y}px`);
         s.style.setProperty("--wx", `${lay.tl[k].x - at[k].x}px`);
         s.style.setProperty("--wy", `${lay.tl[k].y - at[k].y}px`);
+        s.style.setProperty("--sz", `${lay.sz[k]}`);
       });
       const { box } = lay;
       for (const [v, n] of [["x", box.x], ["y", box.y], ["w", box.w], ["h", box.h]] as const) track.style.setProperty(`--board-${v}`, `${Math.round(n)}px`);
-      const pin = new Map(lay.placed.map((q, j) => [[...showing, ...cards][j], q] as const));
+      const pin = new Map(lay.placed.map((q, j) => [all[j], q] as const));
+      boardCards = all;
       cards.forEach((c, j) => {
         const q = lay.placed[showing.length + j];
+        c.style.setProperty("--wz", `${-1 - j}`);
         c.style.setProperty("--wpx", `${q.at.x - lay.tl[pi].x}px`);
         c.style.setProperty("--wpy", `${q.at.y - lay.tl[pi].y}px`);
       });
@@ -776,14 +839,11 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           return e;
         };
         const card = (fill?: string) => lay.placed.map((q) => el("rect", { width: q.c.w, height: q.c.h, transform: `${q.mx}`, ...(fill && { fill }) }));
-        sheet.querySelector("clipPath")?.replaceChildren(...card());
-        sheet.querySelector("mask")?.replaceChildren(el("rect", { x: v.x, y: v.y, width: v.w, height: v.h, fill: "white" }), ...card("black"));
-        // The strings, pin to pin: each way (clickable, as close up), the
-        // Projects index on to Skills, and a twig of it out to each project
-        const index = showing.find((p) => stopOf(p) === pi);
-        const ways: [HTMLElement, HTMLElement, number?][] = ropes.map((r, i) => [r.pa, r.pb, i]);
-        showing.forEach((p, j) => j && stopOf(p) === stopOf(showing[j - 1]) && ways.push([showing[j - 1], p]));
-        if (index) for (const c of cards) ways.push([index, c]);
+        sheet.querySelector("#board-on-cards")?.replaceChildren(...card());
+        sheet.querySelector("#board-off-cards")?.replaceChildren(el("rect", { x: v.x, y: v.y, width: v.w, height: v.h, fill: "white" }), ...card("black"));
+        // The strings: one from your name's pin, the hub, out to every
+        // other card's, each a way to its card (a click goes to it)
+        const ways = all.slice(1).map((z, j) => [all[0], z, j + 1] as const);
         const r0 = (n: number) => Math.round(n);
         // taut, a slight sag (gravity's: down the board) at its middle
         const d = ways.map(([a, z]) => {
@@ -799,18 +859,32 @@ export default function CityTrack({ children }: { children: ReactNode }) {
           const { x, y } = q.pin;
           return el("g", { class: "board-pin" }, [
             el("circle", { class: "pin-cast", cx: x + r * 0.45, cy: y + r * 0.7, r: r * 0.95 }),
-            el("circle", { class: hub ? "pin-hub" : "pin-head", cx: x, cy: y, r }),
+            el("circle", { class: hub ? "pin-hub" : "pin-head", cx: x, cy: y, r, ...(!hub && j % 4 && { style: `--pin-fill: url(#board-pin-${(j % 4) + 1})` }) }),
           ]);
         };
-        sheet.querySelector("[data-string]")?.replaceChildren(
-          shade("clip-path", "board-on-cards", 3),
-          shade("mask", "board-off-cards", 1.6),
-          ...ways.map(([, z, i], j) => {
-            const line = el("path", { class: "board-line", d: d[j] });
-            // (a few tied: wound once round the pin they end at)
-            const tie = j % 3 === 1 ? [el("circle", { class: "board-tie", cx: pin.get(z)!.pin.x, cy: pin.get(z)!.pin.y, r: (z === showing[0] ? HUB_R : PIN_R) * 1.35 / wk })] : [];
-            return i === undefined ? el("g", {}, [line, ...tie]) : el("g", { class: "rope-link", "data-rope": i }, [el("path", { class: "rope-hit", d: d[j] }), line, ...tie]);
+        // The string passes under your name's card, out from the hub (the
+        // board less that card, the hub's ring kept: nonzero, the card
+        // wound the other way round)
+        const hub = lay.placed[0];
+        const hr = (HUB_R * 2.4) / wk;
+        const loop = (pts: Pt[]) => `M ${pts.map((q) => `${r0(q.x)} ${r0(q.y)}`).join(" L ")} Z`;
+        const homeHole = [0, 2, 3, 1].map((n) => hub.mx.transformPoint({ x: (n & 1) * hub.c.w, y: (n >> 1) * hub.c.h }));
+        sheet.querySelector("#board-off-home")?.replaceChildren(
+          el("path", {
+            d: `${loop([{ x: v.x, y: v.y }, { x: v.x + v.w, y: v.y }, { x: v.x + v.w, y: v.y + v.h }, { x: v.x, y: v.y + v.h }])} ${loop(homeHole)} M ${r0(hub.pin.x - hr)} ${r0(hub.pin.y)} a ${r0(hr)} ${r0(hr)} 0 1 1 ${r0(2 * hr)} 0 a ${r0(hr)} ${r0(hr)} 0 1 1 ${r0(-2 * hr)} 0 Z`,
           }),
+        );
+        sheet.querySelector("[data-string]")?.replaceChildren(
+          el("g", { "clip-path": "url(#board-off-home)" }, [
+            shade("clip-path", "board-on-cards", 3),
+            shade("mask", "board-off-cards", 1.6),
+            ...ways.map(([, z, i], j) => {
+              const line = el("path", { class: "board-line", d: d[j] });
+              // (a few tied: wound once round the pin they end at)
+              const tie = j % 3 === 1 ? [el("circle", { class: "board-tie", cx: pin.get(z)!.pin.x, cy: pin.get(z)!.pin.y, r: (PIN_R * 1.35) / wk })] : [];
+              return el("g", { class: "rope-link", "data-card": i }, [el("path", { class: "rope-hit", d: d[j] }), line, ...tie]);
+            }),
+          ]),
           ...lay.placed.map(head),
         );
       }
@@ -977,14 +1051,16 @@ export default function CityTrack({ children }: { children: ReactNode }) {
       const rope = t.closest?.("[data-rope]");
       if (rope) return travelRope(Number(rope.getAttribute("data-rope")));
       const a = t.closest?.("a[href]") as HTMLAnchorElement | null;
-      // On the whole board, a card (not a link or a key in it) zooms in to it
+      // On the whole board, a card (not a link or a key in it), or the
+      // string to it, zooms in to it
       if (wide()) {
-        const card = t.closest?.(".track .panel") as HTMLElement | null;
+        const pinned = t.closest?.("[data-card]");
+        const card = (pinned ? boardCards[Number(pinned.getAttribute("data-card"))] : t.closest?.(".track .panel")) as HTMLElement | null;
         const q = card && places.find((p) => p.panel === card);
         if (!a) {
           // (a project, off the scroll: out to its own card, at its own size)
-          if (card && branchy(card) && !t.closest?.("button, summary, label, input")) return toBranch(card);
-          if (q && !t.closest?.("button, summary, label, input")) {
+          if (card && branchy(card) && (pinned || !t.closest?.("button, summary, label, input"))) return toBranch(card);
+          if (q && (pinned || !t.closest?.("button, summary, label, input"))) {
             glide(q.x, true);
             overview(false);
           }

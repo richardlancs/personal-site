@@ -1,13 +1,13 @@
 /* ---------- What each card shows on the whole board ----------
    Each section's board face (<html data-map data-overview>; sections/
-   BoardFace.tsx): a piece of the section itself, readable zoomed out.
+   BoardFace.tsx): pictures first, very few words, readable zoomed out.
    Its sizes are in --u, the board's text size, from the screen's size
    alone (never the board's scale, --wk, which is fitted to the cards: a
    size from it would grow the cards it shrinks), twice that on a
    project's half-size card. The card's own words stay for assistive technology,
    out of sight; only the face, its sticky note (.map-gist) and the
-   index's clip and note show. Each face leaves its top 2.5em clear for
-   the pin and a strip along its foot for the note. */
+   index's clip and note show. Each face leaves its top clear for the pin
+   and, where it has words, a strip along its foot for the note. */
 
 .board-face {
   display: none;
@@ -38,20 +38,20 @@
   }
 
   /* Every word at 1.7 --u at the least (12px on screen down to 1024
-     wide): one or two large lines a card */
+     wide): a line or two a card; the pictures carry the rest */
   :root[data-map][data-overview] .track .board-face {
     display: grid;
     align-content: start;
     gap: 0.3em;
-    width: 7.5em;
-    padding: 1.5em 0.6em 2.4em;
+    width: 6.5em;
+    padding: 1.6em 0.6em 4.2em;
     font: 400 calc(1.7 * var(--u)) / 1.2 var(--font-text);
     color: var(--text);
     overflow-wrap: anywhere;
     pointer-events: none;
   }
 
-  .board-face :is(.board-role, .board-label, li) {
+  .board-face :is(.board-role, .board-label) {
     font-family: var(--font-display);
     font-weight: 600;
   }
@@ -59,7 +59,6 @@
   .board-label {
     display: block;
     width: fit-content;
-    color: var(--muted);
   }
 
   .board-typed {
@@ -67,20 +66,22 @@
   }
 
   .board-hand {
-    font: 600 1.15em/1.05 var(--font-hand);
+    justify-self: center;
+    font: 700 1.25em/1.05 var(--font-hand);
     text-align: center;
   }
 
-  /* Home: the subject's sheet (drawn 1.7 times on the board, so its own
+  /* Home: the subject's card (drawn 1.7 times on the board, so its own
      words at --u) */
   :root[data-map][data-overview] .track .board-home {
     justify-items: start;
     width: auto;
+    padding: 2em 1.4em 1.6em;
     font-size: var(--u);
   }
 
   .board-name {
-    font: 700 2.2em/1.1 var(--font-heading);
+    font: 700 2.6em/1.1 var(--font-heading);
     white-space: nowrap;
   }
 
@@ -89,37 +90,67 @@
     border-top: 1px solid var(--line);
   }
 
-  .board-index li {
-    padding: 0.1em 0;
-    border-bottom: 1px solid var(--line);
+  :root[data-map][data-overview] .track .board-about {
+    width: 8em;
+  }
+
+  /* The index: its name over a contact sheet of every cover */
+  :root[data-map][data-overview] .track .board-index {
+    width: 9em;
+    gap: 0.4em;
+  }
+
+  .board-sheet {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.2em;
+  }
+
+  .board-thumb {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--line);
+  }
+
+  .board-thumb img {
+    object-fit: cover;
+    object-position: top;
   }
 
   :root[data-map][data-overview] .track .board-skills {
-    width: 8.5em;
+    width: 7.5em;
   }
 
-  /* A project: a photo print, its title written under it */
+  /* A project: a photo print, big or small, its title written under it */
   :root[data-map][data-overview] .track .board-print {
     justify-items: center;
+    width: 10em;
+    padding: 0.9em 0.7em 0.5em;
+  }
+
+  :root[data-map][data-overview] .track .project:nth-child(3n) .board-print {
+    width: 7.5em;
+  }
+
+  :root[data-map][data-overview] .track .project:nth-child(3n + 1) .board-print {
+    width: 12em;
   }
 
   .board-print img {
     width: 100%;
     height: auto;
-    padding: 0.3em;
-    border: 1px solid var(--line);
-    background: var(--panel);
-    box-shadow: 0 0.2em 0.4em -0.2em color-mix(in srgb, var(--shadow) 45%, transparent);
+    box-shadow: 0 0 0 1px var(--line);
   }
 
   .board-print img[data-tall] {
-    width: 55%;
+    width: 60%;
   }
 
   /* Background: three slips down a line, joined by short drawn lines */
   :root[data-map][data-overview] .track .board-slips {
     gap: 0.6em;
-    width: 8.5em;
+    width: 9.5em;
   }
 
   .board-slip {
@@ -145,39 +176,32 @@
     border-left: 0.1em dashed var(--accent-2);
   }
 
-  /* Interests: loose polaroids, spilling past the card */
-  :root[data-map][data-overview] .track #interests .panel {
-    overflow: visible;
-  }
-
+  /* Interests: loose polaroids in a heap, spilling past the card */
   :root[data-map][data-overview] .track .board-loose {
-    grid-template-columns: repeat(3, 4.6em);
+    grid-template-columns: repeat(3, 5.4em);
     width: auto;
-    gap: 0;
-    padding-inline: 0;
+    gap: 0.2em 0;
+    padding: 1.4em 1em 3.2em;
   }
 
   .board-polaroid {
     display: grid;
     gap: 0.2em;
-    margin: 0 -0.45em;
-    padding: 0.25em 0.25em 0.3em;
-    border: 1px solid var(--line);
+    margin: 0 -0.4em;
+    padding: 0.3em 0.3em 0.35em;
     background: var(--panel);
-    rotate: var(--tilt);
-    box-shadow: 0 0.2em 0.4em -0.2em color-mix(in srgb, var(--shadow) 45%, transparent);
+    rotate: var(--turn);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 0.15em 0.35em -0.1em color-mix(in srgb, var(--shadow) 50%, transparent);
   }
 
-  .board-polaroid:nth-child(2) {
-    translate: 0 0.75em;
+  .board-polaroid:nth-child(even) {
+    translate: 0 0.6em;
   }
 
-  .board-polaroid:first-child {
-    translate: -0.9em -0.3em;
-  }
-
-  .board-polaroid:last-child {
-    translate: 1em 0.15em;
+  .board-polaroid:nth-child(n + 4) {
+    translate: 2.7em -0.5em;
   }
 
   .board-photo {
@@ -193,5 +217,6 @@
   /* Contact: a business card */
   :root[data-map][data-overview] .track .board-card {
     width: auto;
+    padding-bottom: 5.5em;
   }
 }

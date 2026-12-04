@@ -46,3 +46,10 @@ test("shown only on the whole board, the card's own words kept for assistive tec
   assert.doesNotMatch(css, /--u:[^;]*--wk/, "never from the board's scale: it would grow the cards it shrinks");
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(/i, "colours from the tokens");
 });
+
+test("pictures first: every project a print of its cover, the index a contact sheet, every interest a polaroid", () => {
+  const body = (name) => faces.split(`export function ${name}(`)[1].split("export function ")[0];
+  for (const face of ["ProjectFace", "IndexFace", "InterestsFace"]) assert.match(body(face), /<Image\s/, `${face} shows pictures`);
+  assert.match(body("IndexFace"), /projects\.map\(/, "every project's cover on the index");
+  assert.doesNotMatch(faces, /\.slice\(0, \d\)/, "no interest or project left out");
+});

@@ -73,46 +73,103 @@ export function ringAngle(i: number, m: number): number {
 }
 
 /**
- * The whole board: boxes pinned up close, as a hand fills a board. Box 0
- * centred on (0,0); each after it, in order, tried in every direction (10
- * degrees apart) out from the box it hangs off (`anchor`, one placed
- * before it), walked out until it is `gap` clear of every box placed (a
- * negative gap lets it overlap by that much), and put where it keeps the
- * board's extent least (its width over `wide`, the screen's width to
- * height, or its height, whichever is more), leaning to its own direction
- * (`prefer`, degrees, 90 the top) and to staying near. Each box's top-left.
+ * A card for the whole board: its size; the parts of it nothing may cover
+ * (its pin, its note: `keep`, from its top-left); how high it is pinned
+ * (`z`: over every piece lower, under every piece higher) and the way it
+ * leans (`prefer`, degrees, 90 the top)
  */
-export function packLayout(boxes: Box[], anchor: number[], prefer: number[], gap: number, wide: number): Pt[] {
-  if (boxes.length === 0) return [];
-  const placed: Rect[] = [{ x: -boxes[0].w / 2, y: -boxes[0].h / 2, ...boxes[0] }];
-  for (let i = 1; i < boxes.length; i++) {
-    const { w, h } = boxes[i];
-    const p = placed[anchor[i]];
-    const step = Math.max(1, Math.min(w, h) / 40);
-    let best = placed[0];
-    let score = Infinity;
-    for (let deg = 0; deg < 360; deg += 10) {
-      const a = (deg * Math.PI) / 180;
-      let t = 0;
-      let r: Rect = { x: p.x + (p.w - w) / 2, y: p.y + (p.h - h) / 2, w, h };
-      while (placed.some((q) => !apart(q, r, gap))) {
-        t += step;
-        r = { x: p.x + (p.w - w) / 2 + Math.cos(a) * t, y: p.y + (p.h - h) / 2 - Math.sin(a) * t, w, h };
+export type Piece = Box & { keep: Rect[]; z: number; prefer: number };
+
+// The area two rects share
+function shared(a: Rect, b: Rect): number {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+const moved = (k: Rect, by: Pt): Rect => ({ x: k.x + by.x, y: k.y + by.y, w: k.w, h: k.h });
+
+/**
+ * The whole board, as a detective's: `home` (a rect, where it is, over
+ * everything) the big piece in the middle, and the pieces pinned on round
+ * it in the order given (the largest first: the small fill in). Each is
+ * tried along rays out from home's centre (stretched by `wide`, the
+ * screen's width to height, so the board takes the screen's shape) and
+ * stops at the first place where it overlaps no piece by more than
+ * `overlap` of the smaller of the two, is no more than `cover` covered in
+ * all, and of any two overlapping, the one over leaves the `keep` of the
+ * one under clear. Of those it goes where the board's reach from home's
+ * centre is least (across over `wide`, or up and down, whichever is
+ * more), then nearest the middle, leaning to its `prefer`. Each piece's
+ * top-left, in the order given.
+ */
+export function boardLayout(home: Rect, pieces: Piece[], wide: number, overlap = 0.24, cover = 0.4): Pt[] {
+  const c = { x: home.x + home.w / 2, y: home.y + home.h / 2 };
+  const placed: (Rect & { z: number; keep: Rect[] })[] = [{ ...home, z: Infinity, keep: [] }];
+  // The reach from the centre, each way, of what is up (the keeps too: a note stands past its card)
+  let rx = home.w / 2;
+  let ry = home.h / 2;
+  const reach = (r: Rect, keep: Rect[]) =>
+    [r, ...keep].reduce(([x, y], q) => [Math.max(x, c.x - q.x, q.x + q.w - c.x), Math.max(y, c.y - q.y, q.y + q.h - c.y)], [0, 0]);
+  const RAYS = 72;
+  return pieces.map((u, i) => {
+    const area = u.w * u.h;
+    const at = (x: number, y: number): Rect => ({ x, y, w: u.w, h: u.h });
+    // (a piece covers with its card and with what stands past it, its note)
+    const covers = (q: Rect, qk: Rect[], k: Rect) => shared(q, k) > 0 || qk.some((x) => shared(x, k) > 0);
+    const fits = (r: Rect) => {
+      let under = 0;
+      const mine = u.keep.map((k) => moved(k, r));
+      for (const q of placed) {
+        const o = shared(q, r);
+        if (o > overlap * Math.min(area, q.w * q.h)) return false;
+        if (q.z > u.z) {
+          under += o;
+          if (mine.some((k) => covers(q, q.keep, k))) return false;
+        } else if (q.keep.some((k) => covers(r, mine, k))) return false;
       }
-      const b = bounds([...placed, r], 0);
-      const turn = Math.abs(((((deg - prefer[i]) % 360) + 540) % 360) - 180);
-      const v = Math.max(b.w / wide, b.h) * (1 + turn / 720) + t * 0.05;
+      return under <= cover * area;
+    };
+    const far = 2 * Math.hypot(rx * wide, ry) + u.w + u.h;
+    const step = Math.max(2, Math.min(u.w, u.h) / 12);
+    let best = at(c.x + far, c.y);
+    let score = Infinity;
+    for (let n = 0; n < RAYS; n++) {
+      // (each piece's rays turned a little from the last's, so no two line up)
+      const deg = ((n + ((i * 0.618) % 1)) * 360) / RAYS;
+      const a = (deg * Math.PI) / 180;
+      const l = Math.hypot(wide * Math.cos(a), Math.sin(a));
+      const dx = (wide * Math.cos(a)) / l;
+      const dy = -Math.sin(a) / l;
+      const ray = (t: number) => at(c.x + dx * t - u.w / 2, c.y + dy * t - u.h / 2);
+      let t = 0;
+      while (t < far && !fits(ray(t))) t += step;
+      if (t >= far) continue;
+      // (back in toward the middle, as close as it fits)
+      let lo = Math.max(0, t - step);
+      for (let k = 0; k < 6 && t > 0; k++) {
+        const mid = (lo + t) / 2;
+        if (fits(ray(mid))) t = mid;
+        else lo = mid;
+      }
+      const r = ray(t);
+      const [ex, ey] = reach(r, u.keep.map((k) => moved(k, r)));
+      const turn = Math.abs(((((deg - u.prefer) % 360) + 540) % 360) - 180);
+      const v = Math.max(Math.max(rx, ex) / wide, Math.max(ry, ey)) + 0.2 * Math.hypot(dx * t / wide, dy * t) * (1 + turn / 360);
       if (v < score) {
         score = v;
         best = r;
       }
     }
-    placed.push(best);
-  }
-  return placed.map(({ x, y }) => ({ x, y }));
+    const keep = u.keep.map((k) => moved(k, best));
+    placed.push({ ...best, z: u.z, keep });
+    const [ex, ey] = reach(best, keep);
+    rx = Math.max(rx, ex);
+    ry = Math.max(ry, ey);
+    return { x: best.x, y: best.y };
+  });
 }
 
-/** The whole board's direction for station i of m (packLayout's lean): the ring's, knocked off true by a few degrees each, as cards pinned up by hand drift */
+/** The whole board's direction for station i of m (boardLayout's lean): the ring's, knocked off true by a few degrees each, as cards pinned up by hand drift */
 const DRIFT = [-14, 11, -9, 16, -12];
 export const boardAngle = (i: number, m: number) => ringAngle(i, m) + DRIFT[(i - 1) % DRIFT.length];
 
