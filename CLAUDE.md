@@ -454,6 +454,18 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   visitor stops scrolling between stops, the page glides to the nearer
   one on a sine ease (gravity), letting go at any wheel, touch, key or
   click. Project covers are uploaded at idle so arriving never stalls.
+- Stops that catch (7 December 2026, "make it stop independently briefly
+  at each section so that it doesnt overshoot"): a stop the scroll reaches
+  holds the camera; a fresh push after `DWELL` (0.6 s) carries on, and when
+  the gesture ends the page glides back to the stop that caught it.
+- Barebones words (7 December 2026, "fix the words so that they are very
+  barebones ... i will implement each section later on"): names, titles,
+  dates, one-line project summaries and links only; every section's text
+  is a "[Text to come]" placeholder until I write it.
+- Projects: each card names its project; a chosen project has All
+  projects, Previous and Next. Interests: a chosen interest's photos hang
+  beneath its object as prints on threads; pointing at one brings it
+  closer.
 - All geometry and textures procedural; nothing from igloo.inc or its
   clones. Words only from `portfolio.ts`; without scripts or WebGL the same
   words read as a plain document.

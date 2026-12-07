@@ -354,7 +354,7 @@ body:has(.uv) > :not(#content) {
 }
 .uv-parts button[aria-pressed="true"] { color: var(--uv-live); border-bottom-color: var(--uv-live); }
 @media (hover: hover) { .uv-parts button:hover { color: var(--uv-live); } }
-.uv-part-sub { display: block; font: 500 11px/1.4 var(--uv-mono); color: var(--uv-muted); letter-spacing: 0.03em; }
+.uv-part-sub { display: block; margin-top: 2px; font: 400 13px/1.4 var(--uv-sans); color: var(--uv-muted); }
 
 /* inspection controls */
 .uv-inspect {
@@ -446,3 +446,15 @@ body:has(.uv) > :not(#content) {
   object-fit: cover;
   border: 1px solid var(--uv-line);
 }
+.uv-stepper { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; }
+.uv-stepper .uv-key:first-child { margin-right: auto; }
+.uv-count { font: 500 12px/1 var(--uv-mono); color: var(--uv-muted); padding: 0 6px; }
+.uv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.uv-placeholder { margin: 0 0 18px; font: 500 13px/1.4 var(--uv-mono); color: var(--uv-dim); }

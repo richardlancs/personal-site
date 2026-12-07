@@ -19,24 +19,19 @@ export type UniverseContent = {
   name: string;
   programme: string;
   plinthLine: string;
-  intro: string[];
-  looking: string;
   links: { resume: string; github: string; linkedin: string; email: string; emails: { label: string; address: string }[] };
-  background: { role: string; organization: string; dates: string; location: string; highlights: string[] }[];
-  about: { heading: string; points: string[] }[];
+  background: { role: string; organization: string; dates: string; location: string; }[];
+  about: { heading: string }[];
   projects: {
     title: string;
     summary: string;
-    role?: string;
-    points: string[]; // what it does, or what I did on it
-    pointsLabel: string;
     technologies: string[];
     githubUrl: string;
     liveUrl?: string;
     cover: { src: string; width: number; height: number; alt: string } | null;
   }[];
   skills: { category: string; skills: string[] }[];
-  interests: { name: string; description: string; scene: "basketball" | "badminton" | "chess" | "poker" | "fragrance"; photos: { src: string; alt: string }[] }[];
+  interests: { name: string; scene: "basketball" | "badminton" | "chess" | "poker" | "fragrance"; photos: { src: string; alt: string }[] }[];
 };
 
 // In journey order; the numbers and names are the interface's own
@@ -100,6 +95,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
               about: content.about.map((a) => a.heading),
               projects: content.projects.map((p) => ({ title: p.title, cover: p.cover })),
               interests: content.interests.map((i) => i.scene),
+              interestPhotos: content.interests.map((i) => i.photos.map((p) => p.src)),
             },
             reduced: reduced.matches,
             debug,
@@ -318,24 +314,19 @@ function Parts({ label, items, part, pick }: { label: string; items: { key: stri
 }
 
 function AboutWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
-  const shown = part !== null ? [c.about[part]] : c.about;
   return (
     <div className="uv-words">
       <Eyebrow id="about" />
       <h2 className="uv-title">{part !== null ? c.about[part].heading : "About"}</h2>
       <Parts label="Slides" items={c.about.map((a) => ({ key: a.heading, name: a.heading }))} part={part} pick={pick} />
-      {shown.map((a) => (
-        <div key={a.heading}>
-          {part === null && <h3 className="uv-sub">{a.heading}</h3>}
-          <ul className="uv-points">
-            {a.points.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <Placeholder />
     </div>
   );
+}
+
+// Where Richard's own words for a section will go
+function Placeholder() {
+  return <p className="uv-placeholder">[Text to come]</p>;
 }
 
 function ProjectsWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
@@ -344,18 +335,24 @@ function ProjectsWords({ c, part, pick }: { c: UniverseContent; part: number | n
     <div className="uv-words">
       <Eyebrow id="projects" />
       <h2 className="uv-title">{p ? p.title : "Projects"}</h2>
-      <Parts label="Projects" items={c.projects.map((x) => ({ key: x.title, name: x.title }))} part={part} pick={pick} />
       {p ? (
         <>
+          <nav className="uv-stepper" aria-label="Projects">
+            <button className="uv-key" onClick={() => pick(null)}>
+              <span aria-hidden="true">←</span> All projects
+            </button>
+            <span className="uv-count">
+              {part! + 1} / {c.projects.length}
+            </span>
+            <button className="uv-key" aria-label="Previous project" onClick={() => pick((part! - 1 + c.projects.length) % c.projects.length)}>
+              <span aria-hidden="true">‹</span>
+            </button>
+            <button className="uv-key" aria-label="Next project" onClick={() => pick((part! + 1) % c.projects.length)}>
+              <span aria-hidden="true">›</span>
+            </button>
+          </nav>
           <p className="uv-lede">{p.summary}</p>
-          {p.role && <p className="uv-note">{p.role}</p>}
-          <h3 className="uv-sub">{p.pointsLabel}</h3>
-          <ul className="uv-points">
-            {p.points.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-          <p className="uv-stack">{p.technologies.join(" · ")}</p>
+          <Placeholder />
           <ul className="uv-links">
             <li>
               <a href={p.githubUrl} target="_blank" rel="noreferrer">
@@ -373,7 +370,7 @@ function ProjectsWords({ c, part, pick }: { c: UniverseContent; part: number | n
         </>
       ) : (
         <>
-          <p className="uv-lede">A card for each project. Select one on the archive or in the list.</p>
+          <Parts label="Projects" items={c.projects.map((x) => ({ key: x.title, name: x.title }))} part={part} pick={pick} />
           <h3 className="uv-sub">Skills</h3>
           <dl className="uv-skills">
             {c.skills.map((g) => (
@@ -398,20 +395,23 @@ function InterestsWords({ c, part, pick }: { c: UniverseContent; part: number | 
       <Parts label="Interests" items={c.interests.map((x) => ({ key: x.scene, name: x.name }))} part={part} pick={pick} />
       {it ? (
         <>
-          <p className="uv-lede">{it.description}</p>
+          <Placeholder />
           {it.photos.length > 0 && (
-            <ul className="uv-photos">
-              {it.photos.map((ph) => (
-                <li key={ph.src}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ph.src} alt={ph.alt} loading="lazy" decoding="async" />
-                </li>
-              ))}
-            </ul>
+            <>
+              {/* the same photos for screen readers; the mobile shows them */}
+              <ul className="uv-sr">
+                {it.photos.map((ph) => (
+                  <li key={ph.src}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ph.src} alt={ph.alt} loading="lazy" decoding="async" />
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </>
       ) : (
-        <p className="uv-lede">Five pieces on one mobile. Select one on it or in the list.</p>
+        <Placeholder />
       )}
     </div>
   );
@@ -423,12 +423,6 @@ function IdentityWords({ c }: { c: UniverseContent }) {
       <Eyebrow id="identity" />
       <h1 className="uv-title">{c.name}</h1>
       <p className="uv-lede">{c.programme}</p>
-      <ul className="uv-points">
-        {c.intro.map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-        {c.looking && <li>{c.looking}</li>}
-      </ul>
       <Links c={c} />
     </div>
   );
@@ -459,14 +453,10 @@ function BackgroundWords({ c, part, pick }: { c: UniverseContent; part: number |
             {b.organization}
             {b.location ? `, ${b.location}` : ""} · {b.dates}
           </p>
-          <ul className="uv-points">
-            {b.highlights.map((h) => (
-              <li key={h}>{h}</li>
-            ))}
-          </ul>
+          <Placeholder />
         </>
       ) : (
-        <p className="uv-lede">Three modules, one for each entry. Select one on the assembly or in the list.</p>
+        <Placeholder />
       )}
     </div>
   );

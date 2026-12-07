@@ -180,6 +180,12 @@ export abstract class Artifact {
     void index;
   }
 
+  // The exact piece under the pointer while inspecting, for artifacts
+  // whose pieces answer on their own (the mobile's photographs)
+  hoverObject(object: Object3D | null) {
+    void object;
+  }
+
   // The angle (about its own up axis, in the drift's frame) that faces
   // the camera
   protected facing() {

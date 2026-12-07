@@ -34,6 +34,7 @@ type Card = {
   glass: Mesh;
   screen: Mesh;
   screenMat: MeshBasicMaterial;
+  caption: MeshBasicMaterial;
   arm: Mesh;
   pick: number;
   hover: number;
@@ -49,6 +50,26 @@ const _q2 = new Quaternion();
 const _p = new Vector3();
 const _p2 = new Vector3();
 const Y = new Vector3(0, 1, 0);
+
+// The project's name, printed along the foot of its card
+function captionTexture(title: string, index: string) {
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, c.width, c.height);
+  g.textBaseline = "middle";
+  g.fillStyle = "#8f99a6";
+  g.font = `500 24px ui-monospace, "SF Mono", Menlo, monospace`;
+  g.fillText(index, 6, 34);
+  g.fillStyle = "#eef2f7";
+  g.font = `500 34px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  g.fillText(title, 46, 34);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
 
 // A title card, for a project without a picture
 function titleTexture(title: string) {
@@ -103,28 +124,35 @@ export class Archive extends Artifact {
     }
 
     const glassMat = smokeGlass();
-    entries.forEach((e) => {
+    entries.forEach((e, i) => {
       const g = new Group();
       const glass = new Mesh(block(CW, CH, 0.03, 0.025, 3), glassMat);
       g.add(glass);
       // the screen: fitted inside the card at the picture's own shape
       const aspect = e.cover ? e.cover.width / e.cover.height : 1.6;
+      // above a strip at the foot that carries the project's name
       let sw = CW - 0.08;
       let sh = sw / aspect;
-      if (sh > CH - 0.08) {
-        sh = CH - 0.08;
+      if (sh > CH - 0.15) {
+        sh = CH - 0.15;
         sw = sh * aspect;
       }
       const screenMat = new MeshBasicMaterial({ color: 0x000000, toneMapped: false });
       const screen = new Mesh(new PlaneGeometry(sw, sh), screenMat);
-      screen.position.z = 0.017;
+      screen.position.set(0, 0.035, 0.017);
       g.add(screen);
+      const capTex = captionTexture(e.title, String.fromCharCode(65 + i));
+      this.textures.push(capTex);
+      const caption = new MeshBasicMaterial({ map: capTex, transparent: true, toneMapped: false, depthWrite: false });
+      const capMesh = new Mesh(new PlaneGeometry(CW - 0.08, (CW - 0.08) / 10), caption);
+      capMesh.position.set(0, -CH / 2 + 0.05, 0.018);
+      g.add(capMesh);
       // its arm back to the axle (seen while it rides the index)
       const arm = new Mesh(block(R, 0.025, 0.025, 0.008, 2), steel);
       g.add(arm);
       this.index.add(g);
       this.hit.push(glass, screen);
-      this.cards.push({ g, glass, screen, screenMat, arm, pick: 0, hover: 0, lit: 0 });
+      this.cards.push({ g, glass, screen, screenMat, caption, arm, pick: 0, hover: 0, lit: 0 });
     });
   }
 
@@ -223,6 +251,8 @@ export class Archive extends Artifact {
       const target = m * (others ? 0.4 : 1) * (0.85 + c.hover * 0.15) + (0.16 + this.hover * 0.14) * (1 - m);
       c.lit = damp(c.lit, target, 6 * k, dt);
       c.screenMat.color.setScalar(c.lit);
+      // the names read on the index too, brighter on the wall
+      c.caption.opacity = 0.55 + 0.45 * m * (others ? 0.6 : 1) + c.hover * 0.2;
     });
     void t;
   }

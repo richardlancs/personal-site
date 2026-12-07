@@ -41,6 +41,7 @@ export type WorldText = {
   about: string[]; // the folio's slides: the about page's headings
   projects: ArchiveCard[]; // the archive's cards
   interests: MobileThing[]; // the mobile's objects, in order
+  interestPhotos: string[][]; // each interest's photos, hung from its object
 };
 
 export type WorldOptions = {
@@ -54,6 +55,9 @@ export type WorldOptions = {
 };
 
 const _v = new Vector3();
+
+// how long the camera rests at a stop before a further push carries on
+const DWELL = 0.6;
 
 export class World {
   readonly renderer: WebGLRenderer;
@@ -125,7 +129,7 @@ export class World {
       about: (p) => new Folio(p, o.text.about),
       projects: (p) => new Archive(p, o.text.projects),
       background: (p) => new Assembly(p),
-      interests: (p) => new Mobile(p, o.text.interests),
+      interests: (p) => new Mobile(p, o.text.interests, o.text.interestPhotos),
       contact: (p) => new Beacon(p),
     };
     for (const s of STOPS) {
@@ -172,10 +176,24 @@ export class World {
     // any input of the visitor's own lets go of a settling glide at once
     // (passive: nothing here ever holds the scroll back)
     const onInput = () => this.letGo();
-    for (const type of ["wheel", "touchstart", "pointerdown", "keydown"] as const) {
-      addEventListener(type, onInput, { passive: true });
-      this.cleanup.push(() => removeEventListener(type, onInput));
+    const onPush = () => (this.letGo(), this.pushed());
+    const onWheel = (e: WheelEvent) => {
+      this.letGo();
+      // a fresh push of the wheel or trackpad, not the glide of momentum
+      // (momentum only ever eases off): a mouse wheel's steady notches, or
+      // a stroke harder than the one before
+      const m = Math.abs(e.deltaY);
+      if (m > this.lastDelta * 1.25 + 4 || (m === this.lastDelta && m >= 50)) this.pushed();
+      this.lastDelta = m;
+    };
+    addEventListener("wheel", onWheel, { passive: true });
+    this.cleanup.push(() => removeEventListener("wheel", onWheel));
+    for (const type of ["touchstart", "keydown"] as const) {
+      addEventListener(type, onPush, { passive: true });
+      this.cleanup.push(() => removeEventListener(type, onPush));
     }
+    addEventListener("pointerdown", onInput, { passive: true });
+    this.cleanup.push(() => removeEventListener("pointerdown", onInput));
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
       else this.loop();
@@ -243,6 +261,7 @@ export class World {
     if (this.sm.inspecting && this.selected && this.selected.parts > 0) {
       const part = live && hit ? this.selected.partOf(hit) : null;
       this.selected.hoverPart?.(part);
+      this.selected.hoverObject(live ? hit : null);
       this.o.canvas.style.cursor = part !== null ? "pointer" : "grab";
       return;
     }
@@ -301,6 +320,7 @@ export class World {
     const i = stopIndex(id);
     const here = this.nearestTurn(i);
     this.letGo();
+    this.caught = null;
     this.savedScroll = this.scrollForStop(here);
     this.director.setJourney(here, true);
     this.lockScroll(true);
@@ -401,13 +421,57 @@ export class World {
         this.glide.from += turns * n * step;
         this.glide.to += turns * n * step;
       }
+      this.prevRaw += turns * n;
+      if (this.caught !== null) this.caught += turns * n;
+      if (this.released !== null) this.released += turns * n;
       this.wrote = scrollY + turns * n * step;
       scrollTo({ top: this.wrote, behavior: "instant" });
       return;
     }
+    const prev = this.prevRaw;
+    this.prevRaw = raw;
     // our own glide's writes are not the visitor scrolling
-    if (Math.abs(scrollY - this.wrote) > 1.5) this.lastScroll = performance.now();
-    this.director.setJourney(raw);
+    if (Math.abs(scrollY - this.wrote) > 1.5) {
+      const now = performance.now();
+      this.lastScroll = now;
+      // A stop the scroll has just reached or passed catches the journey:
+      // the camera comes to rest there, however hard the flick
+      if (this.caught === null) {
+        const forward = raw > prev;
+        const k = forward ? Math.floor(raw + 1e-6) : Math.ceil(raw - 1e-6);
+        const crossed = forward ? k > prev + 1e-3 : k < prev - 1e-3;
+        if (crossed && k !== this.released && !this.reduced) {
+          this.caught = k;
+          this.caughtSince = now;
+          this.wantRelease = false;
+        }
+      }
+    }
+    this.director.setJourney(this.caught ?? raw);
+  }
+
+  // The stops' catch. A stop the scroll reaches holds the camera; it lets
+  // go only when the visitor pushes again after a short pause there (so
+  // scrolling on visits every stop in turn, briefly), and when the gesture
+  // ends the page glides back to it (so a flick can't fly past)
+  private caught: number | null = null;
+  private caughtSince = 0;
+  private released: number | null = null;
+  private wantRelease = false;
+  private prevRaw = 0;
+  private lastDelta = 0;
+  private pushed() {
+    if (this.caught !== null) this.wantRelease = true;
+  }
+
+  private holdCatch() {
+    if (this.caught === null) return;
+    if (this.wantRelease && performance.now() - this.caughtSince > DWELL * 1000) {
+      this.released = this.caught;
+      this.caught = null;
+      this.wantRelease = false;
+      this.director.setJourney(this.prevRaw);
+    }
   }
 
   // Settling, like gravity: once the visitor stops scrolling between two
@@ -429,11 +493,23 @@ export class World {
 
   private settle(dt: number) {
     if (this.scrollLocked || !this.sm.inWorld) return;
+    this.holdCatch();
     if (!this.glide) {
       if (performance.now() - this.lastScroll < 260) return;
+      // the gesture is over: back to the stop that caught it, or else on
+      // to the nearer stop
       const raw = (scrollY - this.runwayTop()) / this.stepPx();
-      if (Math.abs(raw - Math.round(raw)) > 0.004) this.glideTo(Math.round(raw));
-      if (!this.glide) return;
+      const home = this.caught ?? Math.round(raw);
+      this.caught = null;
+      this.released = null;
+      this.wantRelease = false;
+      this.lastDelta = 0;
+      if (Math.abs(raw - home) > 0.004) this.glideTo(home);
+      else this.director.setJourney(raw);
+      if (!this.glide) {
+        this.lastScroll = Infinity;
+        return;
+      }
     }
     const g = this.glide;
     g.t = g.dur === 0 ? 1 : Math.min(1, g.t + dt / g.dur);

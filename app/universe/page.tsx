@@ -26,8 +26,6 @@ export default function UniversePage() {
     name: profile.name,
     programme: education ? `${education.role}, ${education.organization}` : "",
     plinthLine: education ? `Computer Science · ${education.organization}` : "",
-    intro: about[0]?.points ?? [],
-    looking: about[1]?.points.find((p) => p.startsWith("Looking")) ?? "",
     links: {
       resume: profile.resumeUrl,
       github: profile.githubUrl,
@@ -42,18 +40,13 @@ export default function UniversePage() {
       organization: e.organization,
       dates: e.endDate ? `${e.startDate} to ${e.endDate}` : e.startDate,
       location: e.location ?? "",
-      highlights: e.highlights,
     })),
-    about: about.map((a) => ({ heading: a.heading, points: a.points })),
+    about: about.map((a) => ({ heading: a.heading })),
     projects: projects.map((p) => {
       const shot = p.screenshots?.[p.cover ?? 0];
-      const mine = (p.contributions?.length ?? 0) > 0;
       return {
         title: p.title,
         summary: p.summary,
-        role: p.role,
-        points: mine ? p.contributions! : p.features,
-        pointsLabel: mine ? "My part" : "What it does",
         technologies: p.technologies,
         githubUrl: p.githubUrl,
         liveUrl: p.liveUrl,
@@ -63,7 +56,6 @@ export default function UniversePage() {
     skills: skillGroups.map((g) => ({ category: g.category, skills: g.skills })),
     interests: interests.map((i) => ({
       name: i.name,
-      description: i.description,
       scene: i.scene,
       // stand-in pictures are left out: only real photos
       photos: interestPhotos(i.scene, i.name, i.captions)
@@ -82,28 +74,12 @@ export default function UniversePage() {
         <h1>{content.name}</h1>
         <p>{content.programme}</p>
         <h2>About</h2>
-        {content.about.map((a) => (
-          <section key={a.heading}>
-            <h3>{a.heading}</h3>
-            <ul>
-              {a.points.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <p>[Text to come]</p>
         <h2>Projects</h2>
         {content.projects.map((p) => (
           <section key={p.title}>
             <h3>{p.title}</h3>
             <p>{p.summary}</p>
-            {p.role && <p>{p.role}</p>}
-            <ul>
-              {p.points.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ul>
-            <p>{p.technologies.join(", ")}</p>
             <p>
               <a href={p.githubUrl}>GitHub</a>
               {p.liveUrl && (
@@ -130,18 +106,13 @@ export default function UniversePage() {
               {b.role}, {b.organization}
             </h3>
             <p>{b.dates}</p>
-            <ul>
-              {b.highlights.map((h) => (
-                <li key={h}>{h}</li>
-              ))}
-            </ul>
           </section>
         ))}
         <h2>Interests</h2>
         <ul>
           {content.interests.map((i) => (
             <li key={i.name}>
-              {i.name}: {i.description}
+              {i.name}
             </li>
           ))}
         </ul>

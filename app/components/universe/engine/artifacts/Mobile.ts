@@ -9,12 +9,38 @@
 // each turning slowly in place; each is selectable: the picked one grows
 // and comes forward, the others shrink back.
 
-import { ConeGeometry, CylinderGeometry, Group, LatheGeometry, Mesh, Object3D, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  Group,
+  LatheGeometry,
+  Line,
+  LineBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  PlaneGeometry,
+  SphereGeometry,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+} from "three";
 import { Artifact, damp, smooth } from "./Artifact";
 import { block, brushedMetal, ceramic, graphite, iceMaterial, smokeGlass } from "../kit";
 
 type Bar = { g: Group; phase: number; amp: number; hz: number };
-type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number };
+type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number; prints: Print[] | null; shownFor: number };
+
+// A photograph hanging from its object on a thread, in a white border
+type Print = { g: Group; photo: Mesh; frame: Mesh; thread: Line; slot: Vector3; tilt: number; k: number; look: number };
+
+const PRINT_H = 0.15; // a print's height, in its object's frame
+const _top = new Vector3();
 
 // the objects are drawn at their own size, then hung a little larger
 const SCALE = 1.55;
@@ -32,9 +58,14 @@ export class Mobile extends Artifact {
   private picked: number | null = null;
   private hovered: number | null = null;
 
-  constructor(position: Vector3, order: MobileThing[]) {
+  private photos: string[][];
+  private textures: Texture[] = [];
+  private looked: Object3D | null = null;
+
+  constructor(position: Vector3, order: MobileThing[], photos: string[][] = []) {
     super("interests", position, { bob: 0.05, bobHz: 0.07, yaw: 0, tilt: 0.02, tiltHz: 0.04, phase: 5.1 });
     this.order = order;
+    this.photos = photos;
     this.parts = order.length;
     this.labelAnchor.set(0, 0.85, 0);
 
@@ -177,7 +208,7 @@ export class Mobile extends Artifact {
       g.add(spin);
       s.parent.add(g);
       this.hit.push(...meshes);
-      this.things.push({ g, spin, meshes, pick: 0, hover: 0, rate: 0.25 + i * 0.07 });
+      this.things.push({ g, spin, meshes, pick: 0, hover: 0, rate: 0.25 + i * 0.07, prints: null, shownFor: 0 });
     });
     // the hook and top rod catch the pointer too
     this.hit.push(hook);
@@ -190,12 +221,90 @@ export class Mobile extends Artifact {
     return i < 0 ? null : i;
   }
 
+  hoverObject(o: Object3D | null) {
+    this.looked = o;
+  }
+
+  // The prints for one interest, made the first time it is picked: a
+  // garland hung beneath its object, each photo on its own thread, fanned
+  // in a shallow arc so all of them face the viewer
+  private hang(i: number) {
+    const x = this.things[i];
+    if (x.prints) return;
+    const srcs = this.photos[i] ?? [];
+    const loader = new TextureLoader();
+    const frameMat = new MeshBasicMaterial({ color: "#d9d6cf", toneMapped: false });
+    const threadMat = new LineBasicMaterial({ color: "#7d8590", transparent: true, opacity: 0.8 });
+    const n = srcs.length;
+    x.prints = srcs.map((src, k) => {
+      const a = n > 1 ? (k / (n - 1) - 0.5) * 2 : 0; // -1 .. 1 across the garland
+      const slot = new Vector3(a * Math.min(0.4, 0.12 * n), -0.3 - (1 - a * a) * 0.07, 0.02);
+      const g = new Group();
+      const photoMat = new MeshBasicMaterial({ color: "#111111", toneMapped: false });
+      const photo = new Mesh(new PlaneGeometry(1, 1), photoMat);
+      photo.scale.set(PRINT_H * 0.8, PRINT_H, 1);
+      photo.position.z = 0.002;
+      const frame = new Mesh(new PlaneGeometry(1, 1), frameMat);
+      g.add(frame, photo);
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(new Float32Array(6), 3));
+      const thread = new Line(geo, threadMat);
+      x.g.add(g, thread);
+      g.visible = thread.visible = false;
+      this.hit.push(photo, frame);
+      loader.load(src, (t) => {
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = 4;
+        this.textures.push(t);
+        photoMat.map = t;
+        photoMat.color.set("#ffffff");
+        photoMat.needsUpdate = true;
+        const img = t.image as { width: number; height: number };
+        const aspect = img.width / img.height;
+        photo.scale.set(PRINT_H * aspect, PRINT_H, 1);
+      });
+      return { g, photo, frame, thread, slot, tilt: -a * 0.22, k: 0, look: 0 };
+    });
+  }
+
   pickPart(i: number | null) {
     this.picked = i;
   }
 
   hoverPart(i: number | null) {
     this.hovered = i;
+  }
+
+  private animatePrints(x: Thing, shown: boolean, dt: number) {
+    if (!x.prints) return;
+    const k = this.reduced ? 60 : 1;
+    x.shownFor = shown ? x.shownFor + dt : 0;
+    x.prints.forEach((p, j) => {
+      // they unfold one after another out of the object, and fold back
+      const target = shown && (this.reduced || x.shownFor > 0.25 + j * 0.09) ? 1 : 0;
+      p.k = damp(p.k, target, (shown ? 4 : 7) * k, dt);
+      p.look = damp(p.look, this.looked === p.photo || this.looked === p.frame ? 1 : 0, 8 * k, dt);
+      const e = smooth(0, 1, p.k);
+      p.g.visible = p.thread.visible = p.k > 0.01;
+      if (!p.g.visible) return;
+      p.g.position.set(p.slot.x * e, p.slot.y * e, p.slot.z + p.look * 0.18);
+      p.g.rotation.z = p.tilt * e * (1 - p.look);
+      p.g.scale.setScalar(e * (1 + p.look * 1.1));
+      // the white border round the photo
+      p.frame.scale.set(p.photo.scale.x + 0.03, p.photo.scale.y + 0.045, 1);
+      p.frame.position.y = -0.008;
+      // the thread: from the object down to the top of the print
+      _top.set(0, PRINT_H * 0.5 * p.g.scale.y + 0.015, 0).applyEuler(p.g.rotation).add(p.g.position);
+      const pos = p.thread.geometry.getAttribute("position") as BufferAttribute;
+      pos.setXYZ(0, 0, -0.12, 0);
+      pos.setXYZ(1, _top.x, _top.y, _top.z);
+      pos.needsUpdate = true;
+    });
+  }
+
+  dispose() {
+    this.textures.forEach((t) => t.dispose());
+    super.dispose();
   }
 
   protected animate(dt: number, t: number) {
@@ -223,7 +332,9 @@ export class Mobile extends Artifact {
       const others = this.picked !== null && this.picked !== i ? 1 : 0;
       if (!this.reduced) x.spin.rotation.y += dt * x.rate * (1 + x.pick * 1.5) * (0.6 + o);
       x.g.scale.setScalar(1 + x.pick * 0.7 + x.hover * 0.08 - others * 0.18 * this.reveal);
-      x.g.position.z = x.pick * 0.35;
+      x.g.position.z = x.pick * 0.35 - others * 0.25 * this.reveal;
+      if (this.picked === i && opening) this.hang(i);
+      this.animatePrints(x, this.picked === i && opening, dt);
     });
   }
 }
