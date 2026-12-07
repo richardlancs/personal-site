@@ -56,6 +56,10 @@ body:has(.uv) > :not(#content) {
 }
 .uv[data-selected] .uv-canvas { touch-action: none; }
 .uv-runway { position: relative; pointer-events: none; }
+/* a stop at every snap mark; proximity, so a scroll that stops near one
+   settles on it and one that stops between stays between */
+html:has(.uv[data-mode="running"]) { scroll-snap-type: y proximity; }
+.uv-snap { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; }
 
 .uv-num {
   font-family: var(--uv-mono);
@@ -416,4 +420,32 @@ body:has(.uv) > :not(#content) {
 
 @media (prefers-reduced-motion: reduce) {
   .uv-words > *, .uv-tick, .uv-tick-label, .uv-label { transition: none !important; }
+}
+
+/* Phase 3: the folio, the archive and the mobile */
+.uv-sub {
+  margin: 18px 0 10px;
+  font: 500 12px/1.2 var(--uv-mono);
+  letter-spacing: 0.04em;
+  color: var(--uv-muted);
+}
+.uv-note { margin: -8px 0 16px; font: 400 14px/1.5 var(--uv-sans); color: var(--uv-muted); }
+.uv-stack { margin: 0 0 14px; font: 400 13px/1.6 var(--uv-mono); color: var(--uv-muted); }
+.uv-skills { margin: 0 0 8px; display: grid; gap: 12px; }
+.uv-skills dt { font: 500 12px/1.2 var(--uv-mono); color: var(--uv-muted); margin-bottom: 4px; }
+.uv-skills dd { margin: 0; font: 400 15px/1.5 var(--uv-sans); }
+.uv-photos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.uv-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border: 1px solid var(--uv-line);
 }

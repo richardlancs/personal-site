@@ -8,9 +8,14 @@
 
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
 import { STOPS } from "./places";
-import { smooth } from "./artifacts/Artifact";
 
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// how much the journey lingers at each stop (0 none; below 1 it never stops)
+const HOLD = 0.8;
+// the spring's natural frequency: higher follows the scroll more tightly
+const FOLLOW = 3.6;
+
+// smootherstep: no jolt at either end (its acceleration starts and ends at 0)
+const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
 const _a = new Vector3();
 const _b = new Vector3();
@@ -25,7 +30,12 @@ export class CameraDirector {
   target = 0;
   reduced = false;
 
-  private segments: CatmullRomCurve3[] = [];
+  private eyeCurve = new CatmullRomCurve3([new Vector3(), new Vector3(0, 0, -1)]);
+  private lookCurve = new CatmullRomCurve3([new Vector3(), new Vector3(0, 0, -1)]);
+  // the journey's place follows the scroll as a critically damped spring,
+  // so its speed changes smoothly however the scroll arrives (wheel
+  // notches, trackpad, a dragged scrollbar)
+  private velocity = 0;
   private eye = new Vector3();
   private look = new Vector3();
   private flight: Flight | null = null;
@@ -62,28 +72,43 @@ export class CameraDirector {
       return s.position.clone().add(s.eye.clone().sub(s.position).multiplyScalar(back));
     });
     this.looks = STOPS.map((s) => s.look.clone().lerp(s.position.clone().add(new Vector3(0, -0.15, 0)), tall));
-    this.segments = [];
-    for (let i = 0; i < STOPS.length - 1; i++) {
-      const a = this.eyes[i];
-      const b = this.eyes[i + 1];
-      this.segments.push(new CatmullRomCurve3([a, STOPS[i].via ?? a.clone().lerp(b, 0.5), b], false, "centripetal"));
+    // One curve through every stop for the eye, and one for where it
+    // looks, so the flight has no corners anywhere: between each pair of
+    // stops a waypoint lifted above the midpoint, so the camera rises over
+    // the trail and settles into the next view
+    const eyePts: Vector3[] = [];
+    const lookPts: Vector3[] = [];
+    for (let i = 0; i < STOPS.length; i++) {
+      eyePts.push(this.eyes[i]);
+      lookPts.push(this.looks[i]);
+      if (i < STOPS.length - 1) {
+        eyePts.push(this.eyes[i].clone().lerp(this.eyes[i + 1], 0.5).add(new Vector3(0, 1.4, 1.2)));
+        // the gaze leads: by mid-flight it is already turning to the next stop
+        lookPts.push(this.looks[i].clone().lerp(this.looks[i + 1], 0.66).add(new Vector3(0, 0.3, 0)));
+      }
     }
+    this.eyeCurve = new CatmullRomCurve3(eyePts, false, "centripetal");
+    this.lookCurve = new CatmullRomCurve3(lookPts, false, "centripetal");
   }
 
-  // The pose at a place along the journey. Between stops the place is
-  // shaped so the camera holds still near each stop and moves in between
+  // The pose at a place along the journey. The place is eased so the
+  // camera slows near each stop without ever stopping dead: the speed
+  // falls to a fifth at a stop and peaks between, with no corners in it
   journeyPose(x: number, eye: Vector3, look: Vector3) {
     const n = STOPS.length - 1;
     const c = MathUtils.clamp(x, 0, n);
-    const i = Math.min(Math.floor(c), n - 1);
-    const f = smooth(0.16, 0.84, c - i);
     if (n === 0) {
       eye.copy(this.eyes[0]);
       look.copy(this.looks[0]);
       return;
     }
-    this.segments[i].getPoint(f, eye);
-    look.copy(this.looks[i]).lerp(this.looks[i + 1], ease(f));
+    const i = Math.min(Math.floor(c), n - 1);
+    const f = c - i;
+    const shaped = i + f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * HOLD;
+    // stop i sits at point 2i of 2n + 1
+    const u = MathUtils.clamp(shaped / n, 0, 1);
+    this.eyeCurve.getPoint(u, eye);
+    this.lookCurve.getPoint(u, look);
   }
 
   get nearestStop() {
@@ -145,7 +170,10 @@ export class CameraDirector {
   // in step, so the world stays consistent when you return)
   setJourney(x: number, instant = false) {
     this.target = x;
-    if (instant) this.progress = x;
+    if (instant) {
+      this.progress = x;
+      this.velocity = 0;
+    }
   }
 
   update(dt: number) {
@@ -168,7 +196,19 @@ export class CameraDirector {
         f.done();
       }
     } else if (this.mode === "journey") {
-      this.progress = MathUtils.damp(this.progress, this.target, this.reduced ? 60 : 3.2, dt);
+      if (this.reduced) {
+        this.progress = this.target;
+        this.velocity = 0;
+      } else {
+        // a few sub-steps keep the spring stable when frames run long
+        const steps = Math.ceil(dt / (1 / 120));
+        const h = dt / steps;
+        for (let s = 0; s < steps; s++) {
+          const a = FOLLOW * FOLLOW * (this.target - this.progress) - 2 * FOLLOW * this.velocity;
+          this.velocity += a * h;
+          this.progress += this.velocity * h;
+        }
+      }
       this.journeyPose(this.progress, this.eye, this.look);
       if (this.intro > 0) {
         this.intro = Math.max(0, this.intro - dt / 2.4);

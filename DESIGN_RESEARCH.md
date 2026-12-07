@@ -110,6 +110,13 @@ app/components/universe/
     slides out and shows that entry.
   - **Beacon (Contact).** An ice crystal cut into four pieces that hinge open
     around a signal core, in a cradle whose rings level when it opens.
+- **Phase 3 (7 December 2026).** Three more artifacts, so all six sections
+  are stops: the Folio (About: three etched glass slides that fan out),
+  the Archive (Projects: a card index whose cards leave the axle and form
+  a wall of project covers; pick one to bring it forward) and the Mobile
+  (Interests: a hanging sculpture of five objects that swings square to
+  the viewer). The camera's travel became one continuous curve followed
+  by a spring, with gentle slowing at each stop and native snap marks.
 - **Content.** All words come from `app/data/portfolio.ts`. Nothing is
   invented. The same content renders as a plain document without scripts or
   WebGL.

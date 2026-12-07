@@ -8,7 +8,8 @@
 // browser without WebGL shows, and what the page is without scripts.
 
 import type { Metadata } from "next";
-import { experience, profile, about } from "../data/portfolio";
+import { experience, profile, about, projects, skillGroups, interests } from "../data/portfolio";
+import { interestPhotos } from "../lib/interestPhotos";
 import UniverseShell, { type UniverseContent } from "../components/universe/UniverseShell";
 import "./universe.css";
 
@@ -43,6 +44,32 @@ export default function UniversePage() {
       location: e.location ?? "",
       highlights: e.highlights,
     })),
+    about: about.map((a) => ({ heading: a.heading, points: a.points })),
+    projects: projects.map((p) => {
+      const shot = p.screenshots?.[p.cover ?? 0];
+      const mine = (p.contributions?.length ?? 0) > 0;
+      return {
+        title: p.title,
+        summary: p.summary,
+        role: p.role,
+        points: mine ? p.contributions! : p.features,
+        pointsLabel: mine ? "My part" : "What it does",
+        technologies: p.technologies,
+        githubUrl: p.githubUrl,
+        liveUrl: p.liveUrl,
+        cover: shot ? { src: shot.src, width: shot.width, height: shot.height, alt: shot.alt } : null,
+      };
+    }),
+    skills: skillGroups.map((g) => ({ category: g.category, skills: g.skills })),
+    interests: interests.map((i) => ({
+      name: i.name,
+      description: i.description,
+      scene: i.scene,
+      // stand-in pictures are left out: only real photos
+      photos: interestPhotos(i.scene, i.name, i.captions)
+        .filter((ph) => !ph.placeholder)
+        .map((ph) => ({ src: ph.src, alt: ph.alt })),
+    })),
   };
 
   return (
@@ -54,9 +81,46 @@ export default function UniversePage() {
       <main className="uv-doc" id="uv-doc">
         <h1>{content.name}</h1>
         <p>{content.programme}</p>
+        <h2>About</h2>
+        {content.about.map((a) => (
+          <section key={a.heading}>
+            <h3>{a.heading}</h3>
+            <ul>
+              {a.points.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <h2>Projects</h2>
+        {content.projects.map((p) => (
+          <section key={p.title}>
+            <h3>{p.title}</h3>
+            <p>{p.summary}</p>
+            {p.role && <p>{p.role}</p>}
+            <ul>
+              {p.points.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+            <p>{p.technologies.join(", ")}</p>
+            <p>
+              <a href={p.githubUrl}>GitHub</a>
+              {p.liveUrl && (
+                <>
+                  {" · "}
+                  <a href={p.liveUrl}>Live demo</a>
+                </>
+              )}
+            </p>
+          </section>
+        ))}
+        <h3>Skills</h3>
         <ul>
-          {content.intro.map((p) => (
-            <li key={p}>{p}</li>
+          {content.skills.map((g) => (
+            <li key={g.category}>
+              {g.category}: {g.skills.join(", ")}
+            </li>
           ))}
         </ul>
         <h2>Background</h2>
@@ -73,6 +137,14 @@ export default function UniversePage() {
             </ul>
           </section>
         ))}
+        <h2>Interests</h2>
+        <ul>
+          {content.interests.map((i) => (
+            <li key={i.name}>
+              {i.name}: {i.description}
+            </li>
+          ))}
+        </ul>
         <h2>Contact</h2>
         <ul>
           {content.links.emails.map((e) => (

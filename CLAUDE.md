@@ -435,8 +435,18 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   label), select (camera focus), drag to rotate, a reveal that transforms
   it and shows its words, Esc or Back returns it to rest. States:
   `engine/StateMachine.ts`.
+- Six stops in the site's order (Phase 3, 7 December 2026, my words:
+  "make the travel more smoothly, and add my other sections"): Identity
+  (Monolith), About (Folio: etched glass slides), Projects (Archive: a card
+  per project carrying its cover, Skills in its words), Background
+  (Assembly), Interests (Mobile: five hanging objects, photos in its
+  words), Contact (Beacon). Positions and trails: `engine/places.ts`.
 - Native scroll drives the camera along the stops; scroll is locked only
   while an artifact is open; wheel and pinch zoom only while inspecting.
+  The travel is one continuous curve through every stop (eye and gaze),
+  followed by a critically damped spring, slowing to a fifth of its speed
+  at each stop; snap marks (`proximity`) settle a scroll that ends near a
+  stop.
 - All geometry and textures procedural; nothing from igloo.inc or its
   clones. Words only from `portfolio.ts`; without scripts or WebGL the same
   words read as a plain document.

@@ -20,12 +20,29 @@ export type UniverseContent = {
   looking: string;
   links: { resume: string; github: string; linkedin: string; email: string; emails: { label: string; address: string }[] };
   background: { role: string; organization: string; dates: string; location: string; highlights: string[] }[];
+  about: { heading: string; points: string[] }[];
+  projects: {
+    title: string;
+    summary: string;
+    role?: string;
+    points: string[]; // what it does, or what I did on it
+    pointsLabel: string;
+    technologies: string[];
+    githubUrl: string;
+    liveUrl?: string;
+    cover: { src: string; width: number; height: number; alt: string } | null;
+  }[];
+  skills: { category: string; skills: string[] }[];
+  interests: { name: string; description: string; scene: "basketball" | "badminton" | "chess" | "poker" | "fragrance"; photos: { src: string; alt: string }[] }[];
 };
 
 // In journey order; the numbers and names are the interface's own
 const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
   { id: "identity", title: "Identity", kind: "Monolith" },
+  { id: "about", title: "About", kind: "Folio" },
+  { id: "projects", title: "Projects", kind: "Archive" },
   { id: "background", title: "Background", kind: "Assembly" },
+  { id: "interests", title: "Interests", kind: "Mobile" },
   { id: "contact", title: "Contact", kind: "Beacon" },
 ];
 
@@ -39,6 +56,9 @@ function supportsWebGL2() {
     return false;
   }
 }
+
+// screens of scroll from one stop to the next
+const STEP = 150;
 
 const num = (i: number) => String(i + 1).padStart(2, "0");
 
@@ -71,7 +91,13 @@ export default function UniverseShell({ content }: { content: UniverseContent })
             store,
             label: label.current,
             runway: runway.current,
-            text: { name: content.name, line: content.plinthLine },
+            text: {
+              name: content.name,
+              line: content.plinthLine,
+              about: content.about.map((a) => a.heading),
+              projects: content.projects.map((p) => ({ title: p.title, cover: p.cover })),
+              interests: content.interests.map((i) => i.scene),
+            },
             reduced: reduced.matches,
             debug,
           });
@@ -143,7 +169,12 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   return (
     <div className="uv" data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined}>
       <canvas ref={canvas} className="uv-canvas" aria-hidden="true" />
-      <div ref={runway} className="uv-runway" style={{ height: `${(ARTIFACTS.length - 1) * 180 + 100}vh` }} aria-hidden="true" />
+      {/* the journey's scroll: a stop every STEP screens, each a snap point */}
+      <div ref={runway} className="uv-runway" style={{ height: `${(ARTIFACTS.length - 1) * STEP + 100}vh` }} aria-hidden="true">
+        {ARTIFACTS.map((a, i) => (
+          <span key={a.id} className="uv-snap" style={{ top: `${i * STEP}vh` }} />
+        ))}
+      </div>
 
       <header className="uv-bar">
         <a className="uv-name" href="/universe" onClick={(e) => (e.preventDefault(), snap.selected ? back() : world.current?.travel(0))}>
@@ -204,7 +235,10 @@ export default function UniverseShell({ content }: { content: UniverseContent })
       {/* the words an artifact reveals */}
       <section ref={panel} className="uv-panel" tabIndex={-1} aria-live="polite" aria-label={selected >= 0 ? ARTIFACTS[selected].title : undefined} hidden={!snap.selected}>
         {snap.selected === "identity" && <IdentityWords c={content} />}
+        {snap.selected === "about" && <AboutWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
+        {snap.selected === "projects" && <ProjectsWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "background" && <BackgroundWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
+        {snap.selected === "interests" && <InterestsWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "contact" && <ContactWords c={content} />}
       </section>
 
@@ -255,12 +289,138 @@ function Links({ c, only }: { c: UniverseContent; only?: ("resume" | "github" | 
   );
 }
 
+function Eyebrow({ id }: { id: ArtifactId }) {
+  const i = ARTIFACTS.findIndex((a) => a.id === id);
+  return (
+    <p className="uv-eyebrow">
+      <span className="uv-num">{num(i)}</span> {ARTIFACTS[i].title}
+    </p>
+  );
+}
+
+// A list of the parts an artifact opens into, each one selectable
+function Parts({ label, items, part, pick }: { label: string; items: { key: string; name: string; sub?: string }[]; part: number | null; pick: (p: number | null) => void }) {
+  return (
+    <ul className="uv-parts" aria-label={label}>
+      {items.map((e, i) => (
+        <li key={e.key}>
+          <button aria-pressed={part === i} onClick={() => pick(part === i ? null : i)}>
+            <span className="uv-num">{String.fromCharCode(65 + i)}</span>
+            <span>
+              {e.name}
+              {e.sub && <span className="uv-part-sub">{e.sub}</span>}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AboutWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
+  const shown = part !== null ? [c.about[part]] : c.about;
+  return (
+    <div className="uv-words">
+      <Eyebrow id="about" />
+      <h2 className="uv-title">{part !== null ? c.about[part].heading : "About"}</h2>
+      <Parts label="Slides" items={c.about.map((a) => ({ key: a.heading, name: a.heading }))} part={part} pick={pick} />
+      {shown.map((a) => (
+        <div key={a.heading}>
+          {part === null && <h3 className="uv-sub">{a.heading}</h3>}
+          <ul className="uv-points">
+            {a.points.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProjectsWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
+  const p = part !== null ? c.projects[part] : null;
+  return (
+    <div className="uv-words">
+      <Eyebrow id="projects" />
+      <h2 className="uv-title">{p ? p.title : "Projects"}</h2>
+      <Parts label="Projects" items={c.projects.map((x) => ({ key: x.title, name: x.title }))} part={part} pick={pick} />
+      {p ? (
+        <>
+          <p className="uv-lede">{p.summary}</p>
+          {p.role && <p className="uv-note">{p.role}</p>}
+          <h3 className="uv-sub">{p.pointsLabel}</h3>
+          <ul className="uv-points">
+            {p.points.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <p className="uv-stack">{p.technologies.join(" · ")}</p>
+          <ul className="uv-links">
+            <li>
+              <a href={p.githubUrl} target="_blank" rel="noreferrer">
+                GitHub <span aria-hidden="true">↗</span>
+              </a>
+            </li>
+            {p.liveUrl && (
+              <li>
+                <a href={p.liveUrl} target="_blank" rel="noreferrer">
+                  Live demo <span aria-hidden="true">↗</span>
+                </a>
+              </li>
+            )}
+          </ul>
+        </>
+      ) : (
+        <>
+          <p className="uv-lede">A card for each project. Select one on the archive or in the list.</p>
+          <h3 className="uv-sub">Skills</h3>
+          <dl className="uv-skills">
+            {c.skills.map((g) => (
+              <div key={g.category}>
+                <dt>{g.category}</dt>
+                <dd>{g.skills.join(" · ")}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+    </div>
+  );
+}
+
+function InterestsWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
+  const it = part !== null ? c.interests[part] : null;
+  return (
+    <div className="uv-words">
+      <Eyebrow id="interests" />
+      <h2 className="uv-title">{it ? it.name : "Interests"}</h2>
+      <Parts label="Interests" items={c.interests.map((x) => ({ key: x.scene, name: x.name }))} part={part} pick={pick} />
+      {it ? (
+        <>
+          <p className="uv-lede">{it.description}</p>
+          {it.photos.length > 0 && (
+            <ul className="uv-photos">
+              {it.photos.map((ph) => (
+                <li key={ph.src}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ph.src} alt={ph.alt} loading="lazy" decoding="async" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="uv-lede">Five pieces on one mobile. Select one on it or in the list.</p>
+      )}
+    </div>
+  );
+}
+
 function IdentityWords({ c }: { c: UniverseContent }) {
   return (
     <div className="uv-words">
-      <p className="uv-eyebrow">
-        <span className="uv-num">01</span> Identity
-      </p>
+      <Eyebrow id="identity" />
       <h1 className="uv-title">{c.name}</h1>
       <p className="uv-lede">{c.programme}</p>
       <ul className="uv-points">
@@ -278,9 +438,7 @@ function BackgroundWords({ c, part, pick }: { c: UniverseContent; part: number |
   const b = part !== null ? c.background[part] : null;
   return (
     <div className="uv-words">
-      <p className="uv-eyebrow">
-        <span className="uv-num">02</span> Background
-      </p>
+      <Eyebrow id="background" />
       <h2 className="uv-title">{b ? b.role : "Background"}</h2>
       <ul className="uv-parts" aria-label="Entries">
         {c.background.map((e, i) => (
@@ -317,9 +475,7 @@ function BackgroundWords({ c, part, pick }: { c: UniverseContent; part: number |
 function ContactWords({ c }: { c: UniverseContent }) {
   return (
     <div className="uv-words">
-      <p className="uv-eyebrow">
-        <span className="uv-num">03</span> Contact
-      </p>
+      <Eyebrow id="contact" />
       <h2 className="uv-title">Get in touch</h2>
       <ul className="uv-points uv-contact">
         {c.links.emails.map((e) => (

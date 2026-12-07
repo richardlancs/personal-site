@@ -21,6 +21,9 @@ import { Artifact } from "./artifacts/Artifact";
 import { Monolith } from "./artifacts/Monolith";
 import { Assembly } from "./artifacts/Assembly";
 import { Beacon } from "./artifacts/Beacon";
+import { Folio } from "./artifacts/Folio";
+import { Archive, type ArchiveCard } from "./artifacts/Archive";
+import { Mobile, type MobileThing } from "./artifacts/Mobile";
 import { CameraDirector } from "./CameraDirector";
 import { Interaction } from "./Interaction";
 import { STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
@@ -35,6 +38,9 @@ import { preloadJolt, useJoltWhenReady } from "./physics/ZeroG";
 export type WorldText = {
   name: string;
   line: string; // under the name on the plinth
+  about: string[]; // the folio's slides: the about page's headings
+  projects: ArchiveCard[]; // the archive's cards
+  interests: MobileThing[]; // the mobile's objects, in order
 };
 
 export type WorldOptions = {
@@ -116,7 +122,10 @@ export class World {
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
       identity: (p) => new Monolith(p, o.text.name, o.text.line),
+      about: (p) => new Folio(p, o.text.about),
+      projects: (p) => new Archive(p, o.text.projects),
       background: (p) => new Assembly(p),
+      interests: (p) => new Mobile(p, o.text.interests),
       contact: (p) => new Beacon(p),
     };
     for (const s of STOPS) {
@@ -345,15 +354,24 @@ export class World {
     }
   }
 
+  // The runway is a screen tall plus one step per stop after the first;
+  // each stop sits at the top of its step (where its snap mark is)
+  private stepPx() {
+    const r = this.o.runway;
+    return Math.max(1, (r.offsetHeight - innerHeight) / Math.max(1, STOPS.length - 1));
+  }
+
   private scrollForStop(i: number) {
-    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    return (i / Math.max(1, STOPS.length - 1)) * max;
+    return this.runwayTop() + i * this.stepPx();
   }
 
   private readScroll() {
     if (this.scrollLocked) return;
-    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    this.director.setJourney((scrollY / max) * (STOPS.length - 1));
+    this.director.setJourney((scrollY - this.runwayTop()) / this.stepPx());
+  }
+
+  private runwayTop() {
+    return this.o.runway.getBoundingClientRect().top + scrollY;
   }
 
   private resize() {
