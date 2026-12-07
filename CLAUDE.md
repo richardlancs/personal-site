@@ -414,7 +414,18 @@ Unhurried camera moves, thicker string (4 December 2026, JS raised to
 
 ---
 
-## The immersive 3D redesign (`/universe`, prototype)
+## The site: the immersive 3D universe (`/`)
+
+Live at `/` since 7 December 2026, at my word ("move everything to my main
+site, deploy everything"; the paper site is retired from the live site,
+kept in git history, its components still in `app/components/city2d/`
+but not served). `app/page.tsx` is the universe; every old address
+(`/about`…, `/map`, `/universe`, `/city…`) redirects to `/`. three.js loads
+on demand only (`budget.mjs: three.js deferred`); the plain document is
+what a browser without WebGL or scripts shows. Much of the paper-site
+guidance below describes the retired site.
+
+### The redesign's brief and rules
 
 Brief of 7 December 2026, "RICHARDLAN.COM — COMPLETE IMMERSIVE 3D
 REDESIGN": individual 3D artifacts and their interactions (50%), one

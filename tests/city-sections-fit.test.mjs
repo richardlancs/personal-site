@@ -88,8 +88,8 @@ test("the 3D city is gone: no route, no switch, no 3D packages, and /city redire
   for (const dep of ["@react-three/fiber", "postprocessing"]) {
     assert.ok(!(dep in (pkg.dependencies ?? {})) && !(dep in (pkg.devDependencies ?? {})), dep);
   }
-  // three.js is back (7 December 2026) for the universe prototype at
-  // /universe only: nothing outside its own folder imports it
+  // three.js is back (7 December 2026) for the universe, now the site:
+  // nothing outside its own folder imports it
   const importsThree = (dir) =>
     readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile() && /\.(ts|tsx)$/.test(e.name))
@@ -100,11 +100,7 @@ test("the 3D city is gone: no route, no switch, no 3D packages, and /city redire
   assert.doesNotMatch(read("app/components/city2d/TopBar.tsx") + read("app/components/city2d/SectionsMenu.tsx"), /ViewSwitch|\/city|3D/);
   assert.doesNotMatch(read("app/city.css"), /view-switch|city-link|data-city3d|data-webgl2|city3d/);
   const config = read("next.config.ts");
-  const redirect = (source, destination) => new RegExp(`\\{ source: "${source.replace(/[/*]/g, "\\$&")}", destination: "${destination.replace(/[/#]/g, "\\$&")}", permanent: false \\}`);
-  assert.match(config, redirect("/city", "/"));
-  for (const id of ["about", "projects", "experience", "interests", "contact"]) assert.match(config, redirect(`/city/${id}`, `/#${id}`), id);
-  assert.match(config, redirect("/city/:path*", "/"));
-  // The section addresses come before the catch-all, which would match them first
-  assert.ok(config.indexOf('"/city/contact"') < config.indexOf('"/city/:path*"'));
+  assert.match(config, /"\/city"/);
+  assert.match(config, /source: "\/city\/:path\*", destination: "\/"/);
   assert.doesNotMatch(config, /NEXT_PUBLIC_CITY3D/);
 });

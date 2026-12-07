@@ -1,51 +1,135 @@
-import CityTrack from "./components/city2d/CityTrack";
-import Station from "./components/city2d/Station";
-import { AboutDecor, BackgroundDecor, ContactDecor, HomeDecor, InterestsDecor, ProjectsDecor } from "./components/city2d/Decor";
-import About from "./components/city2d/sections/About";
-import Contact from "./components/city2d/sections/Contact";
-import Experience, { ExperienceHead } from "./components/city2d/sections/Experience";
-import Hero from "./components/city2d/sections/Hero";
-import Interests from "./components/city2d/sections/Interests";
-import Projects from "./components/city2d/sections/Projects";
-import Arrivals from "./components/ui/Arrivals";
-import Colophon from "./components/ui/Colophon";
+// The site: the portfolio as a universe of artifacts (docs/universe/).
+// It replaced the paper journey at / on 7 December 2026, at Richard's word.
+//
+// The words come from app/data/portfolio.ts and are passed down as props
+// (the client may not import portfolio values). The same words are
+// rendered here as a plain document: what search engines read, what a
+// browser without WebGL shows, and what the page is without scripts.
+
 import { sectionMetadata } from "./sections/metadata";
-import { section } from "./sections/registry";
+import { experience, profile, about, projects, skillGroups, interests } from "./data/portfolio";
+import { interestPhotos } from "./lib/interestPhotos";
+import UniverseShell, { type UniverseContent } from "./components/universe/UniverseShell";
+import "./universe.css";
 
 export const metadata = sectionMetadata("home");
 
-// The whole site, one page: six sections, in the registry's order, the six
-// stops of one journey (CityTrack.tsx: side by side, the
-// page's scroll moving you along them; stacked top to bottom without
-// scripts). Each has its anchor (/#about, …); the old addresses redirect
-// here (next.config.ts). The home section is the hero; Skills is part of
-// Projects (its own section, inside Projects.tsx). The foot of the page,
-// the colophon, ends the last stop.
 export default function Home() {
+  const education = experience.find((e) => e.kind === "education");
+  const email = profile.emails[0];
+  const content: UniverseContent = {
+    name: profile.name,
+    programme: education ? `${education.role}, ${education.organization}` : "",
+    plinthLine: education ? `Computer Science · ${education.organization}` : "",
+    links: {
+      resume: profile.resumeUrl,
+      github: profile.githubUrl,
+      linkedin: profile.linkedinUrl,
+      email: email.address,
+      emails: profile.emails,
+    },
+    // in the order the assembly's modules are built: the internship, the
+    // robotics team, the degree
+    background: experience.map((e) => ({
+      role: e.role,
+      organization: e.organization,
+      dates: e.endDate ? `${e.startDate} to ${e.endDate}` : e.startDate,
+      location: e.location ?? "",
+    })),
+    // the interests have their own stop: this slide becomes What's next, its words to come
+    about: about.map((a) => ({ heading: a.seeAlso === "interests" ? "What's next" : a.heading })),
+    projects: projects.map((p) => {
+      const shot = p.screenshots?.[p.cover ?? 0];
+      return {
+        title: p.title,
+        summary: p.summary,
+        technologies: p.technologies,
+        githubUrl: p.githubUrl,
+        liveUrl: p.liveUrl,
+        cover: shot ? { src: shot.src, width: shot.width, height: shot.height, alt: shot.alt } : null,
+      };
+    }),
+    skills: skillGroups.map((g) => ({ category: g.category, skills: g.skills })),
+    interests: interests.map((i) => ({
+      name: i.name,
+      scene: i.scene,
+      // stand-in pictures are left out: only real photos
+      photos: interestPhotos(i.scene, i.name, i.captions)
+        .filter((ph) => !ph.placeholder)
+        .map((ph) => ({ src: ph.src, alt: ph.alt })),
+    })),
+  };
+
   return (
-    <main>
-      <CityTrack>
-        <Station section={section("home")} heading={<Hero />} decor={<HomeDecor />} />
-        <Station section={section("about")} decor={<AboutDecor />}>
-          <About />
-        </Station>
-        <Station section={section("projects")} row decor={<ProjectsDecor />}>
-          <Projects />
-        </Station>
-        <Station section={section("experience")} heading={<ExperienceHead />} decor={<BackgroundDecor />}>
-          <Experience />
-        </Station>
-        <Station section={section("interests")} decor={<InterestsDecor />}>
-          <Interests />
-        </Station>
-        <Station section={section("contact")} decor={<ContactDecor />}>
-          <Contact />
-          <footer className="page-foot">
-            <Colophon />
-          </footer>
-        </Station>
-      </CityTrack>
-      <Arrivals />
-    </main>
+    <>
+      {/* without scripts, the plain document is the page */}
+      <noscript dangerouslySetInnerHTML={{ __html: "<style>.uv{display:none}</style>" }} />
+      <UniverseShell content={content} />
+      {/* The plain document: shown without WebGL or scripts, read by search */}
+      <main className="uv-doc" id="uv-doc">
+        <h1>{content.name}</h1>
+        <p>{content.programme}</p>
+        <h2>About</h2>
+        <p>[Text to come]</p>
+        <h2>Projects</h2>
+        {content.projects.map((p) => (
+          <section key={p.title}>
+            <h3>{p.title}</h3>
+            <p>{p.summary}</p>
+            <p>
+              <a href={p.githubUrl}>GitHub</a>
+              {p.liveUrl && (
+                <>
+                  {" · "}
+                  <a href={p.liveUrl}>Live demo</a>
+                </>
+              )}
+            </p>
+          </section>
+        ))}
+        <h3>Skills</h3>
+        <ul>
+          {content.skills.map((g) => (
+            <li key={g.category}>
+              {g.category}: {g.skills.join(", ")}
+            </li>
+          ))}
+        </ul>
+        <h2>Background</h2>
+        {content.background.map((b) => (
+          <section key={b.role}>
+            <h3>
+              {b.role}, {b.organization}
+            </h3>
+            <p>{b.dates}</p>
+          </section>
+        ))}
+        <h2>Interests</h2>
+        <ul>
+          {content.interests.map((i) => (
+            <li key={i.name}>
+              {i.name}
+            </li>
+          ))}
+        </ul>
+        <h2>Contact</h2>
+        <ul>
+          {content.links.emails.map((e) => (
+            <li key={e.address}>
+              {e.label}: <a href={`mailto:${e.address}`}>{e.address}</a>
+            </li>
+          ))}
+          <li>
+            <a href={content.links.github}>GitHub</a>
+          </li>
+          <li>
+            <a href={content.links.linkedin}>LinkedIn</a>
+          </li>
+          <li>
+            <a href={content.links.resume}>Résumé (PDF)</a>
+          </li>
+        </ul>
+      </main>
+    </>
   );
 }

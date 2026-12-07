@@ -2,13 +2,19 @@
    Its own palette, not the paper's: near-black space, silver and cool
    white type, one cool accent for what is live. */
 
-html:has(.uv),
-html:has(.uv) body {
+/* the plain document is always on the page, the 3D view or not: key the
+   ground to it, so the fallback reads light on dark too */
+html:has(.uv-doc),
+html:has(.uv-doc) body {
   background: #020203;
   color-scheme: dark;
 }
-/* the site's bar and page furniture stay on the current site */
-body:has(.uv) > :not(#content) {
+/* the paper's furniture and texture (retired with the paper site) stay off */
+body:has(.uv-doc) > :not(#content) {
+  display: none !important;
+}
+body:has(.uv-doc)::before,
+body:has(.uv-doc)::after {
   display: none !important;
 }
 

@@ -54,13 +54,13 @@ test("the page names no districts: no stop names and no captions, anywhere it re
   }
 });
 
-test("every old address redirects to its anchor, temporarily", () => {
+test("the site is the universe at /, and every old address redirects to it, temporarily", () => {
   const cfg = read("next.config.ts");
-  for (const s of ["about", "projects", "experience", "interests", "contact"])
-    assert.match(cfg, new RegExp(`source: "/${s}",\\s*destination: "/#${s}",\\s*permanent: false`));
-  assert.match(cfg, /source: "\/map",\s*destination: "\/",\s*permanent: false/);
-  // The old pages are gone, so nothing answers at those addresses but the redirect
-  for (const s of ["about", "projects", "experience", "interests", "contact", "map"]) assert.ok(!existsSync(`${root}app/${s}/page.tsx`), `app/${s}/page.tsx still exists`);
+  for (const s of ["about", "projects", "experience", "interests", "contact", "map", "universe", "city"]) assert.match(cfg, new RegExp(`"/${s}"`), s);
+  assert.match(cfg, /destination: "\/",\s*permanent: false/);
+  assert.match(cfg, /source: "\/city\/:path\*", destination: "\/", permanent: false/);
+  assert.match(read("app/page.tsx"), /<UniverseShell/);
+  for (const s of ["about", "projects", "experience", "interests", "contact", "map", "universe"]) assert.ok(!existsSync(`${root}app/${s}/page.tsx`), `app/${s}/page.tsx still exists`);
 });
 
 test("the sitemap is the one page", () => {
@@ -90,38 +90,6 @@ test("a section is a labelled section with its number and its heading, no band a
   for (const n of ["Projects", "Experience"]) {
     assert.match(read(`app/components/city2d/sections/${n}.tsx`), /<StationHead section=\{section\("\w+"\)\} \/>/, `${n} heads its row`);
   }
-});
-
-test("home is the hero: no h2", () => {
-  const src = read("app/components/city2d/Station.tsx");
-  assert.match(src, /\{heading \?\? <StationHead/, "the hero in place of the heading");
-  assert.match(read("app/page.tsx"), /<Station section=\{section\("home"\)\} heading=\{<Hero \/>\}(?: decor=\{<HomeDecor \/>\})? \/>/);
-  assert.doesNotMatch(read("app/components/city2d/sections/Hero.tsx"), /<h2/);
-  // The hero has no list of stops
-  assert.doesNotMatch(read("app/components/city2d/sections/Hero.tsx"), /StationIndex|station-index/);
-  for (const gone of ["StationIndex.tsx", "StationHere.tsx", "MetroLine.tsx"]) assert.ok(!existsSync(`${root}app/components/city2d/${gone}`), `${gone} is still there`);
-  const css = read("app/city.css");
-  for (const gone of [".station-caption", ".station-index", ".metro-line", ".station-line", ".station-stop"]) assert.ok(!css.includes(gone), `${gone} is still styled`);
-});
-
-test("the home page is the six stations, with the Skills anchor inside Projects", () => {
-  const page = read("app/page.tsx");
-  assert.match(page, /<Station /);
-  const projects = page.match(/<Station section=\{section\("projects"\)\} row(?: decor=\{<ProjectsDecor \/>\})?>([\s\S]*?)<\/Station>/)?.[1];
-  assert.ok(projects, "the projects station");
-  // Skills is Projects' own <section id="skills">, the page's only one
-  assert.match(projects, /<Projects \/>/);
-  assert.doesNotMatch(page, /id="skills"/, "no second Skills anchor on the page");
-  assert.match(read("app/components/city2d/sections/Projects.tsx"), /<section id="skills"/);
-  for (const [id, name, row] of [["about", "About", ""], ["experience", "Experience", " heading={<ExperienceHead />}"], ["interests", "Interests", ""]]) {
-    assert.match(page, new RegExp(`<Station section=\\{section\\("${id}"\\)\\}${row}(?: decor=\\{<\\w+ \\/>\\})?>\\s*<${name} \\/>\\s*</Station>`), `${id} is filled`);
-  }
-  // Contact, then the foot of the page (the colophon), which ends the last stop
-  assert.match(page, /<Station section=\{section\("contact"\)\}(?: decor=\{<ContactDecor \/>\})?>\s*<Contact \/>\s*<footer className="page-foot">\s*<Colophon \/>\s*<\/footer>\s*<\/Station>/, "contact is filled");
-  // The six stations are the journey's stops (CityTrack.tsx)
-  assert.match(page, /<CityTrack>\s*<Station section=\{section\("home"\)\}[\s\S]*<\/Station>\s*<\/CityTrack>/);
-  for (const id of ["home", "about", "projects", "experience", "interests", "contact"]) assert.match(page, new RegExp(`section\\("${id}"\\)`), `page renders ${id}`);
-  assert.match(page, /<Colophon \/>/);
 });
 
 test("no band of painting is styled (Task 12: the paper has no city)", () => {

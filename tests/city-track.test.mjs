@@ -3,11 +3,9 @@
 // The browser half (wheel, keys, touch, anchors, resize, inner scroll, no
 // scripts) is docs/ui/scripts/track-journey.mjs.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import vm from "node:vm";
-import { GLIDE_MS, ROOM_EMS, TRACK_MIN, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits, trackRoom, glideEase, glideMs, glideOn } from "../app/components/city2d/trackMath.ts";
-import { TRACK_SCRIPT, TRACK_WAIT_MS } from "../app/lib/track.ts";
+import { GLIDE_MS, ROOM_EMS, landing, nearestPlace, placeAt, scrollYForStop, stopAt, stopOffsets, trackFits, trackRoom, glideEase, glideMs, glideOn } from "../app/components/city2d/trackMath.ts";
 
 const root = new URL("../", import.meta.url).pathname;
 const read = (path) => readFileSync(`${root}${path}`, "utf8");
@@ -151,73 +149,6 @@ test("measure: the runway from the track's width, again on any resize, keeping t
   assert.match(read("app/city-track.css"), /overflow-anchor: none;/);
 });
 
-test("the head script turns the journey on before the first paint, only on / with room, and falls back", () => {
-  const layout = read("app/layout.tsx");
-  assert.match(layout, /<script dangerouslySetInnerHTML=\{\{ __html: TRACK_SCRIPT \}\} \/>/);
-  assert.ok(layout.indexOf("TRACK_SCRIPT }}") < layout.indexOf("<body>"), "in <head>");
-  assert.match(layout, /import "\.\/city-track\.css";/);
-  const run = (w, h, path = "/", ready = false, rem = "16px") => {
-    const attrs = {};
-    const timers = [];
-    const html = {
-      setAttribute: (k, v) => (attrs[k] = v),
-      removeAttribute: (k) => delete attrs[k],
-      hasAttribute: (k) => k in attrs || (k === "data-track-ready" && ready),
-    };
-    const listeners = {};
-    const history = { scrollRestoration: "auto" };
-    vm.runInNewContext(TRACK_SCRIPT, {
-      history,
-      document: { documentElement: html },
-      location: { pathname: path },
-      innerWidth: w,
-      innerHeight: h,
-      getComputedStyle: () => ({ fontSize: rem }),
-      addEventListener: (t, f) => (listeners[t] = f),
-      setTimeout: (f, ms) => timers.push([f, ms]),
-    });
-    return { attrs, history, fire: () => (listeners.load?.(), timers.forEach(([f]) => f()), attrs), timers };
-  };
-  // "/" opens on Home: the browser never puts back a scroll from before
-  // (a reload, Back into a new document), on the journey or stacked
-  assert.equal(run(1440, 900).history.scrollRestoration, "manual");
-  assert.equal(run(390, 844).history.scrollRestoration, "manual");
-  assert.equal(run(844, 390).history.scrollRestoration, "manual", "the stacked page too");
-  assert.equal(run(1440, 900, "/nope").history.scrollRestoration, "auto", "only on /");
-  const ct = code(read("app/components/city2d/CityTrack.tsx"));
-  assert.match(ct, /history\.scrollRestoration = "manual";\s*watched = [^;]*;\s*const remeasure = \(\) => \{\s*measure\(\);\s*remember\(wide\(\)\);\s*\};\s*remeasure\(\);/, "CityTrack too, for a page arrived at in the app");
-  assert.match(ct, /history\.scrollRestoration = "auto";/, "and puts it back on leaving");
-  // Opened without an anchor, the first measure moves nothing (an anchor: straight there)
-  assert.match(ct, /if \(first\) \{\s*first = false;\s*if \(location\.hash\.length > 1\) toHash\(location\.hash, true\);\s*\}/);
-  assert.equal(run(1440, 900).attrs["data-track"], "on");
-  assert.equal(run(390, 844).attrs["data-track"], undefined, "a phone reads top to bottom");
-  assert.equal(run(768, 1024).attrs["data-track"], "on", "a tablet keeps the journey");
-  // A panel needs ROOM_EMS of room (trackRoom), so a phone on its side reads stacked
-  assert.equal(run(844, 390).attrs["data-track"], undefined, "a phone on its side");
-  assert.equal(run(1024, 768).attrs["data-track"], "on", "a small laptop");
-  assert.equal(run(TRACK_MIN.width - 1, 900).attrs["data-track"], undefined);
-  assert.equal(run(800, TRACK_MIN.height - 1).attrs["data-track"], undefined);
-  assert.equal(run(1440, 900, "/nope").attrs["data-track"], undefined, "only the one page");
-  // 200% text: the height counts in ems (TRACK_MIN.ems), so a short screen reads stacked
-  assert.equal(run(844, 390, "/", false, "32px").attrs["data-track"], undefined, "a phone on its side at 200% text");
-  assert.equal(run(320, 640, "/", false, "32px").attrs["data-track"], undefined, "a small phone at 200% text");
-  assert.equal(run(390, 844, "/", false, "32px").attrs["data-track"], undefined, "a tall phone at 200% text: its sheet under 20em");
-  assert.equal(run(667, 375).attrs["data-track"], undefined, "a small phone on its side at 100%");
-  // The same rule in CityTrack's measure
-  for (const [w, h, rem] of [[844, 390, 32], [320, 640, 32], [390, 844, 32], [390, 844, 16], [667, 375, 16], [319, 900, 16], [1024, 768, 16], [1024, 768, 32], [1440, 900, 16], [320, 568, 16], [1024, 600, 16], [768, 1024, 32]]) {
-    const html = run(w, h, "/", false, `${rem}px`).attrs["data-track"] === "on";
-    assert.equal(trackFits(w, h, rem), html, `${w}×${h} at ${rem}px: the head script and measure() agree`);
-  }
-  assert.match(code(read("app/components/city2d/CityTrack.tsx")), /trackFits\(innerWidth, innerHeight, parseFloat\(getComputedStyle\(html\)\.fontSize\)\)/);
-  // The runway never measured (the scripts failed): the stacked page
-  const failed = run(1440, 900);
-  assert.equal(failed.fire()["data-track"], "fallback");
-  assert.equal(failed.timers[0][1], TRACK_WAIT_MS);
-  assert.equal(run(1440, 900, "/", true).fire()["data-track"], "on", "measured: it stays");
-  // CityTrack leaves a fallback alone
-  assert.match(code(read("app/components/city2d/CityTrack.tsx")), /if \(html\.dataset\.track !== "fallback"\)/);
-});
-
 test("the CSS: a sticky stage that can't be scrolled sideways, the move on the runway's own scroll", () => {
   const css = read("app/city-track.css");
   const body = code(css);
@@ -253,27 +184,6 @@ test("the CSS: a sticky stage that can't be scrolled sideways, the move on the r
   // ... where no sheet shows the next one's words: each stop the whole screen
   const phone = body.slice(body.indexOf("@media (max-aspect-ratio: 1 / 1)"));
   assert.match(phone, /\.track > \.station \{\s*width: 100cqw;/);
-});
-
-test("Task 12: no city behind the journey: no panorama, sky, parallax, weather or motion blur, only the track moves", () => {
-  const body = code(read("app/city-track.css"));
-  for (const gone of [".pano", ".band", ".track-sky", ".track-weather", "#contact::before", ".track::before", "@keyframes track-sky", "@keyframes track-hold", "@keyframes haze", "@keyframes beam", "@keyframes lights-on"]) assert.ok(!body.includes(gone), `city-track.css still has ${gone}`);
-  assert.match(body, /:root\[data-track="on"\]:not\(\[data-map\]\) \.track \{\s*animation: track-move linear both;/, "the track alone rides the runway (not the mind map: its camera is CityTrack\'s)");
-  const src = code(read("app/components/city2d/CityTrack.tsx"));
-  for (const gone of ["pano", "WeatherOverlay", "track-sky", "feGaussianBlur", "blur", "parallax", "trackjump"]) assert.ok(!src.includes(gone), `CityTrack still has ${gone}`);
-  // (the word, not the letters: "opacity" is fine)
-  assert.doesNotMatch(src, /\bcity\b/i, "CityTrack still has city");
-  // (the stage holds the track, and in it the mind map's string; the map's zoom key beside it)
-  assert.match(src, /<div className="track-stage">\s*<div className="track">\s*<MapString \/>\s*\{children\}\s*<\/div>/);
-  const math = code(read("app/components/city2d/trackMath.ts"));
-  for (const gone of ["parallax", "SKY_DEPTH", "panoKeys", "panoAt", "trackXForPano"]) assert.ok(!math.includes(gone), `trackMath still has ${gone}`);
-  for (const f of ["DistrictBand.tsx", "panorama.ts", "panoramaImages.ts", "homePlate.ts", "WeatherOverlay.tsx", "citySky.ts", "CityDriver.tsx", "useNear.ts"]) assert.ok(!existsSync(`${root}app/components/city2d/${f}`), `${f} is still there`);
-  for (const f of ["cityLook.ts", "skyParam.ts", "platePreload.ts", "precip.ts"]) assert.ok(!existsSync(`${root}app/lib/${f}`), `lib/${f} is still there`);
-  assert.ok(!existsSync(`${root}app/assets/city`), "the paintings are still there");
-  assert.doesNotMatch(read("app/layout.tsx"), /CityDriver|platePreload|PLATE_PRELOAD|panorama/);
-  assert.match(read("app/page.tsx"), /<CityTrack>/);
-  // Under prefers-contrast the panels lose their soft edges
-  assert.match(body, /@media \(prefers-contrast: more\) \{[\s\S]*\.track \.panel \{/);
 });
 
 test("arrivals: each panel and its pieces enter on the runway's timeline from the panel's place, reversing with the scroll; none in still view", () => {

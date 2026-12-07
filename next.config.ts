@@ -24,28 +24,16 @@ const nextConfig: NextConfig = {
     // a fresh cache anyway
     minimumCacheTTL: 2_678_400,
   },
-  // One page now (app/page.tsx): the old one-page-per-section addresses
-  // go to their station's anchor, so links already shared keep working.
-  // Temporary, so the addresses stay free. The old /map page is gone;
-  // it goes to the top. (A fragment such as
-  // /projects#skills never reaches the server: it lands on #projects.)
+  // One page: the universe (app/page.tsx), since 7 December 2026. Every
+  // older address (the paper site's sections, the 3D city's, the
+  // prototype's /universe) goes to it. Temporary, so the addresses stay free.
   async redirects() {
     return [
-      { source: "/about", destination: "/#about", permanent: false },
-      { source: "/projects", destination: "/#projects", permanent: false },
-      { source: "/experience", destination: "/#experience", permanent: false },
-      { source: "/interests", destination: "/#interests", permanent: false },
-      { source: "/contact", destination: "/#contact", permanent: false },
-      { source: "/map", destination: "/", permanent: false },
-      // The 3D city was removed (2026-11-22): its addresses go to the page,
-      // a section's page to its anchor, anything else under it to the top.
-      // Temporary too. Listed before the catch-all, which would match first.
-      { source: "/city", destination: "/", permanent: false },
-      { source: "/city/about", destination: "/#about", permanent: false },
-      { source: "/city/projects", destination: "/#projects", permanent: false },
-      { source: "/city/experience", destination: "/#experience", permanent: false },
-      { source: "/city/interests", destination: "/#interests", permanent: false },
-      { source: "/city/contact", destination: "/#contact", permanent: false },
+      ...["/about", "/projects", "/experience", "/interests", "/contact", "/map", "/universe", "/city"].map((source) => ({
+        source,
+        destination: "/",
+        permanent: false,
+      })),
       { source: "/city/:path*", destination: "/", permanent: false },
       // Short links to say aloud or print (richardlan.com/resume), read
       // from the profile so they follow it.

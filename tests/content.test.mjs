@@ -6,8 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { about, experience, interests, profile, projects, skillGroups } from "../app/data/portfolio.ts";
-import { sectionWords } from "../app/sections/metadata.ts";
-import { section, sections, siteUrl } from "../app/sections/registry.ts";
+import { sections, siteUrl } from "../app/sections/registry.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const isSentence = (text) => /[.!?]$/.test(text.trim());
@@ -65,25 +64,6 @@ test("contact details point somewhere real", () => {
   assert.match(profile.githubUrl, /^https:\/\/github\.com\//);
   assert.match(profile.linkedinUrl, /^https:\/\/www\.linkedin\.com\/in\//);
   for (const email of profile.emails) assert.match(email.address, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
-});
-
-test("every section in the registry is complete and is a station on the one page", () => {
-  const ids = sections.map((s) => s.id);
-  const hrefs = sections.map((s) => s.href);
-  assert.equal(new Set(ids).size, ids.length, "ids are unique");
-  assert.equal(new Set(hrefs).size, hrefs.length, "addresses are unique");
-  assert.ok(existsSync(`${root}app/page.tsx`), "the one page");
-  const page = readFileSync(`${root}app/page.tsx`, "utf8");
-  for (const s of sections) {
-    assert.equal(s.href, s.hash ? `/#${s.hash}` : "/", `${s.id}: its address is its anchor`);
-    assert.match(page, new RegExp(`<Station\\s+section=\\{section\\("${s.id}"\\)\\}`), `${s.id} has no station on the page`);
-    // (its summary and metadata live apart, read only on the server)
-    const w = sectionWords[s.id];
-    assert.ok(w.metadata.title && w.metadata.description, `${s.id}: metadata`);
-    assert.ok(isSentence(w.summary), `${s.id}: summary "${w.summary}"`);
-    assert.equal(section(s.id), s);
-    for (const sub of s.subsections ?? []) assert.match(sub.href, /^\/#[a-z-]+$/, `${s.id}: ${sub.title} is an anchor`);
-  }
 });
 
 test("the section starter is a template in docs, not a public page", () => {

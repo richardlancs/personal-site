@@ -56,43 +56,6 @@ test("the waiting state, the transitions and the lift are behind the guard too",
   assert.ok(hover.context.includes("@media (hover: hover) and (pointer: fine)"));
 });
 
-test("nothing loops; an item arrives once, and only once the script has marked the page", () => {
-  assert.doesNotMatch(css, /infinite/);
-  const waiting = all.find((b) => /opacity:\s*0\.001/.test(b.body) && b.prelude.includes(".reveal"));
-  // Only under html[data-arrive] (set by arrive.ts), and only items the
-  // script marked waiting (visible by default), so with JavaScript off
-  // nothing waits; never in print; never focused inside, or in the section
-  // a jump landed on
-  assert.ok(waiting.prelude.startsWith(":root[data-arrive]"), waiting.prelude);
-  assert.ok(waiting.context.includes("@media screen and (prefers-reduced-motion: no-preference)"), "screen only");
-  assert.match(waiting.prelude, /\.reveal\[data-arrive-wait\]:not\(:focus-within, :target \*\)/);
-  assert.match(waiting.body, /translate: var\(--arrive, 0 8px\)/, "a short move (a rise by default), no turn or scale");
-  // Each stop its own way: Projects from the right (on the journey only,
-  // so nothing overflows a stacked page), Experience down onto the line,
-  // the interests a fade, Contact a longer rise
-  assert.match(css, /:root\[data-track="on"\] #projects \{\s*--arrive: 3rem 0;/);
-  assert.match(css, /#experience \{\s*--arrive: 0 -0\.75rem;/);
-  assert.match(css, /#interests \{\s*--arrive: 0 0;/);
-  assert.match(css, /#contact \{\s*--arrive: 0 1\.25rem;/);
-  // The arrival is a transition on the mark, within --t-slow, --stagger apart
-  const arriving = all.find((b) => b.prelude.includes('.reveal[data-arrived="in"]'));
-  assert.match(arriving.body, /opacity var\(--t-slow\) var\(--ease-out\)/);
-  assert.match(arriving.body, /transition-delay: calc\(var\(--i, 0\) \* var\(--stagger\)\)/);
-  // The observer: one for the page, each item let go once marked; what's
-  // on screen or above it when it starts is marked before the page is
-  const arrive = read("app/components/ui/arrive.ts");
-  assert.equal((arrive.match(/new IntersectionObserver\(/g) ?? []).length, 1);
-  assert.match(arrive, /io\.unobserve\(e\.target\)/);
-  assert.match(arrive, /rootMargin: "0px 0px -5% 0px"/, "a tall item arrives as soon as its top edge is a little way in");
-  assert.doesNotMatch(arrive, /threshold/, "never waits for a share of a tall item's height");
-  assert.ok(arrive.indexOf('setAttribute("data-arrived", "")') < arrive.indexOf('setAttribute("data-arrive", "")'), "in view first, then the page");
-  // Started from inside each page, after hydration (Arrivals.tsx, rendered
-  // last in the page), never from the layout
-  assert.match(read("app/components/ui/Arrivals.tsx"), /useEffect\(\(\) => watchArrivals\(\), \[\]\)/);
-  assert.doesNotMatch(read("app/components/ui/GlassPress.tsx"), /watchArrivals/);
-  assert.match(read("app/page.tsx"), /<Arrivals \/>\s*<\/main>/);
-});
-
 test("the resting state is visible: no opacity 0 outside a keyframe's start", () => {
   for (const b of all) {
     if (inKeyframes(b) && b.prelude === "from") continue;

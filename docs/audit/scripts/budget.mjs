@@ -188,14 +188,17 @@ for (const [key, limit] of Object.entries(budgets)) {
   failed ||= !ok;
   console.log(`${ok ? "ok  " : "OVER"} ${key.padEnd(18)} ${String(value).padStart(10)} / ${limit}`);
 }
-const threeOnHome = withThree.filter((p) => reached.has(p));
+// Since 7 December 2026 / is the universe: three.js and its engine are
+// loaded there, but only on demand, never in the first load (the plain
+// document paints first, without them)
+const threeOnHome = withThree.filter((p) => reached.has(p) && reached.get(p) !== "on demand");
 const noThree = threeOnHome.length === 0;
 failed ||= !noThree;
-console.log(`${noThree ? "ok  " : "FAIL"} ${"no three.js on /".padEnd(18)} ${String(threeOnHome.length).padStart(10)} chunk(s) with WebGLRenderer that / reaches (${withThree.length} in the build, the universe's)`);
+console.log(`${noThree ? "ok  " : "FAIL"} ${"three.js deferred".padEnd(18)} ${String(threeOnHome.length).padStart(10)} chunk(s) with WebGLRenderer in /'s first load (${withThree.length} in the build)`);
 for (const p of threeOnHome) console.log(`       ${p.slice(dir.length + 1)} (/ loads it: ${reached.get(p)})`);
-const universeOnHome = allJs.filter((c) => c.universe && reached.has(c.f));
-failed ||= universeOnHome.length > 0;
-console.log(`${universeOnHome.length ? "FAIL" : "ok  "} ${"universe off /".padEnd(18)} ${String(universeOnHome.length).padStart(10)} universe chunk(s) / reaches`);
+// the universe's overlay (its words and keys) is in the first load; its engine is not
+const universeOnHome = allJs.filter((c) => c.universe && reached.has(c.f) && reached.get(c.f) !== "on demand");
+console.log(`info ${"universe at first".padEnd(18)} ${String(universeOnHome.length).padStart(10)} universe chunk(s) in /'s first load (the overlay)`);
 const allLinked = unlinkedCss.length === 0;
 failed ||= !allLinked;
 console.log(`${allLinked ? "ok  " : "FAIL"} ${"CSS all on /".padEnd(18)} ${String(unlinkedCss.length).padStart(10)} stylesheet(s) / doesn't link, besides the résumé's`);

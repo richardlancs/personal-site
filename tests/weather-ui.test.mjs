@@ -81,31 +81,3 @@ test("every weather icon is drawn, on the site's icon grid", () => {
     assert.ok(icons.includes(rule), rule);
 });
 
-test("the display is something to read, not a control, and announces nothing on its own", () => {
-  const clock = read("app/components/weather/WeatherClock.tsx");
-  assert.doesNotMatch(clock, /aria-live|role="(status|alert|timer)"/);
-  // No button, popover, handler, focus or press: plain text and a <time>
-  assert.doesNotMatch(clock, /<button|popover|onClick|tabIndex|className="glass|aria-label/);
-  assert.match(clock, /<p className="rh"/);
-  assert.match(clock, /<time className="rh-time" dateTime=/);
-  assert.match(read("app/components/city2d/TopBar.tsx"), /<WeatherClock \/>/);
-  // The data's credit is in every page's footer instead
-  const colophon = read("app/components/ui/Colophon.tsx");
-  assert.match(colophon, /weatherProvider\.url/);
-  assert.match(colophon, /weatherProvider\.licenceUrl/);
-  assert.match(read("app/page.tsx"), /<Colophon \/>/);
-  // On narrow screens the bar keeps one row: the display moves to the
-  // Sections menu's foot (R7, M4); it is labelled as the weather's, not
-  // where Richard lives (R12); it stays selectable text
-  const css = read("app/city.css");
-  assert.match(css, /@media \(max-width: 819px\) \{[\s\S]*?--bar-h: calc\(4\.25rem [\s\S]*?\.top-bar > \.rh \{\s*display: none;/);
-  assert.match(read("app/components/city2d/SectionsMenu.tsx"), /<WeatherClock \/>\s*<\/nav>/);
-  assert.match(css, /@media \(min-width: 820px\) \{\s*\.sections-menu \.rh \{\s*display: none;/);
-  assert.match(clock, /<span className="rh-label">Weather in <\/span>/);
-  // Without JavaScript it would never fill: not drawn, nor the keys that
-  // can't work (A11Y-13)
-  assert.match(css, /:root:not\(\[data-still\]\) :is\(\.top-bar-music, \.rh\) \{\s*display: none;/);
-  const rh = css.match(/\n\.rh \{([^}]*)\}/)[1];
-  assert.match(rh, /user-select: text/);
-  assert.doesNotMatch(rh, /cursor: pointer/);
-});

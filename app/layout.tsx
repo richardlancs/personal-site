@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import TopBar from "./components/city2d/TopBar";
 import ResumeHost from "./components/resume/ResumeHost";
 import GlassPress from "./components/ui/GlassPress";
 import { STILL_SCRIPT } from "./lib/still";
-import { TRACK_SCRIPT } from "./lib/track";
 import { siteUrl } from "./sections/registry";
 import "./city.css";
 import "./motion.css";
@@ -91,22 +89,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       data-paper="cream"
       className={`${display.variable} ${text.variable} ${heading.variable} ${hand.variable}`}
-      // The scripts below set data-still and data-track on <html> before React hydrates
+      // The script below sets data-still on <html> before React hydrates
       suppressHydrationWarning
     >
       <head>
         {/* Still view, before the first paint: the system's reduced-motion
             setting (lib/still.ts) */}
         <script dangerouslySetInnerHTML={{ __html: STILL_SCRIPT }} />
-        {/* The horizontal journey, on before the first paint where scripts
-            run and the screen has room (lib/track.ts) */}
-        <script dangerouslySetInnerHTML={{ __html: TRACK_SCRIPT }} />
       </head>
       <body>
         <a href="#content" className="skip-link glass">
           Skip to the page
         </a>
-        <TopBar />
         <div id="content" tabIndex={-1} className="outline-none">
           {children}
         </div>
