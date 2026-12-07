@@ -36,11 +36,18 @@ import { block, brushedMetal, ceramic, graphite, iceMaterial, smokeGlass } from 
 type Bar = { g: Group; phase: number; amp: number; hz: number };
 type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number; prints: Print[] | null; shownFor: number };
 
-// A photograph hanging from its object on a thread, in a white border
-type Print = { g: Group; photo: Mesh; frame: Mesh; thread: Line; slot: Vector3; tilt: number; k: number; look: number };
+// A photograph in a white border, on a thread from its object
+type Print = { g: Group; photo: Mesh; frame: Mesh; thread: Line; slot: Vector3; w: number; tilt: number; k: number; look: number };
 
-const PRINT_H = 0.15; // a print's height, in its object's frame
+// The chosen interest's photos come down in a row in front of the
+// mobile, large and square to the viewer, each still on its thread
+const PRINT_H = 0.5; // a print's height, in the mobile's frame
+const ROW_Y = -0.64; // the row's middle
+const ROW_Z = 0.55; // how far in front of the mobile
+const ROW_W = 1.9; // the widest the row may be
+const GAP = 0.07;
 const _top = new Vector3();
+const _from = new Vector3();
 
 // the objects are drawn at their own size, then hung a little larger
 const SCALE = 1.55;
@@ -55,12 +62,16 @@ export class Mobile extends Artifact {
   private order: MobileThing[];
   private open = 0;
   private turn = 0;
+  // the sway's own clock: it runs faster while hovered, so speeding up never jumps its phase
+  private swayT = 0;
   private picked: number | null = null;
   private hovered: number | null = null;
 
   private photos: string[][];
   private textures: Texture[] = [];
   private looked: Object3D | null = null;
+  // where the photos hang: square to the viewer, in front of the mobile
+  private gallery = new Group();
 
   constructor(position: Vector3, order: MobileThing[], photos: string[][] = []) {
     super("interests", position, { bob: 0.05, bobHz: 0.07, yaw: 0, tilt: 0.02, tiltHz: 0.04, phase: 5.1 });
@@ -225,45 +236,62 @@ export class Mobile extends Artifact {
     this.looked = o;
   }
 
-  // The prints for one interest, made the first time it is picked: a
-  // garland hung beneath its object, each photo on its own thread, fanned
-  // in a shallow arc so all of them face the viewer
+  // The prints for one interest, made the first time it is picked, and
+  // laid out again as each photo's shape becomes known
   private hang(i: number) {
     const x = this.things[i];
     if (x.prints) return;
+    if (!this.gallery.parent) this.pivot.add(this.gallery);
     const srcs = this.photos[i] ?? [];
     const loader = new TextureLoader();
-    const frameMat = new MeshBasicMaterial({ color: "#d9d6cf", toneMapped: false });
-    const threadMat = new LineBasicMaterial({ color: "#7d8590", transparent: true, opacity: 0.8 });
-    const n = srcs.length;
-    x.prints = srcs.map((src, k) => {
-      const a = n > 1 ? (k / (n - 1) - 0.5) * 2 : 0; // -1 .. 1 across the garland
-      const slot = new Vector3(a * Math.min(0.4, 0.12 * n), -0.3 - (1 - a * a) * 0.07, 0.02);
+    const frameMat = new MeshBasicMaterial({ color: "#e4e1da", toneMapped: false });
+    const threadMat = new LineBasicMaterial({ color: "#8a929c", transparent: true, opacity: 0.7 });
+    const prints: Print[] = srcs.map((src) => {
       const g = new Group();
       const photoMat = new MeshBasicMaterial({ color: "#111111", toneMapped: false });
       const photo = new Mesh(new PlaneGeometry(1, 1), photoMat);
-      photo.scale.set(PRINT_H * 0.8, PRINT_H, 1);
-      photo.position.z = 0.002;
+      photo.scale.set(PRINT_H * 0.75, PRINT_H, 1);
+      photo.position.set(0, 0.012, 0.002);
       const frame = new Mesh(new PlaneGeometry(1, 1), frameMat);
       g.add(frame, photo);
       const geo = new BufferGeometry();
       geo.setAttribute("position", new BufferAttribute(new Float32Array(6), 3));
       const thread = new Line(geo, threadMat);
-      x.g.add(g, thread);
+      this.gallery.add(g, thread);
       g.visible = thread.visible = false;
       this.hit.push(photo, frame);
+      const p: Print = { g, photo, frame, thread, slot: new Vector3(), w: PRINT_H * 0.75, tilt: 0, k: 0, look: 0 };
       loader.load(src, (t) => {
         t.colorSpace = SRGBColorSpace;
-        t.anisotropy = 4;
+        t.anisotropy = 8;
         this.textures.push(t);
         photoMat.map = t;
         photoMat.color.set("#ffffff");
         photoMat.needsUpdate = true;
         const img = t.image as { width: number; height: number };
-        const aspect = img.width / img.height;
-        photo.scale.set(PRINT_H * aspect, PRINT_H, 1);
+        p.w = PRINT_H * (img.width / img.height);
+        photo.scale.set(p.w, PRINT_H, 1);
+        this.layout(prints);
       });
-      return { g, photo, frame, thread, slot, tilt: -a * 0.22, k: 0, look: 0 };
+      return p;
+    });
+    x.prints = prints;
+    this.layout(prints);
+  }
+
+  // one row, centred, each print at its own width; a long row is shrunk
+  // to fit, and each print turned a touch, as if hung by hand
+  private layout(prints: Print[]) {
+    const n = prints.length;
+    const full = prints.reduce((sum, p) => sum + p.w + 0.03, 0) + GAP * (n - 1);
+    const fit = Math.min(1, ROW_W / full);
+    let at = -full / 2;
+    prints.forEach((p, j) => {
+      const w = p.w + 0.03;
+      p.slot.set((at + w / 2) * fit, ROW_Y, ROW_Z);
+      p.tilt = (j % 2 ? 1 : -1) * 0.03 * (n > 1 ? 1 : 0);
+      p.g.userData.fit = fit;
+      at += w + GAP;
     });
   }
 
@@ -279,24 +307,34 @@ export class Mobile extends Artifact {
     if (!x.prints) return;
     const k = this.reduced ? 60 : 1;
     x.shownFor = shown ? x.shownFor + dt : 0;
+    this.gallery.rotation.y = this.facing();
+    this.gallery.updateMatrixWorld();
+    // the thread starts at the object
+    x.g.getWorldPosition(_from);
+    this.gallery.worldToLocal(_from);
     x.prints.forEach((p, j) => {
-      // they unfold one after another out of the object, and fold back
-      const target = shown && (this.reduced || x.shownFor > 0.25 + j * 0.09) ? 1 : 0;
-      p.k = damp(p.k, target, (shown ? 4 : 7) * k, dt);
-      p.look = damp(p.look, this.looked === p.photo || this.looked === p.frame ? 1 : 0, 8 * k, dt);
+      // they come down one after another out of the object, and go back up
+      const target = shown && (this.reduced || x.shownFor > 0.2 + j * 0.08) ? 1 : 0;
+      p.k = damp(p.k, target, (shown ? 4.5 : 8) * k, dt);
+      p.look = damp(p.look, this.looked === p.photo || this.looked === p.frame ? 1 : 0, 10 * k, dt);
       const e = smooth(0, 1, p.k);
       p.g.visible = p.thread.visible = p.k > 0.01;
       if (!p.g.visible) return;
-      p.g.position.set(p.slot.x * e, p.slot.y * e, p.slot.z + p.look * 0.18);
-      p.g.rotation.z = p.tilt * e * (1 - p.look);
-      p.g.scale.setScalar(e * (1 + p.look * 1.1));
-      // the white border round the photo
-      p.frame.scale.set(p.photo.scale.x + 0.03, p.photo.scale.y + 0.045, 1);
-      p.frame.position.y = -0.008;
+      const fit = (p.g.userData.fit as number) ?? 1;
+      // from the object to its place in the row; pointed at, a print
+      // comes a little forward of its neighbours, never over them
+      p.g.position.copy(_from).lerp(p.slot, e);
+      p.g.position.z += p.look * 0.08;
+      p.g.rotation.z = p.tilt * (1 - p.look);
+      p.g.scale.setScalar(Math.max(0.001, e * fit * (1 + p.look * 0.06)));
+      p.g.renderOrder = p.look > 0.5 ? 1 : 0;
+      // the white border, a deeper margin at the foot
+      p.frame.scale.set(p.photo.scale.x + 0.03, PRINT_H + 0.06, 1);
+      p.frame.position.y = -0.006;
       // the thread: from the object down to the top of the print
-      _top.set(0, PRINT_H * 0.5 * p.g.scale.y + 0.015, 0).applyEuler(p.g.rotation).add(p.g.position);
+      _top.set(0, (PRINT_H * 0.5 + 0.03) * p.g.scale.y, 0).applyEuler(p.g.rotation).add(p.g.position);
       const pos = p.thread.geometry.getAttribute("position") as BufferAttribute;
-      pos.setXYZ(0, 0, -0.12, 0);
+      pos.setXYZ(0, _from.x, _from.y, _from.z);
       pos.setXYZ(1, _top.x, _top.y, _top.z);
       pos.needsUpdate = true;
     });
@@ -314,12 +352,13 @@ export class Mobile extends Artifact {
     const o = smooth(0, 1, this.open);
     const air = 1 + this.hover * 1.4;
     if (!this.reduced && !opening) this.turn += dt * 0.07 * air;
+    this.swayT += dt * air;
 
     // the top rod: turning in the air; open, square to the viewer
     let d = this.facing() - this.turn;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.bars.forEach((b, i) => {
-      const sway = this.reduced ? 0 : Math.sin(t * b.hz * Math.PI * 2 * air + b.phase) * b.amp * air;
+      const sway = this.reduced ? 0 : Math.sin(this.swayT * b.hz * Math.PI * 2 + b.phase) * b.amp * (0.6 + 0.4 * air);
       const base = i === 0 ? this.turn + d * o : 0;
       b.g.rotation.y = base + sway * (1 - o);
       // a little give in the tilt, as a real rod settles

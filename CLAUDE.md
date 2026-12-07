@@ -437,7 +437,7 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   `engine/StateMachine.ts`.
 - Six stops in the site's order (Phase 3, 7 December 2026, my words:
   "make the travel more smoothly, and add my other sections"): Identity
-  (Monolith), About (Folio: etched glass slides), Projects (Archive: a card
+  (Monolith), About (Folio: three aces, spades, hearts and diamonds, in frosted silver), Projects (Archive: a card
   per project carrying its cover, Skills in its words), Background
   (Assembly), Interests (Mobile: five hanging objects, photos in its
   words), Contact (Beacon). Positions and trails: `engine/places.ts`.
@@ -462,10 +462,12 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   barebones ... i will implement each section later on"): names, titles,
   dates, one-line project summaries and links only; every section's text
   is a "[Text to come]" placeholder until I write it.
-- Projects: each card names its project; a chosen project has All
-  projects, Previous and Next. Interests: a chosen interest's photos hang
-  beneath its object as prints on threads; pointing at one brings it
-  closer.
+- Projects: each card names its project; a chosen project comes to the
+  middle, large, and has All projects, Previous and Next. Interests: a
+  chosen interest's photos come down from its object on threads into one
+  large row in front of the mobile; pointing at one brings it a little
+  forward. About's third slide ("Away from the keyboard") keeps its ace,
+  its title "[Title to come]" (7 December 2026).
 - All geometry and textures procedural; nothing from igloo.inc or its
   clones. Words only from `portfolio.ts`; without scripts or WebGL the same
   words read as a plain document.

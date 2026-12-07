@@ -1,76 +1,152 @@
-// 02, About: the folio. Three slides of clear glass standing in a
-// machined graphite clamp, one for each part of the about page, its
-// heading etched into the glass in frost inside an etched border.
+// 02, About: the folio. Three playing cards, aces of three suits
+// (spades, hearts, diamonds), struck in frosted silver: a satin field
+// engraved with a fine rosette, the pips and indices raised and polished.
+// They stand in a machined graphite clamp, one for each part of the about
+// page.
 //
-// Idle: the slides stand close together, the stand turning slowly, the
-// slides breathing a little apart. Hover: they lean apart like a hand of
-// cards. Reveal: the stand turns to face the viewer and the slides fan
-// out wide around the clamp's pin, the etching catching light; each slide
-// is selectable: the picked one stands up and comes forward, the others
-// fold back.
+// Idle: the cards stand close together, the stand turning slowly, the
+// cards breathing a little apart. Hover: they lean apart like a hand of
+// cards. Reveal: the stand turns to face the viewer and the cards fan
+// out wide around the clamp's pin; each card is selectable: the picked
+// one stands up and comes forward, the others fold back.
 
-import { CanvasTexture, CylinderGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, SRGBColorSpace, Vector3 } from "three";
+import { CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, Shape, SRGBColorSpace, Texture, Vector3 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, graphite, iceMaterial } from "../kit";
+import { block, brushedMetal, graphite } from "../kit";
 
 type Slide = { hinge: Group; mesh: Mesh; pick: number; hover: number; mat: MeshPhysicalMaterial };
+type Suit = "spade" | "heart" | "diamond";
 
-const W = 0.78;
+// a poker card's proportions, 2.5 by 3.5
+const W = 0.74;
 const H = 1.04;
+const SUITS: Suit[] = ["spade", "heart", "diamond"];
 
-// The etching: the heading and a border, as a roughness map (etched is
-// rough, the face polished), a bump map (etched is cut in) and a glow map
-// (the etching lit from inside when the folio opens)
-function etching(text: string, index: string) {
+// A card: a thin plate with a card's round corners and softened edges,
+// its faces mapped edge to edge so the face's drawing fills it
+function cardGeometry() {
+  const r = 0.045;
+  const x = W / 2;
+  const y = H / 2;
+  const shape = new Shape();
+  shape.moveTo(-x + r, -y);
+  shape.lineTo(x - r, -y);
+  shape.quadraticCurveTo(x, -y, x, -y + r);
+  shape.lineTo(x, y - r);
+  shape.quadraticCurveTo(x, y, x - r, y);
+  shape.lineTo(-x + r, y);
+  shape.quadraticCurveTo(-x, y, -x, y - r);
+  shape.lineTo(-x, -y + r);
+  shape.quadraticCurveTo(-x, -y, -x + r, -y);
+  const geo = new ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 8 });
+  geo.translate(0, 0, -0.004);
+  const pos = geo.getAttribute("position");
+  const uv = geo.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + x) / W, (pos.getY(i) + y) / H);
+  return geo;
+}
+
+// One suit's pip, centred on (x, y), s tall
+function pip(g: CanvasRenderingContext2D, suit: Suit, x: number, y: number, s: number) {
+  g.beginPath();
+  if (suit === "diamond") {
+    const w = s * 0.38;
+    const h = s * 0.5;
+    g.moveTo(x, y - h);
+    g.quadraticCurveTo(x + w * 0.35, y - h * 0.35, x + w, y);
+    g.quadraticCurveTo(x + w * 0.35, y + h * 0.35, x, y + h);
+    g.quadraticCurveTo(x - w * 0.35, y + h * 0.35, x - w, y);
+    g.quadraticCurveTo(x - w * 0.35, y - h * 0.35, x, y - h);
+  } else {
+    // the classic heart curve; a spade is a heart upside down on a stem
+    const flip = suit === "spade" ? -1 : 1;
+    const k = s / 34;
+    const oy = suit === "spade" ? 0.08 * s : -0.02 * s;
+    for (let i = 0; i <= 64; i++) {
+      const t = (i / 64) * Math.PI * 2;
+      const hx = 16 * Math.sin(t) ** 3;
+      const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      const px = x + hx * k;
+      const py = y + oy - flip * hy * k;
+      if (i) g.lineTo(px, py);
+      else g.moveTo(px, py);
+    }
+    if (suit === "spade") {
+      g.moveTo(x, y + 0.12 * s);
+      g.quadraticCurveTo(x + 0.04 * s, y + 0.4 * s, x + 0.2 * s, y + 0.5 * s);
+      g.lineTo(x - 0.2 * s, y + 0.5 * s);
+      g.quadraticCurveTo(x - 0.04 * s, y + 0.4 * s, x, y + 0.12 * s);
+    }
+  }
+  g.closePath();
+  g.fill();
+}
+
+// The face, drawn three ways from one plan: the colour (satin silver,
+// the engraving a shade lighter, the pips darker so they read), the
+// roughness (the field frosted, the pips and rims polished) and the
+// relief (the pips and rims raised), which also lights them when open
+function face(suit: Suit) {
   const w = 512;
   const h = Math.round((512 * H) / W);
-  const draw = (bg: string, fg: string) => {
+  const draw = (bg: string, line: string, mark: string) => {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
     const g = c.getContext("2d")!;
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = fg;
-    g.fillStyle = fg;
-    g.lineWidth = 3;
-    g.strokeRect(26, 26, w - 52, h - 52);
-    g.font = `500 22px ui-monospace, "SF Mono", Menlo, monospace`;
-    g.textBaseline = "top";
-    g.fillText(index, 50, 50);
-    // the heading, wrapped to the slide, shrunk to fit
-    let size = 58;
-    const words = text.split(" ");
-    let lines: string[] = [];
-    for (let k = 0; k < 12; k++) {
-      g.font = `500 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-      lines = [];
-      let line = "";
-      for (const word of words) {
-        const next = line ? `${line} ${word}` : word;
-        if (g.measureText(next).width > w - 110 && line) {
-          lines.push(line);
-          line = word;
-        } else line = next;
-      }
-      lines.push(line);
-      if (lines.length <= 3 && lines.every((l) => g.measureText(l).width <= w - 100)) break;
-      size *= 0.92;
+    // the engraving: a rosette of fine rings round the centre pip
+    g.strokeStyle = line;
+    g.lineWidth = 1.4;
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      g.beginPath();
+      g.arc(w / 2 + Math.cos(a) * 62, h / 2 + Math.sin(a) * 62, 118, 0, Math.PI * 2);
+      g.stroke();
     }
-    lines.forEach((l, i) => g.fillText(l, 50, 110 + i * size * 1.12));
-    // a machined rule near the foot
-    g.fillRect(50, h - 90, 120, 3);
+    // the rims: a double line just inside the edge
+    g.strokeStyle = mark;
+    g.lineWidth = 4;
+    g.strokeRect(24, 24, w - 48, h - 48);
+    g.lineWidth = 1.5;
+    g.strokeRect(36, 36, w - 72, h - 72);
+    // the ace's one great pip, on a polished disc that clears the engraving
+    g.fillStyle = bg;
+    g.beginPath();
+    g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = mark;
+    g.lineWidth = 2;
+    g.stroke();
+    g.fillStyle = mark;
+    pip(g, suit, w / 2, h / 2, 170);
+    // the indices: A over a small pip, top left and, turned, bottom right
+    for (const turn of [0, Math.PI]) {
+      g.save();
+      g.translate(w / 2, h / 2);
+      g.rotate(turn);
+      g.translate(-w / 2, -h / 2);
+      g.font = `600 64px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "top";
+      g.fillText("A", 82, 52);
+      pip(g, suit, 82, 150, 44);
+      g.restore();
+    }
     return c;
   };
-  const cut = draw("#fff", "#000");
-  const rough = new CanvasTexture(cut);
-  rough.colorSpace = LinearSRGBColorSpace;
-  rough.anisotropy = 8;
-  const glowCanvas = draw("#000", "#fff");
-  const glow = new CanvasTexture(glowCanvas);
-  glow.colorSpace = SRGBColorSpace;
-  glow.anisotropy = 8;
-  return { rough, glow };
+  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
+    const t = new CanvasTexture(c);
+    t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  return {
+    color: tex(draw("#d5d9df", "#eef1f4", "#4a515b"), true),
+    rough: tex(draw("#9a9a9a", "#7a7a7a", "#2a2a2a"), false),
+    relief: tex(draw("#000000", "#262626", "#ffffff"), false),
+  };
 }
 
 export class Folio extends Artifact {
@@ -104,26 +180,32 @@ export class Folio extends Artifact {
     this.stand.add(pin);
     this.hit.push(clamp, jaw);
 
-    headings.slice(0, 3).forEach((text, i) => {
-      const { rough, glow } = etching(text, String.fromCharCode(65 + i));
-      const base = iceMaterial({ thickness: 0.18, rough: 0.6, frost: 0.06, tint: "#f1f5fa" });
-      const mat = base.clone();
-      base.dispose();
-      mat.roughnessMap = rough;
-      mat.bumpMap = rough;
-      mat.bumpScale = 1.6;
-      mat.emissiveMap = glow;
-      mat.emissive.set("#cfdcff");
-      mat.emissiveIntensity = 0;
+    SUITS.forEach((suit) => {
+      const { color, rough, relief } = face(suit);
+      const mat = new MeshPhysicalMaterial({
+        color: "#ffffff",
+        map: color,
+        metalness: 0.92,
+        roughness: 1,
+        roughnessMap: rough,
+        bumpMap: relief,
+        bumpScale: 1.2,
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.35,
+        emissive: "#dfe8ff",
+        emissiveMap: relief,
+        emissiveIntensity: 0,
+      });
       const hinge = new Group();
       hinge.position.y = -0.4;
-      const mesh = new Mesh(block(W, H, 0.035, 0.03, 3), mat);
+      const mesh = new Mesh(cardGeometry(), mat);
       mesh.position.y = H / 2 + 0.02;
       hinge.add(mesh);
       this.stand.add(hinge);
       this.hit.push(mesh);
       this.slides.push({ hinge, mesh, pick: 0, hover: 0, mat });
     });
+    void headings;
   }
 
   partOf(o: Object3D) {
@@ -161,18 +243,20 @@ export class Folio extends Artifact {
       // slide stands upright, the others lean further away from it
       const lean = c * (0.06 + this.hover * 0.12 + this.open * 0.42) * (1 - s.pick) + others * Math.sign(c || (this.picked! < i ? 1 : -1)) * 0.18 * rv;
       s.hinge.rotation.z = -lean;
-      s.hinge.position.z = c * (0.05 + breathe) * (1 - this.open * 0.6) + s.pick * 0.42 - others * 0.12 * rv;
+      // fanned, each card sits clear of the next in depth, and a hovered
+      // one slides straight forward of the hand (never tipping into it)
+      s.hinge.position.z = c * (0.05 + breathe) * (1 - this.open * 0.2) + s.pick * 0.42 - others * 0.12 * rv + s.hover * 0.1 * (1 - s.pick);
       s.hinge.position.y = -0.4 + s.pick * 0.16 + s.hover * 0.03;
-      s.hinge.rotation.x = -s.hover * 0.04 - this.open * 0.06 * (1 - s.pick);
-      // the etching glows faintly at rest, so it reads from the journey
-      s.mat.emissiveIntensity = 0.1 + this.hover * 0.15 + rv * (0.3 + s.pick * 0.9 + s.hover * 0.3) * (others ? 0.5 : 1);
+      s.hinge.rotation.x = -this.open * 0.06 * (1 - s.pick);
+      // the pips catch a little light at rest, so they read from the journey
+      s.mat.emissiveIntensity = 0.04 + this.hover * 0.06 + rv * (0.08 + s.pick * 0.18 + s.hover * 0.08) * (others ? 0.5 : 1);
     });
   }
 
   dispose() {
     for (const s of this.slides) {
-      s.mat.roughnessMap?.dispose();
-      s.mat.emissiveMap?.dispose();
+      const maps: (Texture | null)[] = [s.mat.map, s.mat.roughnessMap, s.mat.bumpMap];
+      maps.forEach((m) => m?.dispose());
     }
     super.dispose();
   }

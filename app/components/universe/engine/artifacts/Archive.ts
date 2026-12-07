@@ -234,21 +234,23 @@ export class Archive extends Artifact {
       const x = (col - (cols - 1) / 2) * (CW + 0.12);
       const y = (row === 0 ? 1 : -1) * (CH / 2 + 0.06);
       // in front of the axle, curved back at the sides
-      const z = 0.42 - Math.abs(x) * 0.28 + c.pick * 0.6 - others * 0.25 + c.hover * 0.06;
+      // a chosen project comes to the middle and right up to the viewer,
+      // large; the rest step well back
+      const z = 0.42 - Math.abs(x) * 0.28 + c.pick * 1.1 - others * 0.55 + c.hover * 0.06;
       const bend = -x * 0.3 * (1 - c.pick);
-      _p2.set(x * (1 - c.pick * 0.3), y * (1 - c.pick), z).applyAxisAngle(Y, face);
+      _p2.set(x * (1 - c.pick), y * (1 - c.pick), z).applyAxisAngle(Y, face);
       _q2.setFromAxisAngle(Y, face + bend);
 
       c.g.position.copy(_p).lerp(_p2, m);
       c.g.quaternion.copy(_q).slerp(_q2, m);
-      c.g.scale.setScalar(1 + c.pick * 0.55 - others * 0.08 * rv);
+      c.g.scale.setScalar(1 + c.pick * 1.45 - others * 0.12 * rv);
       // the arm runs from the card's inner edge to the axle, and retracts
       c.arm.position.x = -(CW / 2 + R / 2);
       c.arm.scale.x = Math.max(0.001, 1 - m);
       c.arm.visible = m < 0.98;
 
       // the screen: dark on the index, lit on the wall
-      const target = m * (others ? 0.4 : 1) * (0.85 + c.hover * 0.15) + (0.16 + this.hover * 0.14) * (1 - m);
+      const target = m * (others ? 0.25 : 1) * (0.85 + c.hover * 0.15) + (0.16 + this.hover * 0.14) * (1 - m);
       c.lit = damp(c.lit, target, 6 * k, dt);
       c.screenMat.color.setScalar(c.lit);
       // the names read on the index too, brighter on the wall
