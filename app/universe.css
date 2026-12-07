@@ -1,6 +1,10 @@
 /* The universe's interface: thin, technical, out of the artifacts' way.
    Its own palette, not the paper's: near-black space, silver and cool
-   white type, one cool accent for what is live. */
+   white type, and one accent, champagne gold (the aces' gold, 7 December
+   2026), in golden-ratio measure: the ground is about 62% of what you
+   see, silver type about 24% (62/phi), and gold only the rest, kept to
+   the one thing that is live at a time (the stop you're at, the chosen
+   part, what is hovered or focused). */
 
 /* the plain document is always on the page, the 3D view or not: key the
    ground to it, so the fallback reads light on dark too */
@@ -23,7 +27,7 @@ body:has(.uv-doc)::after {
   --uv-muted: #9aa3ae;
   --uv-dim: #5d6570;
   --uv-line: rgb(233 237 242 / 0.18);
-  --uv-live: #bcd2ff;
+  --uv-live: #d6b46a;
   --uv-sans: Ronzino, "Helvetica Neue", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --uv-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --uv-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -38,7 +42,7 @@ body:has(.uv-doc)::after {
   font-family: "Helvetica Neue", system-ui, sans-serif;
   line-height: 1.6;
 }
-.uv-doc a { color: #bcd2ff; }
+.uv-doc a { color: #d6b46a; }
 .uv-doc h1 { font-size: 2rem; }
 .uv[data-mode="running"] ~ .uv-doc { display: none; }
 .uv-fallback-note {
@@ -176,7 +180,8 @@ body:has(.uv-doc)::after {
   transition: width 280ms var(--uv-ease), background-color 200ms;
 }
 .uv-progress [aria-current="location"] { color: var(--uv-ink); }
-.uv-progress [aria-current="location"] .uv-tick { width: 30px; background: var(--uv-ink); }
+/* the stop you're at: its tick phi squared times the others' (14 x 2.618), in gold */
+.uv-progress [aria-current="location"] .uv-tick { width: 37px; height: 2px; background: var(--uv-live); }
 .uv-tick-label {
   font: 500 11px/1 var(--uv-mono);
   letter-spacing: 0.06em;
@@ -280,6 +285,8 @@ body:has(.uv-doc)::after {
 .uv[data-revealed] .uv-words > :nth-child(4) { transition-delay: 180ms; }
 .uv[data-revealed] .uv-words > :nth-child(5) { transition-delay: 240ms; }
 .uv[data-revealed] .uv-words > :nth-child(n + 6) { transition-delay: 300ms; }
+/* the open section's number: the one gold mark in its words */
+.uv-eyebrow .uv-num { color: var(--uv-live); }
 .uv-eyebrow {
   margin: 0 0 10px;
   font: 500 12px/1 var(--uv-mono);
@@ -464,3 +471,6 @@ body:has(.uv-doc)::after {
   white-space: nowrap;
 }
 .uv-placeholder { margin: 0 0 18px; font: 500 13px/1.4 var(--uv-mono); color: var(--uv-dim); }
+
+/* links underline in gold: the accent marks what can be followed */
+.uv-links a, .uv-contact a { text-decoration-color: var(--uv-live); }
