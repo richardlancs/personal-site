@@ -1,6 +1,6 @@
-// 02, About: the folio. Three playing cards, aces of three suits
-// (spades, hearts, diamonds), struck in frosted silver: a satin field
-// engraved with a fine rosette, the pips and indices raised and polished.
+// 02, About: the folio. Three playing cards of clear glass, aces of three
+// suits (spades, hearts, diamonds): a rosette and rims frosted into the
+// glass, the A and the rims inlaid in silver, the suit's pips in gold.
 // They stand in a machined graphite clamp, one for each part of the about
 // page.
 //
@@ -10,11 +10,11 @@
 // out wide around the clamp's pin; each card is selectable: the picked
 // one stands up and comes forward, the others fold back.
 
-import { CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, Shape, SRGBColorSpace, Texture, Vector3 } from "three";
+import { CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, PlaneGeometry, Shape, Texture, Vector3 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, graphite } from "../kit";
+import { block, brushedMetal, graphite, iceMaterial } from "../kit";
 
-type Slide = { hinge: Group; mesh: Mesh; pick: number; hover: number; mat: MeshPhysicalMaterial };
+type Slide = { hinge: Group; mesh: Mesh; pick: number; hover: number; glass: MeshPhysicalMaterial; metals: MeshPhysicalMaterial[] };
 type Suit = "spade" | "heart" | "diamond";
 
 // a poker card's proportions, 2.5 by 3.5
@@ -82,71 +82,83 @@ function pip(g: CanvasRenderingContext2D, suit: Suit, x: number, y: number, s: n
   g.fill();
 }
 
-// The face, drawn three ways from one plan: the colour (satin silver,
-// the engraving a shade lighter, the pips darker so they read), the
-// roughness (the field frosted, the pips and rims polished) and the
-// relief (the pips and rims raised), which also lights them when open
+// The face, drawn as three masks from one plan: the etching frosted into
+// the glass (a rosette of fine rings round the centre, a double rim), the
+// silver (the A in each corner and the rims) and the gold (the suit's
+// pips). White is where each one is.
+type Layer = "etch" | "silver" | "gold";
 function face(suit: Suit) {
   const w = 512;
   const h = Math.round((512 * H) / W);
-  const draw = (bg: string, line: string, mark: string) => {
+  const draw = (layer: Layer) => {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
     const g = c.getContext("2d")!;
-    g.fillStyle = bg;
+    g.fillStyle = layer === "etch" ? "#262626" : "#000";
     g.fillRect(0, 0, w, h);
-    // the engraving: a rosette of fine rings round the centre pip
-    g.strokeStyle = line;
-    g.lineWidth = 1.4;
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
+    g.fillStyle = g.strokeStyle = "#fff";
+    if (layer === "etch") {
+      g.lineWidth = 1.6;
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        g.beginPath();
+        g.arc(w / 2 + Math.cos(a) * 62, h / 2 + Math.sin(a) * 62, 118, 0, Math.PI * 2);
+        g.stroke();
+      }
+      // the centre stays clear, so the gold pip sits on clean glass
+      g.fillStyle = "#262626";
       g.beginPath();
-      g.arc(w / 2 + Math.cos(a) * 62, h / 2 + Math.sin(a) * 62, 118, 0, Math.PI * 2);
+      g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (layer === "silver") {
+      g.lineWidth = 5;
+      g.strokeRect(24, 24, w - 48, h - 48);
+      g.lineWidth = 2.5;
+      g.strokeRect(38, 38, w - 76, h - 76);
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
       g.stroke();
     }
-    // the rims: a double line just inside the edge
-    g.strokeStyle = mark;
-    g.lineWidth = 4;
-    g.strokeRect(24, 24, w - 48, h - 48);
-    g.lineWidth = 1.5;
-    g.strokeRect(36, 36, w - 72, h - 72);
-    // the ace's one great pip, on a polished disc that clears the engraving
-    g.fillStyle = bg;
-    g.beginPath();
-    g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = mark;
-    g.lineWidth = 2;
-    g.stroke();
-    g.fillStyle = mark;
-    pip(g, suit, w / 2, h / 2, 170);
+    if (layer === "gold") pip(g, suit, w / 2, h / 2, 170);
     // the indices: A over a small pip, top left and, turned, bottom right
     for (const turn of [0, Math.PI]) {
       g.save();
       g.translate(w / 2, h / 2);
       g.rotate(turn);
       g.translate(-w / 2, -h / 2);
-      g.font = `600 64px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-      g.textAlign = "center";
-      g.textBaseline = "top";
-      g.fillText("A", 82, 52);
-      pip(g, suit, 82, 150, 44);
+      if (layer === "silver") {
+        g.font = `600 66px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+        g.textAlign = "center";
+        g.textBaseline = "top";
+        g.fillText("A", 84, 54);
+      }
+      if (layer === "gold") pip(g, suit, 84, 152, 44);
       g.restore();
     }
-    return c;
-  };
-  const tex = (c: HTMLCanvasElement, srgb: boolean) => {
     const t = new CanvasTexture(c);
-    t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
+    t.colorSpace = LinearSRGBColorSpace;
     t.anisotropy = 8;
     return t;
   };
-  return {
-    color: tex(draw("#d5d9df", "#eef1f4", "#4a515b"), true),
-    rough: tex(draw("#9a9a9a", "#7a7a7a", "#2a2a2a"), false),
-    relief: tex(draw("#000000", "#262626", "#ffffff"), false),
-  };
+  return { etch: draw("etch"), silver: draw("silver"), gold: draw("gold") };
+}
+
+// Polished metal laid on the glass, cut to a mask
+function inlay(mask: CanvasTexture, tone: string) {
+  return new MeshPhysicalMaterial({
+    color: tone,
+    metalness: 1,
+    roughness: 0.24,
+    alphaMap: mask,
+    alphaTest: 0.5,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.1,
+    emissive: tone,
+    emissiveIntensity: 0,
+  });
 }
 
 export class Folio extends Artifact {
@@ -181,29 +193,29 @@ export class Folio extends Artifact {
     this.hit.push(clamp, jaw);
 
     SUITS.forEach((suit) => {
-      const { color, rough, relief } = face(suit);
-      const mat = new MeshPhysicalMaterial({
-        color: "#ffffff",
-        map: color,
-        metalness: 0.92,
-        roughness: 1,
-        roughnessMap: rough,
-        bumpMap: relief,
-        bumpScale: 1.2,
-        clearcoat: 0.5,
-        clearcoatRoughness: 0.35,
-        emissive: "#dfe8ff",
-        emissiveMap: relief,
-        emissiveIntensity: 0,
-      });
+      const { etch, silver, gold } = face(suit);
+      // the card: clear glass, the rosette and rims frosted into it
+      const base = iceMaterial({ thickness: 0.06, rough: 0.7, frost: 0.05, tint: "#f1f5fa" });
+      const glass = base.clone();
+      base.dispose();
+      glass.roughnessMap = etch;
+      glass.bumpMap = etch;
+      glass.bumpScale = 0.6;
       const hinge = new Group();
       hinge.position.y = -0.4;
-      const mesh = new Mesh(cardGeometry(), mat);
+      const mesh = new Mesh(cardGeometry(), glass);
       mesh.position.y = H / 2 + 0.02;
+      // the inlays, just proud of the face
+      const metals = [inlay(silver, "#dfe3e8"), inlay(gold, "#e0b557")];
+      for (const m of metals) {
+        const plate = new Mesh(new PlaneGeometry(W, H), m);
+        plate.position.z = 0.0125;
+        mesh.add(plate);
+      }
       hinge.add(mesh);
       this.stand.add(hinge);
       this.hit.push(mesh);
-      this.slides.push({ hinge, mesh, pick: 0, hover: 0, mat });
+      this.slides.push({ hinge, mesh, pick: 0, hover: 0, glass, metals });
     });
     void headings;
   }
@@ -249,13 +261,14 @@ export class Folio extends Artifact {
       s.hinge.position.y = -0.4 + s.pick * 0.16 + s.hover * 0.03;
       s.hinge.rotation.x = -this.open * 0.06 * (1 - s.pick);
       // the pips catch a little light at rest, so they read from the journey
-      s.mat.emissiveIntensity = 0.04 + this.hover * 0.06 + rv * (0.08 + s.pick * 0.18 + s.hover * 0.08) * (others ? 0.5 : 1);
+      const lit = 0.06 + this.hover * 0.06 + rv * (0.08 + s.pick * 0.16 + s.hover * 0.08) * (others ? 0.5 : 1);
+      for (const m of s.metals) m.emissiveIntensity = lit;
     });
   }
 
   dispose() {
     for (const s of this.slides) {
-      const maps: (Texture | null)[] = [s.mat.map, s.mat.roughnessMap, s.mat.bumpMap];
+      const maps: (Texture | null)[] = [s.glass.roughnessMap, ...s.metals.map((m) => m.alphaMap)];
       maps.forEach((m) => m?.dispose());
     }
     super.dispose();
