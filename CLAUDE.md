@@ -466,8 +466,8 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   middle, large, and has All projects, Previous and Next. Interests: a
   chosen interest's photos come down from its object on threads into one
   large row in front of the mobile; pointing at one brings it a little
-  forward. About's third slide ("Away from the keyboard") keeps its ace,
-  its title "[Title to come]" (7 December 2026).
+  forward. About's third slide ("Away from the keyboard") is "What's next",
+  its words to come (7 December 2026).
 - All geometry and textures procedural; nothing from igloo.inc or its
   clones. Words only from `portfolio.ts`; without scripts or WebGL the same
   words read as a plain document.

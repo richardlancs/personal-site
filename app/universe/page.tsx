@@ -41,8 +41,8 @@ export default function UniversePage() {
       dates: e.endDate ? `${e.startDate} to ${e.endDate}` : e.startDate,
       location: e.location ?? "",
     })),
-    // the interests have their own stop: this slide keeps its card, its title to come
-    about: about.map((a) => ({ heading: a.seeAlso === "interests" ? "[Title to come]" : a.heading })),
+    // the interests have their own stop: this slide becomes What's next, its words to come
+    about: about.map((a) => ({ heading: a.seeAlso === "interests" ? "What's next" : a.heading })),
     projects: projects.map((p) => {
       const shot = p.screenshots?.[p.cover ?? 0];
       return {
