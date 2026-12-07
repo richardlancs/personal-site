@@ -7,6 +7,7 @@
 // reveals. It reads the world's state from a small store; it never runs
 // per frame.
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createStore, type UniverseSnapshot } from "./engine/store";
 import type { World } from "./engine/World";
@@ -173,9 +174,9 @@ export default function UniverseShell({ content }: { content: UniverseContent })
       <div ref={runway} className="uv-runway" style={{ height: `${ARTIFACTS.length * LOOPS * STEP + 100}vh` }} aria-hidden="true" />
 
       <header className="uv-bar">
-        <a className="uv-name" href="/universe" onClick={(e) => (e.preventDefault(), snap.selected ? back() : world.current?.travel(0))}>
+        <Link className="uv-name" href="/" onClick={(e) => (e.preventDefault(), snap.selected ? back() : world.current?.travel(0))}>
           {content.name}
-        </a>
+        </Link>
         <nav className="uv-nav" aria-label="Artifacts">
           <a className="uv-link" href={content.links.resume} target="_blank" rel="noreferrer">
             Résumé
@@ -223,6 +224,23 @@ export default function UniverseShell({ content }: { content: UniverseContent })
           <span className="uv-label-sub">{hovered >= 0 ? `${ARTIFACTS[hovered].kind} · select to open` : ""}</span>
         </span>
       </div>
+
+      {/* a small envelope that keeps you company on the journey: always in
+          the corner, its flap lifting when you point at it */}
+      <a className="uv-mail" href={`mailto:${content.links.email}`} hidden={!running} data-away={snap.selected ? "" : undefined}>
+        <span className="uv-mail-float" aria-hidden="true">
+          <span className="uv-mail-env">
+            <span className="uv-mail-back" />
+            <span className="uv-mail-letter" />
+            <span className="uv-mail-front" />
+            <span className="uv-mail-flap">
+              <span className="uv-mail-seal" />
+            </span>
+          </span>
+          <span className="uv-mail-star" />
+        </span>
+        <span className="uv-mail-label">email me</span>
+      </a>
 
       <p className="uv-hint" hidden={!running || !!snap.selected}>
         Scroll to travel. Select an artifact to open it.

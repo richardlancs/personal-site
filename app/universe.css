@@ -474,3 +474,108 @@ body:has(.uv-doc)::after {
 
 /* links underline in gold: the accent marks what can be followed */
 .uv-links a, .uv-contact a { text-decoration-color: var(--uv-live); }
+
+/* "email me": a small envelope in the lower right corner that travels
+   with you (7 December 2026). Silver like the type, sealed in the gold
+   accent, a gold mote circling it; it bobs and turns a little in the
+   still air, and pointing at it lifts the flap and the letter. */
+.uv-mail {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
+  text-decoration: none;
+  color: var(--uv-muted);
+}
+.uv-mail[hidden] { display: none; }
+.uv-mail-label {
+  font: 500 11px/1 var(--uv-mono);
+  letter-spacing: 0.06em;
+  transition: color 200ms;
+  order: -1;
+}
+.uv-mail-float {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  perspective: 240px;
+  animation: uv-mail-bob 5.2s ease-in-out infinite alternate;
+}
+.uv-mail-env {
+  position: relative;
+  width: 30px;
+  height: 20px;
+  transform-style: preserve-3d;
+  animation: uv-mail-turn 7.4s ease-in-out infinite alternate;
+}
+.uv-mail-env > span { position: absolute; inset: 0; border-radius: 2px; }
+.uv-mail-back { background: linear-gradient(160deg, #5d6570, #3a4049); }
+.uv-mail-letter {
+  inset: 2px 3px 4px !important;
+  background: linear-gradient(#f1f3f6, #d9dde3);
+  transition: transform 320ms var(--uv-ease);
+}
+.uv-mail-front {
+  background: linear-gradient(170deg, #e4e8ed, #9aa3ae);
+  clip-path: polygon(0 18%, 50% 62%, 100% 18%, 100% 100%, 0 100%);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.4);
+}
+.uv-mail-flap {
+  background: linear-gradient(180deg, #f4f6f9, #b8bfc8);
+  clip-path: polygon(0 0, 100% 0, 50% 62%);
+  transform-origin: 50% 0;
+  transition: transform 360ms var(--uv-ease);
+}
+.uv-mail-seal {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f3dca2, var(--uv-live) 55%, #9c7a34);
+}
+.uv-mail-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px;
+  border-radius: 50%;
+  background: var(--uv-live);
+  box-shadow: 0 0 4px rgb(214 180 106 / 0.8);
+  animation: uv-mail-orbit 9s linear infinite;
+}
+@keyframes uv-mail-bob { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
+@keyframes uv-mail-turn { from { transform: rotateY(-22deg) rotateX(8deg); } to { transform: rotateY(18deg) rotateX(-4deg); } }
+@keyframes uv-mail-orbit {
+  from { transform: rotate(0turn) translateX(21px) scale(1); }
+  50% { transform: rotate(0.5turn) translateX(21px) scale(0.6); }
+  to { transform: rotate(1turn) translateX(21px) scale(1); }
+}
+@media (hover: hover) {
+  .uv-mail:hover { color: var(--uv-live); }
+  .uv-mail:hover .uv-mail-flap { transform: rotateX(165deg); }
+  .uv-mail:hover .uv-mail-letter { transform: translateY(-7px); }
+}
+.uv-mail:focus-visible .uv-mail-flap { transform: rotateX(165deg); }
+.uv-mail:focus-visible .uv-mail-letter { transform: translateY(-7px); }
+/* on a phone the open words sit at the foot: the envelope steps aside;
+   travelling, the hint wraps clear of it */
+@media (max-aspect-ratio: 1/1), (max-width: 759px) {
+  .uv-mail[data-away] { display: none; }
+  .uv-hint { right: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uv-mail-float, .uv-mail-env, .uv-mail-star { animation: none; }
+  .uv-mail-star { transform: translateX(21px); }
+}
