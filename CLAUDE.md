@@ -437,7 +437,7 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   `engine/StateMachine.ts`.
 - Six stops in the site's order (Phase 3, 7 December 2026, my words:
   "make the travel more smoothly, and add my other sections"): Identity
-  (Monolith), About (Folio: three glass aces, spades, hearts and diamonds, the A and rims in silver, the pips in gold), Projects (Archive: a card
+  (Monolith), About (Folio: three glass aces, spades, hearts and diamonds, silver rims, the A and pips gold on red suits and silver on black, lit on hover), Projects (Archive: a card
   per project carrying its cover, Skills in its words), Background
   (Assembly), Interests (Mobile: five hanging objects, photos in its
   words), Contact (Beacon). Positions and trails: `engine/places.ts`.

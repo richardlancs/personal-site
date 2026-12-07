@@ -1,6 +1,7 @@
 // 02, About: the folio. Three playing cards of clear glass, aces of three
 // suits (spades, hearts, diamonds): a rosette and rims frosted into the
-// glass, the A and the rims inlaid in silver, the suit's pips in gold.
+// glass, rims inlaid in silver, the A and the pips in one metal: gold
+// for the red suits, silver for the black.
 // They stand in a machined graphite clamp, one for each part of the about
 // page.
 //
@@ -21,6 +22,8 @@ type Suit = "spade" | "heart" | "diamond";
 const W = 0.74;
 const H = 1.04;
 const SUITS: Suit[] = ["spade", "heart", "diamond"];
+const SILVER = "#dfe3e8";
+const GOLD = "#e0b557";
 
 // A card: a thin plate with a card's round corners and softened edges,
 // its faces mapped edge to edge so the face's drawing fills it
@@ -83,10 +86,10 @@ function pip(g: CanvasRenderingContext2D, suit: Suit, x: number, y: number, s: n
 }
 
 // The face, drawn as three masks from one plan: the etching frosted into
-// the glass (a rosette of fine rings round the centre, a double rim), the
-// silver (the A in each corner and the rims) and the gold (the suit's
-// pips). White is where each one is.
-type Layer = "etch" | "silver" | "gold";
+// the glass (a rosette of fine rings round the centre), the rims (silver)
+// and the marks (the A in each corner and the suit's pips, in one metal:
+// gold on a red suit, silver on a black). White is where each one is.
+type Layer = "etch" | "rims" | "marks";
 function face(suit: Suit) {
   const w = 512;
   const h = Math.round((512 * H) / W);
@@ -112,7 +115,7 @@ function face(suit: Suit) {
       g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
       g.fill();
     }
-    if (layer === "silver") {
+    if (layer === "rims") {
       g.lineWidth = 5;
       g.strokeRect(24, 24, w - 48, h - 48);
       g.lineWidth = 2.5;
@@ -122,20 +125,20 @@ function face(suit: Suit) {
       g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
       g.stroke();
     }
-    if (layer === "gold") pip(g, suit, w / 2, h / 2, 170);
+    if (layer === "marks") pip(g, suit, w / 2, h / 2, 170);
     // the indices: A over a small pip, top left and, turned, bottom right
     for (const turn of [0, Math.PI]) {
       g.save();
       g.translate(w / 2, h / 2);
       g.rotate(turn);
       g.translate(-w / 2, -h / 2);
-      if (layer === "silver") {
+      if (layer === "marks") {
         g.font = `600 66px "Helvetica Neue", Helvetica, Arial, sans-serif`;
         g.textAlign = "center";
         g.textBaseline = "top";
         g.fillText("A", 84, 54);
       }
-      if (layer === "gold") pip(g, suit, 84, 152, 44);
+      if (layer === "marks") pip(g, suit, 84, 152, 44);
       g.restore();
     }
     const t = new CanvasTexture(c);
@@ -143,7 +146,7 @@ function face(suit: Suit) {
     t.anisotropy = 8;
     return t;
   };
-  return { etch: draw("etch"), silver: draw("silver"), gold: draw("gold") };
+  return { etch: draw("etch"), rims: draw("rims"), marks: draw("marks") };
 }
 
 // Polished metal laid on the glass, cut to a mask
@@ -193,7 +196,7 @@ export class Folio extends Artifact {
     this.hit.push(clamp, jaw);
 
     SUITS.forEach((suit) => {
-      const { etch, silver, gold } = face(suit);
+      const { etch, rims, marks } = face(suit);
       // the card: clear glass, the rosette and rims frosted into it
       const base = iceMaterial({ thickness: 0.06, rough: 0.7, frost: 0.05, tint: "#f1f5fa" });
       const glass = base.clone();
@@ -201,12 +204,17 @@ export class Folio extends Artifact {
       glass.roughnessMap = etch;
       glass.bumpMap = etch;
       glass.bumpScale = 0.6;
+      // the etching is what lights when hovered
+      glass.emissive.set("#cfdcff");
+      glass.emissiveMap = etch;
+      glass.emissiveIntensity = 0;
       const hinge = new Group();
       hinge.position.y = -0.4;
       const mesh = new Mesh(cardGeometry(), glass);
       mesh.position.y = H / 2 + 0.02;
       // the inlays, just proud of the face
-      const metals = [inlay(silver, "#dfe3e8"), inlay(gold, "#e0b557")];
+      const tone = suit === "spade" ? SILVER : GOLD;
+      const metals = [inlay(rims, SILVER), inlay(marks, tone)];
       for (const m of metals) {
         const plate = new Mesh(new PlaneGeometry(W, H), m);
         plate.position.z = 0.0125;
@@ -261,8 +269,12 @@ export class Folio extends Artifact {
       s.hinge.position.y = -0.4 + s.pick * 0.16 + s.hover * 0.03;
       s.hinge.rotation.x = -this.open * 0.06 * (1 - s.pick);
       // the pips catch a little light at rest, so they read from the journey
-      const lit = 0.06 + this.hover * 0.06 + rv * (0.08 + s.pick * 0.16 + s.hover * 0.08) * (others ? 0.5 : 1);
+      // hovered, a card lights up: its metal glows and the glass takes a
+      // soft light (the whole hand a little when the folio is hovered)
+      const glow = Math.max(s.hover, this.hover * (1 - rv) * 0.6);
+      const lit = (0.06 + rv * (0.08 + s.pick * 0.16)) * (others ? 0.5 : 1) + glow * 0.9;
       for (const m of s.metals) m.emissiveIntensity = lit;
+      s.glass.emissiveIntensity = glow * 0.22;
     });
   }
 

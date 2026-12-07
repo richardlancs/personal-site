@@ -72,6 +72,10 @@ export class Mobile extends Artifact {
   private looked: Object3D | null = null;
   // where the photos hang: square to the viewer, in front of the mobile
   private gallery = new Group();
+  // 0 to 1 as a chosen interest's photos are out: the mobile lifts and
+  // steps back to give them the front
+  private aside = 0;
+  private topY = 0;
 
   constructor(position: Vector3, order: MobileThing[], photos: string[][] = []) {
     super("interests", position, { bob: 0.05, bobHz: 0.07, yaw: 0, tilt: 0.02, tiltHz: 0.04, phase: 5.1 });
@@ -116,6 +120,7 @@ export class Mobile extends Artifact {
     hook.position.y = 0.74;
     this.pivot.add(hook);
     const top = makeBar(this.pivot, new Vector3(0, 0.7, 0), 1.4, 0.06, 0.2, 0);
+    this.topY = this.bars[0].g.position.y;
     const topG = this.bars[0].g;
     const left = makeBar(topG, top(-0.7), 0.8, 0, 0.32, 1);
     const leftG = this.bars[1].g;
@@ -253,6 +258,10 @@ export class Mobile extends Artifact {
       photo.scale.set(PRINT_H * 0.75, PRINT_H, 1);
       photo.position.set(0, 0.012, 0.002);
       const frame = new Mesh(new PlaneGeometry(1, 1), frameMat);
+      // drawn over the mobile, so no object ever cuts through a photo
+      for (const m of [frameMat, photoMat]) m.depthTest = false;
+      frame.renderOrder = 10;
+      photo.renderOrder = 11;
       g.add(frame, photo);
       const geo = new BufferGeometry();
       geo.setAttribute("position", new BufferAttribute(new Float32Array(6), 3));
@@ -327,7 +336,9 @@ export class Mobile extends Artifact {
       p.g.position.z += p.look * 0.08;
       p.g.rotation.z = p.tilt * (1 - p.look);
       p.g.scale.setScalar(Math.max(0.001, e * fit * (1 + p.look * 0.06)));
-      p.g.renderOrder = p.look > 0.5 ? 1 : 0;
+      // the one pointed at draws over its neighbours
+      p.frame.renderOrder = p.look > 0.5 ? 12 : 10;
+      p.photo.renderOrder = p.look > 0.5 ? 13 : 11;
       // the white border, a deeper margin at the foot
       p.frame.scale.set(p.photo.scale.x + 0.03, PRINT_H + 0.06, 1);
       p.frame.position.y = -0.006;
@@ -365,13 +376,20 @@ export class Mobile extends Artifact {
       b.g.rotation.z = this.reduced ? 0 : Math.sin(t * b.hz * 3 + b.phase) * 0.03 * (1 - o);
     });
 
+    const showing = this.picked !== null && opening && (this.photos[this.picked]?.length ?? 0) > 0;
+    this.aside = damp(this.aside, showing ? 1 : 0, 3 * k, dt);
+    const as = smooth(0, 1, this.aside);
+    this.bars[0].g.position.y = this.topY + as * 0.22;
+    this.bars[0].g.position.z = -as * 0.45;
+
     this.things.forEach((x, i) => {
       x.pick = damp(x.pick, this.picked === i ? 1 : 0, 4 * k, dt);
       x.hover = damp(x.hover, this.hovered === i ? 1 : 0, 8 * k, dt);
       const others = this.picked !== null && this.picked !== i ? 1 : 0;
       if (!this.reduced) x.spin.rotation.y += dt * x.rate * (1 + x.pick * 1.5) * (0.6 + o);
-      x.g.scale.setScalar(1 + x.pick * 0.7 + x.hover * 0.08 - others * 0.18 * this.reveal);
-      x.g.position.z = x.pick * 0.35 - others * 0.25 * this.reveal;
+      // with its photos out, the chosen object stays its own size, back with the rest
+      x.g.scale.setScalar(1 + x.pick * 0.7 * (1 - as * 0.7) + x.hover * 0.08 - others * 0.18 * this.reveal);
+      x.g.position.z = x.pick * 0.35 * (1 - as) - others * 0.25 * this.reveal;
       if (this.picked === i && opening) this.hang(i);
       this.animatePrints(x, this.picked === i && opening, dt);
     });
