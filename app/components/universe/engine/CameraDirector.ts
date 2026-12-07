@@ -7,12 +7,13 @@
 // The pointer adds a small parallax in every mode.
 
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
-import { STOPS } from "./places";
+import { RING_CENTRE, STOPS } from "./places";
 
 // how much the journey lingers at each stop (0 none; below 1 it never stops)
-const HOLD = 0.8;
-// the spring's natural frequency: higher follows the scroll more tightly
-const FOLLOW = 3.6;
+const HOLD = 0.82;
+// the spring's natural frequency: lower gathers speed more gently and
+// carries it longer, like a mass; higher follows the scroll more tightly
+const FOLLOW = 2.1;
 
 // smootherstep: no jolt at either end (its acceleration starts and ends at 0)
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -72,47 +73,56 @@ export class CameraDirector {
       return s.position.clone().add(s.eye.clone().sub(s.position).multiplyScalar(back));
     });
     this.looks = STOPS.map((s) => s.look.clone().lerp(s.position.clone().add(new Vector3(0, -0.15, 0)), tall));
-    // One curve through every stop for the eye, and one for where it
-    // looks, so the flight has no corners anywhere: between each pair of
-    // stops a waypoint lifted above the midpoint, so the camera rises over
-    // the trail and settles into the next view
+    // One closed curve through every stop for the eye, and one for where
+    // it looks, so the flight has no corners anywhere and Contact runs on
+    // into Identity: between each pair of stops a waypoint on the camera's
+    // ring, a little raised, so the camera swings round rather than cutting
+    // the corner
     const eyePts: Vector3[] = [];
     const lookPts: Vector3[] = [];
-    for (let i = 0; i < STOPS.length; i++) {
+    const n = STOPS.length;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
       eyePts.push(this.eyes[i]);
       lookPts.push(this.looks[i]);
-      if (i < STOPS.length - 1) {
-        eyePts.push(this.eyes[i].clone().lerp(this.eyes[i + 1], 0.5).add(new Vector3(0, 1.4, 1.2)));
-        // the gaze leads: by mid-flight it is already turning to the next stop
-        lookPts.push(this.looks[i].clone().lerp(this.looks[i + 1], 0.66).add(new Vector3(0, 0.3, 0)));
-      }
+      const mid = this.eyes[i].clone().lerp(this.eyes[j], 0.5);
+      const r = this.eyes[i].clone().sub(RING_CENTRE).setY(0).length();
+      const flat = mid.clone().sub(RING_CENTRE).setY(0);
+      // a step back toward the middle mid-turn, so the view widens as it swings
+      eyePts.push(RING_CENTRE.clone().add(flat.setLength(r - 1.2)).setY(mid.y + 0.4));
+      // the gaze leads: by mid-flight it is already turning to the next stop
+      lookPts.push(this.looks[i].clone().lerp(this.looks[j], 0.6).add(new Vector3(0, 0.2, 0)));
     }
-    this.eyeCurve = new CatmullRomCurve3(eyePts, false, "centripetal");
-    this.lookCurve = new CatmullRomCurve3(lookPts, false, "centripetal");
+    this.eyeCurve = new CatmullRomCurve3(eyePts, true, "centripetal");
+    this.lookCurve = new CatmullRomCurve3(lookPts, true, "centripetal");
   }
 
-  // The pose at a place along the journey. The place is eased so the
-  // camera slows near each stop without ever stopping dead: the speed
-  // falls to a fifth at a stop and peaks between, with no corners in it
+  // The pose at a place along the journey (any number: the loop repeats
+  // every STOPS.length). The place is eased so the camera gathers speed
+  // slowly out of a stop and slows into the next, like falling from one
+  // well of gravity into another, without ever stopping dead
   journeyPose(x: number, eye: Vector3, look: Vector3) {
-    const n = STOPS.length - 1;
-    const c = MathUtils.clamp(x, 0, n);
-    if (n === 0) {
-      eye.copy(this.eyes[0]);
-      look.copy(this.looks[0]);
-      return;
-    }
-    const i = Math.min(Math.floor(c), n - 1);
+    const n = STOPS.length;
+    const c = ((x % n) + n) % n;
+    const i = Math.floor(c);
     const f = c - i;
     const shaped = i + f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * HOLD;
-    // stop i sits at point 2i of 2n + 1
-    const u = MathUtils.clamp(shaped / n, 0, 1);
+    // stop i sits at point 2i of 2n, round the closed curve
+    const u = (((shaped / n) % 1) + 1) % 1;
     this.eyeCurve.getPoint(u, eye);
     this.lookCurve.getPoint(u, look);
   }
 
+  // The loop: move the journey's place by whole turns without the camera
+  // moving (the scroll wraps by the same amount)
+  shift(stops: number) {
+    this.target += stops;
+    this.progress += stops;
+  }
+
   get nearestStop() {
-    return Math.round(MathUtils.clamp(this.progress, 0, STOPS.length - 1));
+    const n = STOPS.length;
+    return ((Math.round(this.progress) % n) + n) % n;
   }
 
   setPointer(x: number, y: number) {

@@ -3,7 +3,7 @@
 // the inspection rotation the visitor drags. Each artifact subclass builds
 // its own geometry and decides what those values do to it.
 
-import { Camera, Group, Object3D, Quaternion, Vector2, Vector3 } from "three";
+import { Camera, Group, Object3D, Quaternion, Vector2, Vector3, type WebGLRenderer } from "three";
 import type { ArtifactId } from "../places";
 
 export const damp = (a: number, b: number, lambda: number, dt: number) => a + (b - a) * (1 - Math.exp(-lambda * dt));
@@ -157,6 +157,11 @@ export abstract class Artifact {
     if (!this.resetting) return;
     this.pivot.quaternion.slerp(_q.identity(), 1 - Math.exp(-6 * dt));
     if (this.pivot.quaternion.angleTo(_q) < 0.002) this.resetting = false;
+  }
+
+  // Anything worth uploading to the GPU ahead of arrival (pictures)
+  preload(renderer: WebGLRenderer) {
+    void renderer;
   }
 
   // ----------------------------------------------------------- picking

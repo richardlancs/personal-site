@@ -441,12 +441,19 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   per project carrying its cover, Skills in its words), Background
   (Assembly), Interests (Mobile: five hanging objects, photos in its
   words), Contact (Beacon). Positions and trails: `engine/places.ts`.
-- Native scroll drives the camera along the stops; scroll is locked only
-  while an artifact is open; wheel and pinch zoom only while inspecting.
-  The travel is one continuous curve through every stop (eye and gaze),
-  followed by a critically damped spring, slowing to a fifth of its speed
-  at each stop; snap marks (`proximity`) settle a scroll that ends near a
-  stop.
+- An infinite loop (7 December 2026, my words: "make it an infinite loop
+  ... accelerate slower and slow down towards section to section so that
+  it acts liek gravity"): the six stops on one ring, the camera on a
+  smaller ring inside looking out, Contact's trail running on to
+  Identity; the runway holds three turns and jumps a whole turn near
+  either end, so scrolling never meets an end either way.
+- Native scroll drives the camera; scroll is locked only while an
+  artifact is open; wheel and pinch zoom only while inspecting. The travel
+  is one closed curve (eye and gaze) followed by a soft critically damped
+  spring (`FOLLOW` 2.1), slowing near each stop (`HOLD`); once the
+  visitor stops scrolling between stops, the page glides to the nearer
+  one on a sine ease (gravity), letting go at any wheel, touch, key or
+  click. Project covers are uploaded at idle so arriving never stalls.
 - All geometry and textures procedural; nothing from igloo.inc or its
   clones. Words only from `portfolio.ts`; without scripts or WebGL the same
   words read as a plain document.

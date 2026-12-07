@@ -56,10 +56,7 @@ body:has(.uv) > :not(#content) {
 }
 .uv[data-selected] .uv-canvas { touch-action: none; }
 .uv-runway { position: relative; pointer-events: none; }
-/* a stop at every snap mark; proximity, so a scroll that stops near one
-   settles on it and one that stops between stays between */
-html:has(.uv[data-mode="running"]) { scroll-snap-type: y proximity; }
-.uv-snap { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; }
+
 
 .uv-num {
   font-family: var(--uv-mono);

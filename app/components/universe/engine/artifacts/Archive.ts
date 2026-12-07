@@ -22,6 +22,7 @@ import {
   Texture,
   TextureLoader,
   Vector3,
+  type WebGLRenderer,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
 import { block, brushedMetal, graphite, machinedRing, smokeGlass } from "../kit";
@@ -127,6 +128,14 @@ export class Archive extends Artifact {
     });
   }
 
+  // Fetched and uploaded while the world is idle after it opens, so the
+  // first arrival here never stalls on decoding six pictures
+  preload(renderer: WebGLRenderer) {
+    this.renderer = renderer;
+    this.load();
+  }
+  private renderer: WebGLRenderer | null = null;
+
   // The pictures load the first time anyone shows interest
   private load() {
     if (this.loaded) return;
@@ -147,6 +156,7 @@ export class Archive extends Artifact {
         this.textures.push(t);
         mat.map = t;
         mat.needsUpdate = true;
+        this.renderer?.initTexture(t);
       });
     });
   }

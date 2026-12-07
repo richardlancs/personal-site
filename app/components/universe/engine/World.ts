@@ -26,7 +26,7 @@ import { Archive, type ArchiveCard } from "./artifacts/Archive";
 import { Mobile, type MobileThing } from "./artifacts/Mobile";
 import { CameraDirector } from "./CameraDirector";
 import { Interaction } from "./Interaction";
-import { STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
+import { LOOPS, RING_CENTRE, STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
 import { PostFX } from "./PostFX";
 import { Starfield } from "./Starfield";
 import { StarTrail } from "./StarTrails";
@@ -130,6 +130,9 @@ export class World {
     };
     for (const s of STOPS) {
       const a = factory[s.id](s.position);
+      // each artifact turns its front to the middle of the ring, where
+      // the camera travels
+      a.root.rotation.y = Math.atan2(RING_CENTRE.x - s.position.x, RING_CENTRE.z - s.position.z);
       a.reduced = this.reduced;
       this.artifacts.push(a);
       this.scene.add(a.root);
@@ -166,6 +169,13 @@ export class World {
     addEventListener("resize", onResize);
     addEventListener("scroll", onScroll, { passive: true });
     this.cleanup.push(() => removeEventListener("resize", onResize), () => removeEventListener("scroll", onScroll));
+    // any input of the visitor's own lets go of a settling glide at once
+    // (passive: nothing here ever holds the scroll back)
+    const onInput = () => this.letGo();
+    for (const type of ["wheel", "touchstart", "pointerdown", "keydown"] as const) {
+      addEventListener(type, onInput, { passive: true });
+      this.cleanup.push(() => removeEventListener(type, onInput));
+    }
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
       else this.loop();
@@ -174,6 +184,8 @@ export class World {
     this.cleanup.push(() => document.removeEventListener("visibilitychange", vis));
     this.timer.connect(document);
 
+    // start in the middle turn of the loop, so there is room both ways
+    if (scrollY - this.runwayTop() < STOPS.length * this.stepPx() * 0.5) scrollTo({ top: this.scrollForStop(STOPS.length), behavior: "instant" });
     this.readScroll();
     this.director.progress = this.director.target;
 
@@ -190,6 +202,8 @@ export class World {
       idle(() => {
         preloadJolt();
         useJoltWhenReady();
+        // pictures uploaded ahead, so arriving at a stop never stalls
+        for (const a of this.artifacts) a.preload(this.renderer);
       });
     }
   }
@@ -285,8 +299,10 @@ export class World {
     this.trails.forEach((t) => (t.activeTarget = t.trail.from === id || t.trail.to === id ? 1 : 0));
     // the journey moves to this artifact's stop, so Back returns here
     const i = stopIndex(id);
-    this.savedScroll = this.scrollForStop(i);
-    this.director.setJourney(i, true);
+    const here = this.nearestTurn(i);
+    this.letGo();
+    this.savedScroll = this.scrollForStop(here);
+    this.director.setJourney(here, true);
     this.lockScroll(true);
     this.o.store.set({ selected: id, hovered: null, part: null, revealed: false, stop: i });
     this.o.canvas.style.cursor = "grab";
@@ -335,43 +351,99 @@ export class World {
     if (this.sm.inspecting) this.director.zoomBy(f);
   }
 
-  // Travel to a stop along the journey (the progress dots): scroll there
+  // Travel to a stop along the journey (the progress ticks): the nearest
+  // way round the loop, with the same glide as settling
   travel(i: number) {
     if (!this.sm.inWorld) return;
-    scrollTo({ top: this.scrollForStop(i), behavior: this.reduced ? "instant" : "smooth" });
+    this.glideTo(this.nearestTurn(i));
+  }
+
+  // The copy of stop i nearest where the journey is, round the loop
+  private nearestTurn(i: number) {
+    const n = STOPS.length;
+    return i + n * Math.round((this.director.progress - i) / n);
   }
 
   private scrollLocked = false;
   private lockScroll(on: boolean) {
     this.scrollLocked = on;
     const html = document.documentElement;
-    if (on) {
-      html.style.overflow = "hidden";
-      scrollTo({ top: this.savedScroll, behavior: "instant" });
-    } else {
-      html.style.overflow = "";
-      scrollTo({ top: this.savedScroll, behavior: "instant" });
-    }
+    html.style.overflow = on ? "hidden" : "";
+    scrollTo({ top: this.savedScroll, behavior: "instant" });
   }
 
-  // The runway is a screen tall plus one step per stop after the first;
-  // each stop sits at the top of its step (where its snap mark is)
+  // The runway is a screen tall plus a step per stop for LOOPS turns of
+  // the loop; stop k (counting round and round) sits at k steps
   private stepPx() {
-    const r = this.o.runway;
-    return Math.max(1, (r.offsetHeight - innerHeight) / Math.max(1, STOPS.length - 1));
-  }
-
-  private scrollForStop(i: number) {
-    return this.runwayTop() + i * this.stepPx();
-  }
-
-  private readScroll() {
-    if (this.scrollLocked) return;
-    this.director.setJourney((scrollY - this.runwayTop()) / this.stepPx());
+    return Math.max(1, (this.o.runway.offsetHeight - innerHeight) / (STOPS.length * LOOPS));
   }
 
   private runwayTop() {
     return this.o.runway.getBoundingClientRect().top + scrollY;
+  }
+
+  private scrollForStop(k: number) {
+    return this.runwayTop() + k * this.stepPx();
+  }
+
+  private lastScroll = 0;
+  private readScroll() {
+    if (this.scrollLocked) return;
+    const n = STOPS.length;
+    const step = this.stepPx();
+    const raw = (scrollY - this.runwayTop()) / step;
+    // the loop: kept within the middle of the runway by jumping a whole
+    // turn, which looks the same, so the scroll never meets an end
+    if (raw < n * 0.5 || raw > n * (LOOPS - 0.5)) {
+      const turns = raw < n * 0.5 ? 1 : -1;
+      this.director.shift(turns * n);
+      if (this.glide) {
+        this.glide.from += turns * n * step;
+        this.glide.to += turns * n * step;
+      }
+      this.wrote = scrollY + turns * n * step;
+      scrollTo({ top: this.wrote, behavior: "instant" });
+      return;
+    }
+    // our own glide's writes are not the visitor scrolling
+    if (Math.abs(scrollY - this.wrote) > 1.5) this.lastScroll = performance.now();
+    this.director.setJourney(raw);
+  }
+
+  // Settling, like gravity: once the visitor stops scrolling between two
+  // stops, the page glides on to the nearer one, slow to start and slow to
+  // land; any scroll, touch, key or click of theirs lets go at once
+  private glide: { from: number; to: number; t: number; dur: number } | null = null;
+  private wrote = -1;
+  private letGo() {
+    this.glide = null;
+    this.lastScroll = performance.now();
+  }
+
+  private glideTo(k: number) {
+    const to = this.scrollForStop(k);
+    const dist = Math.abs(to - scrollY) / this.stepPx();
+    if (dist < 0.002) return;
+    this.glide = { from: scrollY, to, t: 0, dur: this.reduced ? 0 : Math.min(2.4, Math.max(0.7, 0.6 + dist * 1.1)) };
+  }
+
+  private settle(dt: number) {
+    if (this.scrollLocked || !this.sm.inWorld) return;
+    if (!this.glide) {
+      if (performance.now() - this.lastScroll < 260) return;
+      const raw = (scrollY - this.runwayTop()) / this.stepPx();
+      if (Math.abs(raw - Math.round(raw)) > 0.004) this.glideTo(Math.round(raw));
+      if (!this.glide) return;
+    }
+    const g = this.glide;
+    g.t = g.dur === 0 ? 1 : Math.min(1, g.t + dt / g.dur);
+    const e = 0.5 - Math.cos(Math.PI * g.t) / 2;
+    this.wrote = g.from + (g.to - g.from) * e;
+    scrollTo({ top: this.wrote, behavior: "instant" });
+    if (g.t >= 1) {
+      this.glide = null;
+      this.lastScroll = Infinity; // settled: nothing to do until they scroll
+    }
   }
 
   private resize() {
@@ -402,6 +474,7 @@ export class World {
 
   frame(dt: number, t: number) {
     const start = performance.now();
+    this.settle(dt);
     this.director.update(dt);
     Artifact.eye.copy(this.director.camera.position);
     const cam = this.director.camera;

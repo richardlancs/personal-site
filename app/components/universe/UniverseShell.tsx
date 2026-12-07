@@ -12,6 +12,9 @@ import { createStore, type UniverseSnapshot } from "./engine/store";
 import type { World } from "./engine/World";
 import type { ArtifactId } from "./engine/places";
 
+// as in engine/places.ts (not imported: that module brings three.js)
+const LOOPS = 3;
+
 export type UniverseContent = {
   name: string;
   programme: string;
@@ -169,12 +172,9 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   return (
     <div className="uv" data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined}>
       <canvas ref={canvas} className="uv-canvas" aria-hidden="true" />
-      {/* the journey's scroll: a stop every STEP screens, each a snap point */}
-      <div ref={runway} className="uv-runway" style={{ height: `${(ARTIFACTS.length - 1) * STEP + 100}vh` }} aria-hidden="true">
-        {ARTIFACTS.map((a, i) => (
-          <span key={a.id} className="uv-snap" style={{ top: `${i * STEP}vh` }} />
-        ))}
-      </div>
+      {/* the journey's scroll: a stop every STEP screens, for LOOPS turns
+          of the loop (the world keeps to the middle turn) */}
+      <div ref={runway} className="uv-runway" style={{ height: `${ARTIFACTS.length * LOOPS * STEP + 100}vh` }} aria-hidden="true" />
 
       <header className="uv-bar">
         <a className="uv-name" href="/universe" onClick={(e) => (e.preventDefault(), snap.selected ? back() : world.current?.travel(0))}>
