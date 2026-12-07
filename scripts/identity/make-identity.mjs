@@ -1,9 +1,7 @@
 // Draws the site's icons and share image from code: the mark in mark.svg
-// (in the default cream paper's colours: city.css, :root[data-paper="cream"]:
-// the paper, the claret accent, the ink and the teal accent-2), and
-// the share card, a sheet of crumpled cream paper drawn here (an SVG
-// turbulence lit from the upper left, a fixed seed) with the name set in
-// the site's own fonts: Fredoka and Nunito, as next/font/local
+// (7 December 2026: a faceted silver cube on near-black, the universe's
+// colours), and the share card, a field of stars drawn here (a fixed
+// seed) with the name set in the site's own fonts: Fredoka and Nunito, as next/font/local
 // serves them (app/fonts) from a running copy of the site (nothing fetched
 // from anywhere else; the site at <base> must be up: `next dev` or
 // `next start`).
@@ -93,43 +91,33 @@ const sizes = [16, 32, 48];
 writeFileSync(app("favicon.ico"), ico(await Promise.all(sizes.map(async (size) => ({ size, data: await icon(size) })))));
 writeFileSync(app("apple-icon.png"), await icon(180, true));
 
-// The share card: a sheet of crumpled cream paper (large soft creases and
-// a fine grain, lit from the upper left; fixed seeds, so the same card
-// every run), and the name on a card of the same paper, a little lighter,
-// with a soft shadow, as the site's panels are
+// The share card (7 December 2026, with the universe at /): near-black
+// space, a fine field of stars (fixed seed, so the same card every run),
+// the mark large on the right, the name and line on the left in the
+// site's display and text faces, the universe's silver and cool white
 const fonts = faces.map((f) => `@font-face { font-family: Card${f.as}; font-weight: ${f.weight}; font-style: ${f.style}; src: url(data:font/woff2;base64,${f.data}); }`).join("\n");
-// The cream paper's colours, read from its tokens (city.css)
-const css = readFileSync(app("city.css"), "utf8");
-const creamBlock = css.slice(css.indexOf(':root[data-paper="cream"] {'), css.indexOf("}", css.indexOf(':root[data-paper="cream"] {')));
-const token = (name) => creamBlock.match(new RegExp(`\\n\\s*--${name}: (#[0-9a-f]{6});`))[1];
-const cream = { paper: token("paper"), panel: token("panel"), line: token("line"), text: token("text"), accent: token("accent"), accent2: token("accent-2"), shadow: "rgb(74 59 34 / 0.28)" };
-const crumple = `
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const stars = Array.from({ length: 260 }, () => {
+  const r = rand() < 0.08 ? 1.4 : 0.7;
+  return `<circle cx="${(rand() * 1200).toFixed(1)}" cy="${(rand() * 630).toFixed(1)}" r="${r}" fill="#dfe6f0" opacity="${(0.25 + rand() * 0.6).toFixed(2)}"/>`;
+}).join("");
+const space = `
   <svg width="1200" height="630" style="position:absolute;inset:0">
-    <filter id="crumple" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="5" seed="11" result="creases"/>
-      <feDiffuseLighting in="creases" surfaceScale="16" lighting-color="#fff" result="lit"><feDistantLight azimuth="225" elevation="50"/></feDiffuseLighting>
-      <feComponentTransfer in="lit" result="soft"><feFuncR type="linear" slope="0.55" intercept="0.52"/><feFuncG type="linear" slope="0.55" intercept="0.52"/><feFuncB type="linear" slope="0.55" intercept="0.52"/></feComponentTransfer>
-      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3" result="grain"/>
-      <feColorMatrix in="grain" type="luminanceToAlpha" result="grainA"/>
-      <feComponentTransfer in="grainA" result="fine"><feFuncA type="linear" slope="0.12" intercept="0"/></feComponentTransfer>
-      <feFlood flood-color="#000" result="black"/>
-      <feComposite in="black" in2="fine" operator="in" result="specks"/>
-      <feComposite in="specks" in2="soft" operator="over"/>
-    </filter>
-    <rect width="1200" height="630" fill="${cream.paper}"/>
-    <rect width="1200" height="630" filter="url(#crumple)" style="mix-blend-mode:multiply"/>
+    <defs><radialGradient id="glow" cx="0.78" cy="0.5" r="0.55"><stop offset="0" stop-color="#1a2233"/><stop offset="1" stop-color="#020203"/></radialGradient></defs>
+    <rect width="1200" height="630" fill="url(#glow)"/>${stars}
   </svg>`;
+const big = mark.replace(/<rect [^>]*\/>/, "").replace('viewBox="0 0 32 32"', 'viewBox="5 4.5 22 24"');
 const card = `
   <style>${fonts}</style>
-  <div style="position:relative;width:1200px;height:630px;overflow:hidden;background:${cream.paper}">
-    ${crumple}
-    <div style="position:absolute;left:72px;top:72px;padding:38px 48px;border-radius:16px;background:${cream.panel};border:1px solid ${cream.line};box-shadow:0 2px 3px ${cream.shadow},0 22px 44px -18px ${cream.shadow}">
-      <div style="font-family:CardDisplay;font-weight:600;font-size:92px;line-height:1.05;color:${cream.text};letter-spacing:-0.01em">Richard Lan</div>
-      <div style="margin-top:14px;font-family:CardDisplay;font-weight:400;font-size:36px;color:${cream.accent}">cs@uwaterloo</div>
-      <div style="margin-top:20px;width:56px;height:3px;border-radius:2px;background:${cream.accent2}"></div>
-      <div style="margin-top:18px;font-family:CardText;font-weight:500;font-size:26px;color:${cream.text}">Software engineering portfolio</div>
+  <div style="position:relative;width:1200px;height:630px;overflow:hidden;background:#020203">
+    ${space}
+    <div style="position:absolute;left:88px;top:190px">
+      <div style="font-family:CardDisplay;font-weight:600;font-size:96px;line-height:1.05;color:#eef1f5">Richard Lan</div>
+      <div style="margin-top:22px;width:56px;height:2px;background:#bcd2ff"></div>
+      <div style="margin-top:22px;font-family:CardText;font-weight:500;font-size:30px;color:#9aa3ae">Software engineering portfolio</div>
     </div>
-    <div style="position:absolute;right:72px;bottom:64px;width:120px;height:120px">${mark.replace("<svg ", '<svg width="120" height="120" ')}</div>
+    <div style="position:absolute;right:120px;top:135px;width:330px;height:360px">${big.replace("<svg ", '<svg width="330" height="360" ')}</div>
   </div>`;
 writeFileSync(`${root}public/share-card.jpg`, await png(card, 1200, 630, "jpeg"));
 
