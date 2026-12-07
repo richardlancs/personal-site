@@ -1,0 +1,482 @@
+// The universe: one renderer, one scene, one camera, one loop. Everything
+// else (artifacts, trails, the camera's moves, the pointer) is a system
+// this file wires together and drives once a frame. React never touches
+// any of it per frame: the overlay learns about the world through the
+// store (state changes only) and the label element (moved directly).
+
+import {
+  ACESFilmicToneMapping,
+  Color,
+  DirectionalLight,
+  FogExp2,
+  HemisphereLight,
+  Object3D,
+  PMREMGenerator,
+  Scene,
+  Timer,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { Artifact } from "./artifacts/Artifact";
+import { Monolith } from "./artifacts/Monolith";
+import { Assembly } from "./artifacts/Assembly";
+import { Beacon } from "./artifacts/Beacon";
+import { CameraDirector } from "./CameraDirector";
+import { Interaction } from "./Interaction";
+import { STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
+import { PostFX } from "./PostFX";
+import { Starfield } from "./Starfield";
+import { StarTrail } from "./StarTrails";
+import { StateMachine } from "./StateMachine";
+import type { Store } from "./store";
+import { studioScene } from "./kit";
+import { preloadJolt, useJoltWhenReady } from "./physics/ZeroG";
+
+export type WorldText = {
+  name: string;
+  line: string; // under the name on the plinth
+};
+
+export type WorldOptions = {
+  canvas: HTMLCanvasElement;
+  store: Store;
+  label: HTMLElement; // the hover label, positioned by the world
+  runway: HTMLElement; // the tall element whose scroll is the journey
+  text: WorldText;
+  reduced: boolean;
+  debug: boolean;
+};
+
+const _v = new Vector3();
+
+export class World {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly director: CameraDirector;
+  readonly artifacts: Artifact[] = [];
+  readonly trails: StarTrail[] = [];
+  readonly post: PostFX;
+  readonly sm: StateMachine;
+  private stars: Starfield;
+  private timer = new Timer();
+  private input: Interaction;
+  private hovered: Artifact | null = null;
+  private selected: Artifact | null = null;
+  private raf = 0;
+  private quality: number;
+  private frameTimes: number[] = [];
+  private lastCam = new Vector3();
+  private lights: { key: DirectionalLight; rim: DirectionalLight; fill: HemisphereLight };
+  private cleanup: (() => void)[] = [];
+  private savedScroll = 0;
+  reduced: boolean;
+  running = true;
+
+  constructor(private o: WorldOptions) {
+    this.reduced = o.reduced;
+    const mobile = matchMedia("(pointer: coarse)").matches || innerWidth < 760;
+    this.renderer = new WebGLRenderer({ canvas: o.canvas, antialias: false, powerPreference: "high-performance", alpha: false });
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.quality = mobile ? 1 : 3;
+    this.lockQuality = o.debug && location.search.includes("q=");
+    if (this.lockQuality) this.quality = Number(new URLSearchParams(location.search).get("q")) || 0;
+    const pr = this.pixelRatio();
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(innerWidth, innerHeight, false);
+
+    // reflections: a studio, prefiltered once
+    const pmrem = new PMREMGenerator(this.renderer);
+    const studio = studioScene();
+    this.scene.environment = pmrem.fromScene(studio, 0.03).texture;
+    this.scene.environmentIntensity = 1.35;
+    studio.traverse((x) => (x as Object3D & { geometry?: { dispose(): void } }).geometry?.dispose());
+    pmrem.dispose();
+    this.scene.background = new Color("#020203");
+    // far things fall into the dark
+    this.scene.fog = new FogExp2("#020203", 0.018);
+
+    // light: almost all of it comes from the studio's soft boxes in the
+    // environment (bounded, so polished metal never throws fireflies); two
+    // faint direct lights keep the shading's direction readable
+    const key = new DirectionalLight("#f1f4ff", 0.35);
+    key.position.set(-5, 7, 6);
+    const rim = new DirectionalLight("#9fbaff", 0.5);
+    rim.position.set(4, 3, -8);
+    const fill = new HemisphereLight("#2a3140", "#050506", 0.35);
+    this.scene.add(key, rim, fill);
+    this.lights = { key, rim, fill };
+
+    this.director = new CameraDirector(innerWidth / innerHeight);
+    this.director.reduced = this.reduced;
+
+    this.stars = new Starfield(mobile ? 3500 : 7000, pr);
+    this.scene.add(this.stars.points);
+
+    // the artifacts
+    const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
+      identity: (p) => new Monolith(p, o.text.name, o.text.line),
+      background: (p) => new Assembly(p),
+      contact: (p) => new Beacon(p),
+    };
+    for (const s of STOPS) {
+      const a = factory[s.id](s.position);
+      a.reduced = this.reduced;
+      this.artifacts.push(a);
+      this.scene.add(a.root);
+    }
+
+    TRAILS.forEach((t, i) => {
+      const trail = new StarTrail(t, 300 + i * 17, mobile ? 0.55 : 1, pr);
+      trail.setPixelRatio(pr, innerHeight);
+      this.trails.push(trail);
+      this.scene.add(trail.points);
+    });
+
+    this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
+    this.post.setSize(innerWidth, innerHeight, pr);
+    this.applyQuality();
+
+    this.sm = new StateMachine((s) => o.store.set({ state: s }));
+
+    this.input = new Interaction(o.canvas, {
+      camera: this.director.camera,
+      targets: () => this.targets(),
+      inspecting: () => this.sm.inspecting,
+      hoverAt: (hit) => this.hoverAt(hit),
+      click: (hit) => this.clickAt(hit),
+      drag: (dx, dy, dt) => this.selected?.drag(dx, dy, dt, this.director.camera),
+      dragStart: () => this.selected?.beginDrag(),
+      dragEnd: () => this.selected?.endDrag(),
+      zoom: (f) => this.sm.inspecting && this.director.zoomBy(f),
+      pointer: (x, y) => this.director.setPointer(x, y),
+    });
+
+    const onResize = () => this.resize();
+    const onScroll = () => this.readScroll();
+    addEventListener("resize", onResize);
+    addEventListener("scroll", onScroll, { passive: true });
+    this.cleanup.push(() => removeEventListener("resize", onResize), () => removeEventListener("scroll", onScroll));
+    const vis = () => {
+      if (document.hidden) cancelAnimationFrame(this.raf);
+      else this.loop();
+    };
+    document.addEventListener("visibilitychange", vis);
+    this.cleanup.push(() => document.removeEventListener("visibilitychange", vis));
+    this.timer.connect(document);
+
+    this.readScroll();
+    this.director.progress = this.director.target;
+
+    // compile every material before the first frame, so nothing stalls
+    // the first time it comes into view
+    this.renderer.compile(this.scene, this.director.camera);
+    o.store.set({ mode: "running" });
+    this.loop();
+
+    // Jolt for the zero-gravity pieces, after things have settled, and
+    // only where the reveal will run in full
+    if (!this.reduced && !mobile) {
+      const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500));
+      idle(() => {
+        preloadJolt();
+        useJoltWhenReady();
+      });
+    }
+  }
+
+  private pixelRatio() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    return [1, 1.25, 1.5, dpr][this.quality] ?? 1;
+  }
+
+  private applyQuality() {
+    const pr = Math.min(this.pixelRatio(), Math.min(devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(pr);
+    this.renderer.transmissionResolutionScale = this.quality >= 2 ? 1 : 0.6;
+    this.post.setSize(innerWidth, innerHeight, pr);
+    this.post.bloom.enabled = this.quality > 0;
+    this.stars.setPixelRatio(pr);
+    this.trails.forEach((t) => t.setPixelRatio(pr, innerHeight));
+  }
+
+  private targets() {
+    const list: Object3D[] = [];
+    for (const a of this.artifacts) list.push(...a.hit);
+    return list;
+  }
+
+  private owner(o: Object3D | null): Artifact | null {
+    if (!o) return null;
+    return this.artifacts.find((a) => a.hit.includes(o)) ?? null;
+  }
+
+  // ----------------------------------------------------------------- input
+
+  private hoverAt(hit: Object3D | null) {
+    const a = this.owner(hit);
+    // while inspecting, only the selected artifact's parts respond
+    const live = this.sm.inWorld ? a : this.sm.inspecting && a === this.selected && a && a.parts > 0 ? a : null;
+    if (this.sm.inspecting && this.selected && this.selected.parts > 0) {
+      const part = live && hit ? this.selected.partOf(hit) : null;
+      this.selected.hoverPart?.(part);
+      this.o.canvas.style.cursor = part !== null ? "pointer" : "grab";
+      return;
+    }
+    if (this.sm.inspecting) {
+      this.o.canvas.style.cursor = "grab";
+      return;
+    }
+    if (live === this.hovered) return;
+    if (this.hovered) this.hovered.hoverTarget = 0;
+    this.hovered = live;
+    if (live) {
+      live.hoverTarget = 1;
+      this.sm.send({ type: "HOVER" });
+    } else this.sm.send({ type: "UNHOVER" });
+    this.o.canvas.style.cursor = live ? "pointer" : "";
+    this.o.store.set({ hovered: live?.id ?? null });
+  }
+
+  private clickAt(hit: Object3D | null) {
+    const a = this.owner(hit);
+    if (this.sm.inspecting && a && a === this.selected) {
+      if (a.parts > 0 && hit) {
+        const part = a.partOf(hit);
+        if (part !== null) this.pickPart(part === this.o.store.get().part ? null : part);
+      }
+      return;
+    }
+    if (a) this.select(a.id);
+  }
+
+  pickPart(part: number | null) {
+    this.selected?.pickPart(part);
+    this.o.store.set({ part });
+  }
+
+  // ---------------------------------------------------------------- moves
+
+  select(id: ArtifactId) {
+    const a = this.artifacts.find((x) => x.id === id);
+    if (!a || (a === this.selected && this.sm.state !== "RETURNING_TO_WORLD")) return;
+    if (!this.sm.send({ type: "SELECT" })) return;
+    const prev = this.selected;
+    if (prev && prev !== a) {
+      prev.setReveal(false);
+      prev.focusTarget = 0;
+      prev.pickPart(null);
+    }
+    if (this.hovered) this.hovered.hoverTarget = 0;
+    this.hovered = null;
+    this.selected = a;
+    a.focusTarget = 1;
+    a.hoverTarget = 0;
+    for (const o of this.artifacts) o.dimTarget = o === a ? 0 : 1;
+    this.trails.forEach((t) => (t.activeTarget = t.trail.from === id || t.trail.to === id ? 1 : 0));
+    // the journey moves to this artifact's stop, so Back returns here
+    const i = stopIndex(id);
+    this.savedScroll = this.scrollForStop(i);
+    this.director.setJourney(i, true);
+    this.lockScroll(true);
+    this.o.store.set({ selected: id, hovered: null, part: null, revealed: false, stop: i });
+    this.o.canvas.style.cursor = "grab";
+    a.worldCentre(_v);
+    const wide = innerWidth / innerHeight > 1.05 && innerWidth >= 760;
+    this.director.focusOn(_v, a.radius, wide ? "side" : "below", () => {
+      if (this.selected !== a) return;
+      this.sm.send({ type: "FOCUSED" });
+      a.setReveal(true);
+    });
+  }
+
+  back() {
+    const a = this.selected;
+    if (!a || !this.sm.send({ type: "BACK" })) return;
+    a.setReveal(false);
+    a.focusTarget = 0;
+    a.pickPart(null);
+    a.resetView();
+    for (const o of this.artifacts) o.dimTarget = 0;
+    this.trails.forEach((t) => (t.activeTarget = 0));
+    this.o.store.set({ revealed: false, part: null });
+    this.o.canvas.style.cursor = "";
+    this.director.returnToJourney(() => {
+      this.selected = null;
+      this.sm.send({ type: "RETURNED" });
+      this.lockScroll(false);
+      this.o.store.set({ selected: null });
+    });
+  }
+
+  resetView() {
+    this.selected?.resetView();
+    this.director.zoomTarget = 1;
+  }
+
+  rotateSelected(dx: number, dy: number) {
+    const a = this.selected;
+    if (!a || !this.sm.inspecting) return;
+    a.beginDrag();
+    a.drag(dx, dy, 0.25, this.director.camera);
+    a.endDrag();
+  }
+
+  zoom(f: number) {
+    if (this.sm.inspecting) this.director.zoomBy(f);
+  }
+
+  // Travel to a stop along the journey (the progress dots): scroll there
+  travel(i: number) {
+    if (!this.sm.inWorld) return;
+    scrollTo({ top: this.scrollForStop(i), behavior: this.reduced ? "instant" : "smooth" });
+  }
+
+  private scrollLocked = false;
+  private lockScroll(on: boolean) {
+    this.scrollLocked = on;
+    const html = document.documentElement;
+    if (on) {
+      html.style.overflow = "hidden";
+      scrollTo({ top: this.savedScroll, behavior: "instant" });
+    } else {
+      html.style.overflow = "";
+      scrollTo({ top: this.savedScroll, behavior: "instant" });
+    }
+  }
+
+  private scrollForStop(i: number) {
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    return (i / Math.max(1, STOPS.length - 1)) * max;
+  }
+
+  private readScroll() {
+    if (this.scrollLocked) return;
+    const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    this.director.setJourney((scrollY / max) * (STOPS.length - 1));
+  }
+
+  private resize() {
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.director.camera.aspect = innerWidth / innerHeight;
+    this.director.camera.updateProjectionMatrix();
+    this.director.compose(innerWidth / innerHeight);
+    this.applyQuality();
+    this.readScroll();
+  }
+
+  setReduced(on: boolean) {
+    this.reduced = on;
+    this.director.reduced = on;
+    this.artifacts.forEach((a) => (a.reduced = on));
+  }
+
+  // ----------------------------------------------------------------- loop
+
+  private loop = () => {
+    if (!this.running) return;
+    this.raf = requestAnimationFrame(this.loop);
+    this.timer.update();
+    const dt = Math.min(this.timer.getDelta(), 0.05);
+    const t = this.timer.getElapsed();
+    this.frame(dt, t);
+  };
+
+  frame(dt: number, t: number) {
+    const start = performance.now();
+    this.director.update(dt);
+    Artifact.eye.copy(this.director.camera.position);
+    const cam = this.director.camera;
+    const moved = cam.position.distanceToSquared(this.lastCam) > 1e-7;
+    this.lastCam.copy(cam.position);
+    this.input.update(moved);
+
+    // in the world, the trail leaving the stop you're at glows a little
+    if (this.sm.inWorld) {
+      const here = STOPS[this.director.nearestStop].id;
+      this.trails.forEach((tr) => (tr.activeTarget = tr.trail.from === here && tr.trail.to ? 0.6 : 0));
+    }
+    for (const a of this.artifacts) a.update(dt, t);
+    for (const tr of this.trails) tr.update(dt, t);
+    this.stars.update(t);
+
+    if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
+      this.sm.send({ type: "REVEALED" });
+      this.o.store.set({ revealed: true });
+    }
+    if (this.sm.inWorld) this.o.store.set({ stop: this.director.nearestStop });
+
+    this.placeLabel();
+    this.post.render(t);
+    this.measure(performance.now() - start, dt);
+  }
+
+  private placeLabel() {
+    const a = this.hovered;
+    const el = this.o.label;
+    if (!a || !this.sm.inWorld) {
+      el.style.opacity = "0";
+      return;
+    }
+    _v.copy(a.labelAnchor);
+    a.drift.localToWorld(_v);
+    _v.project(this.director.camera);
+    const x = (_v.x * 0.5 + 0.5) * innerWidth;
+    const y = (-_v.y * 0.5 + 0.5) * innerHeight;
+    el.style.opacity = _v.z < 1 ? "1" : "0";
+    el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  }
+
+  // Adaptive quality: if frames run long for a few seconds, step down
+  // the pixel ratio (and at the bottom, the bloom); never step back up
+  // within a visit, so it can't oscillate
+  lockQuality = false;
+  private measure(cpu: number, dt: number) {
+    if (this.lockQuality) return;
+    this.frameTimes.push(dt * 1000);
+    if (this.frameTimes.length < 120) return;
+    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    const median = sorted[60];
+    this.frameTimes.length = 0;
+    if (median > 22 && this.quality > 0) {
+      this.quality--;
+      this.applyQuality();
+    }
+    void cpu;
+  }
+
+  // Tests and screenshots: run the world forward by a fixed step without
+  // drawing, so slow software renderers still reach real end states
+  advance(seconds: number, step = 1 / 60) {
+    let t = this.timer.getElapsed();
+    for (let s = 0; s < seconds; s += step) {
+      t += step;
+      this.director.update(step);
+      Artifact.eye.copy(this.director.camera.position);
+      for (const a of this.artifacts) a.update(step, t);
+      for (const tr of this.trails) tr.update(step, t);
+      if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
+        this.sm.send({ type: "REVEALED" });
+        this.o.store.set({ revealed: true });
+      }
+    }
+  }
+
+  get qualityLevel() {
+    return this.quality;
+  }
+
+  dispose() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this.cleanup.forEach((c) => c());
+    this.input.dispose();
+    this.artifacts.forEach((a) => a.dispose());
+    this.trails.forEach((t) => t.dispose());
+    this.stars.dispose();
+    this.post.dispose();
+    this.renderer.dispose();
+    this.timer.dispose();
+    document.documentElement.style.overflow = "";
+  }
+}

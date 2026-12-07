@@ -50,8 +50,10 @@ test("every résumé link is a real link to the PDF that opens the viewer", () =
   // Only the link component names the PDF's address (the one page's
   // stations link to it through ResumeLink); the park's phone line, no
   // longer loaded, marked its own line to open the viewer
+  // (the universe prototype, its own page without the viewer's host,
+  // links to the PDF itself)
   const users = sources.filter((file) => read(file).includes("profile.resumeUrl"));
-  assert.deepEqual(users.sort(), ["app/components/resume/ResumeLink.tsx"]);
+  assert.deepEqual(users.sort(), ["app/components/resume/ResumeLink.tsx", "app/universe/page.tsx"]);
   const link = read("app/components/resume/ResumeLink.tsx");
   assert.match(link, /href=\{profile\.resumeUrl\}/);
   assert.match(link, /data-resume=""/);

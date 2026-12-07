@@ -17,6 +17,9 @@
 // - the résumé viewer's JS (pdf.js, its worker and the viewer) and CSS,
 //   loaded only when the résumé is opened: on its own budget, so it can't
 //   hide growth in what every visit downloads
+// - the universe prototype (/universe, 7 December 2026: three.js, Jolt
+//   Physics, its engine and stylesheet): on its own budget too, and none
+//   of it may be reached from `/`
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
@@ -86,6 +89,11 @@ const budgets = {
   // (141,641), its worker (301,558) and the viewer (4,726)
   resumeJs: 470_000, // 447,925
   resumeCss: 2_500, // 1,915
+  // The universe prototype, first reading 7 December 2026 (see the
+  // report): three.js r187 and the engine; Jolt's WebAssembly build loads
+  // after the first frame, on desktops only
+  universeJs: 1_250_000,
+  universeCss: 4_000,
 };
 
 // ---------- The build ----------
@@ -111,10 +119,13 @@ const walk = (d, out = []) => {
 const files = walk(`${dir}/static`);
 // pdf.js and its worker name these; so does the viewer that drives them
 const isResume = (f) => /WorkerMessageHandler|PDFWorker/.test(readFileSync(f, "utf8"));
-const allJs = files.filter((f) => f.endsWith(".js")).map((f) => ({ f, gz: gz(f), resume: isResume(f) }));
-const js = allJs.filter((c) => !c.resume);
-const allCss = files.filter((f) => f.endsWith(".css")).map((f) => ({ f, gz: gz(f), resume: readFileSync(f, "utf8").includes(".resume-lock") }));
-const css = allCss.filter((c) => !c.resume);
+// three.js, Jolt and the universe's own engine and overlay
+// (and lil-gui, the universe's development panel, loaded only on ?gui)
+const isUniverse = (f) => /WebGLRenderer|JoltInterface|uv-runway|uv-canvas|lil-gui/.test(readFileSync(f, "utf8"));
+const allJs = files.filter((f) => f.endsWith(".js")).map((f) => ({ f, gz: gz(f), resume: isResume(f), universe: isUniverse(f) }));
+const js = allJs.filter((c) => !c.resume && !c.universe);
+const allCss = files.filter((f) => f.endsWith(".css")).map((f) => ({ f, gz: gz(f), resume: readFileSync(f, "utf8").includes(".resume-lock"), universe: readFileSync(f, "utf8").includes(".uv-canvas") }));
+const css = allCss.filter((c) => !c.resume && !c.universe);
 
 // ---------- What `/` loads ----------
 
@@ -163,6 +174,8 @@ const measured = {
   totalCss: css.reduce((a, b) => a + b.gz, 0),
   resumeJs: allJs.filter((c) => c.resume).reduce((a, b) => a + b.gz, 0),
   resumeCss: allCss.filter((c) => c.resume).reduce((a, b) => a + b.gz, 0),
+  universeJs: allJs.filter((c) => c.universe).reduce((a, b) => a + b.gz, 0),
+  universeCss: allCss.filter((c) => c.universe).reduce((a, b) => a + b.gz, 0),
 };
 
 // ---------- The table ----------
@@ -175,10 +188,14 @@ for (const [key, limit] of Object.entries(budgets)) {
   failed ||= !ok;
   console.log(`${ok ? "ok  " : "OVER"} ${key.padEnd(18)} ${String(value).padStart(10)} / ${limit}`);
 }
-const noThree = withThree.length === 0;
+const threeOnHome = withThree.filter((p) => reached.has(p));
+const noThree = threeOnHome.length === 0;
 failed ||= !noThree;
-console.log(`${noThree ? "ok  " : "FAIL"} ${"no three.js".padEnd(18)} ${String(withThree.length).padStart(10)} chunk(s) with WebGLRenderer, of ${allJs.length} in the build`);
-for (const p of withThree) console.log(`       ${p.slice(dir.length + 1)}${reached.has(p) ? ` (/ loads it: ${reached.get(p)})` : ""}`);
+console.log(`${noThree ? "ok  " : "FAIL"} ${"no three.js on /".padEnd(18)} ${String(threeOnHome.length).padStart(10)} chunk(s) with WebGLRenderer that / reaches (${withThree.length} in the build, the universe's)`);
+for (const p of threeOnHome) console.log(`       ${p.slice(dir.length + 1)} (/ loads it: ${reached.get(p)})`);
+const universeOnHome = allJs.filter((c) => c.universe && reached.has(c.f));
+failed ||= universeOnHome.length > 0;
+console.log(`${universeOnHome.length ? "FAIL" : "ok  "} ${"universe off /".padEnd(18)} ${String(universeOnHome.length).padStart(10)} universe chunk(s) / reaches`);
 const allLinked = unlinkedCss.length === 0;
 failed ||= !allLinked;
 console.log(`${allLinked ? "ok  " : "FAIL"} ${"CSS all on /".padEnd(18)} ${String(unlinkedCss.length).padStart(10)} stylesheet(s) / doesn't link, besides the résumé's`);

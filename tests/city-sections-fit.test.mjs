@@ -3,7 +3,7 @@
 // and write their headings through city2d/Heading.tsx, so they fit any
 // column they are put in. Source-level, except Heading, which is called.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
 
@@ -85,9 +85,17 @@ test("the 3D city is gone: no route, no switch, no 3D packages, and /city redire
   const exists = (file) => existsSync(new URL(`../${file}`, import.meta.url));
   for (const gone of ["app/city", "app/components/city3d", "app/lib/city3dLive.ts", "app/components/city2d/ViewSwitch.tsx", "app/components/city2d/CityLink.tsx"]) assert.ok(!exists(gone), gone);
   const pkg = JSON.parse(read("package.json"));
-  for (const dep of ["three", "@react-three/fiber", "postprocessing", "@types/three"]) {
+  for (const dep of ["@react-three/fiber", "postprocessing"]) {
     assert.ok(!(dep in (pkg.dependencies ?? {})) && !(dep in (pkg.devDependencies ?? {})), dep);
   }
+  // three.js is back (7 December 2026) for the universe prototype at
+  // /universe only: nothing outside its own folder imports it
+  const importsThree = (dir) =>
+    readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile() && /\.(ts|tsx)$/.test(e.name))
+      .map((e) => `${e.parentPath ?? e.path}/${e.name}`)
+      .filter((f) => /from "three(\/|")/.test(readFileSync(f, "utf8")));
+  for (const f of importsThree("app")) assert.match(f, /app\/components\/universe\//, f);
   assert.doesNotMatch(read("app/layout.tsx"), /data-city3d|CITY3D/);
   assert.doesNotMatch(read("app/components/city2d/TopBar.tsx") + read("app/components/city2d/SectionsMenu.tsx"), /ViewSwitch|\/city|3D/);
   assert.doesNotMatch(read("app/city.css"), /view-switch|city-link|data-city3d|data-webgl2|city3d/);

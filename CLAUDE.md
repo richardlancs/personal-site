@@ -414,6 +414,37 @@ Unhurried camera moves, thicker string (4 December 2026, JS raised to
 
 ---
 
+## The immersive 3D redesign (`/universe`, prototype)
+
+Brief of 7 December 2026, "RICHARDLAN.COM — COMPLETE IMMERSIVE 3D
+REDESIGN": individual 3D artifacts and their interactions (50%), one
+continuous spatial camera (20%), star trails between artifacts (15%),
+content and UI (15%). Phases 0 to 2 are built at `/universe` (noindex, not
+linked from `/`); `/` and everything above stay current until I approve the
+redesign. Never deploy it or merge it to `main` without my yes. Research,
+licences and architecture: `DESIGN_RESEARCH.md`; assets:
+`docs/universe/ASSETS.md`.
+
+- Only `/universe` may use three.js (r187, vanilla, no R3F) and
+  `jolt-physics` (lazy, desktop); only `app/components/universe/` imports
+  them, and `budget.mjs` fails if either reaches `/`. The rules above
+  against three.js and on tokens, fonts and the journey apply to `/`, not
+  to `/universe`.
+- Every artifact reads as a manufactured object (seams, bevels, frost,
+  machined parts) and opens by changing its structure: hover (raycast,
+  label), select (camera focus), drag to rotate, a reveal that transforms
+  it and shows its words, Esc or Back returns it to rest. States:
+  `engine/StateMachine.ts`.
+- Native scroll drives the camera along the stops; scroll is locked only
+  while an artifact is open; wheel and pinch zoom only while inspecting.
+- All geometry and textures procedural; nothing from igloo.inc or its
+  clones. Words only from `portfolio.ts`; without scripts or WebGL the same
+  words read as a plain document.
+- Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
+  `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
+
+---
+
 ## Color Palette
 
 Per paper, in `app/city.css` (`:root, :root[data-paper="cream"]` for day,

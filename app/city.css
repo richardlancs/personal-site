@@ -17,6 +17,10 @@
    class: each would be a dead utility */
 @source not "./**/*.css";
 @source not "../package-lock.json";
+/* The universe prototype styles itself (app/universe/universe.css) and
+   uses no utilities: its words must not grow the page's stylesheet */
+@source not "./universe";
+@source not "./components/universe";
 @source not inline("container visible static fixed absolute sticky inline table grow transform resize rounded ring outline shadow blur transition italic");
 
 /*
