@@ -29,12 +29,16 @@ const display = localFont({
   weight: "300 700",
   variable: "--font-fredoka",
   display: "swap",
+  // the 3D site sets its own type: fetched only where a page uses it
+  preload: false,
 });
 const text = localFont({
   src: "./fonts/nunito-latin.woff2",
   weight: "200 1000",
   variable: "--font-nunito",
   display: "swap",
+  // the 3D site sets its own type: fetched only where a page uses it
+  preload: false,
 });
 // The big headings, the name and each section's title: Oleo Script at its
 // bold (Soytutype, OFL; its text alongside), a rounded brush script, the
@@ -46,6 +50,8 @@ const heading = localFont({
   weight: "700",
   variable: "--font-oleo",
   display: "swap",
+  // the 3D site sets its own type: fetched only where a page uses it
+  preload: false,
 });
 
 // The mind map's board: its sticky notes and what's written on its cards,

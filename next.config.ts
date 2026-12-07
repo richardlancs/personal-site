@@ -16,8 +16,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Every image asks for the default, 75
-    qualities: [75],
+    // Photos ask for 75; the 3D view's screenshots for 90 (app/page.tsx)
+    qualities: [75, 90],
     formats: ["image/avif", "image/webp"],
     // Optimized copies are kept a month rather than 4 hours: the sources
     // (screenshots, the painting) change only with a deploy, which starts

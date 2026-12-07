@@ -14,6 +14,12 @@ import "./universe.css";
 
 export const metadata = sectionMetadata("home");
 
+// The pictures the 3D view draws as textures go through Next's image
+// optimizer: AVIF or WebP at the size they are drawn, cached for a month,
+// rather than the full-size PNG or JPEG. Screenshots keep near-lossless
+// quality so their words stay crisp; photos the default
+const optimized = (src: string, width: number, quality: 75 | 90) => `/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${quality}`;
+
 export default function Home() {
   const education = experience.find((e) => e.kind === "education");
   const email = profile.emails[0];
@@ -46,7 +52,7 @@ export default function Home() {
         technologies: p.technologies,
         githubUrl: p.githubUrl,
         liveUrl: p.liveUrl,
-        cover: shot ? { src: shot.src, width: shot.width, height: shot.height, alt: shot.alt } : null,
+        cover: shot ? { src: optimized(shot.src, 1920, 90), width: shot.width, height: shot.height, alt: shot.alt } : null,
       };
     }),
     skills: skillGroups.map((g) => ({ category: g.category, skills: g.skills })),
@@ -56,7 +62,7 @@ export default function Home() {
       // stand-in pictures are left out: only real photos
       photos: interestPhotos(i.scene, i.name, i.captions)
         .filter((ph) => !ph.placeholder)
-        .map((ph) => ({ src: ph.src, alt: ph.alt })),
+        .map((ph) => ({ src: optimized(ph.src, 1080, 75), alt: ph.alt })),
     })),
   };
 

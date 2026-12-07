@@ -218,10 +218,14 @@ export class World {
     if (!this.reduced && !mobile) {
       const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500));
       idle(() => {
-        preloadJolt();
-        useJoltWhenReady();
         // pictures uploaded ahead, so arriving at a stop never stalls
         for (const a of this.artifacts) a.preload(this.renderer);
+        // Jolt (1 MB) after them, so it never competes with the first
+        // pictures for the connection; the spring stands in until then
+        setTimeout(() => {
+          preloadJolt();
+          useJoltWhenReady();
+        }, 5000);
       });
     }
   }
