@@ -51,7 +51,7 @@ const shareCard = {
   url: "/share-card.jpg",
   width: 1200,
   height: 630,
-  alt: "Richard Lan, CS student at the University of Waterloo: software engineering portfolio, over a painting of an overgrown park in autumn light.",
+  alt: "Richard Lan, software engineering portfolio, beside a faceted silver cube on a field of stars.",
 };
 
 // The page's metadata, from the registry: its title and description, its
