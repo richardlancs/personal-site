@@ -16,9 +16,12 @@
 // edges as edge-lit glass is, so what is etched into them glows; the
 // light rises in the glass from the foot. Hover: the channel brightens.
 
-import { CanvasTexture, Color, CylinderGeometry, PointLight, MeshStandardMaterial, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, PlaneGeometry, Shape, Texture, Vector3 } from "three";
+import { CanvasTexture, Color, PointLight, MeshStandardMaterial, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, PlaneGeometry, Shape, Texture, Vector3 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, coreMaterial, graphite, pigmentGlass, scatterFrom } from "../kit";
+import { block, coreMaterial, pigmentGlass, scatterFrom } from "../kit";
+import { FAMILY } from "../palette";
+import { blade, seedBlock } from "../forms";
+import { familyOf, living, livingUniforms } from "../living";
 
 const _at = new Vector3();
 import { swatch } from "../colour";
@@ -190,6 +193,9 @@ export class Folio extends Artifact {
   private slot!: Mesh;
   private edgeLight: PointLight;
   private scatters: ReturnType<typeof scatterFrom>[] = [];
+  private shared = livingUniforms();
+  private ribbonGeos: import("three").BufferGeometry[] = [];
+  private ribbonMat!: MeshPhysicalMaterial;
 
   constructor(position: Vector3, headings: string[]) {
     super("about", position, { bob: 0.08, bobHz: 0.085, yaw: 0, tilt: 0.04, tiltHz: 0.05, phase: 0.9 });
@@ -200,26 +206,41 @@ export class Folio extends Artifact {
     this.pivot.add(this.stand);
     this.stand.position.y = -0.1;
 
-    // the clamp: a graphite block with a brushed jaw and a steel pin
-    const dark = graphite();
-    const steel = brushedMetal("#b9bec6", 0.32);
-    const clamp = new Mesh(block(0.66, 0.16, 0.36, 0.035), dark);
-    clamp.position.y = -0.52;
-    this.stand.add(clamp);
-    const jaw = new Mesh(block(0.5, 0.05, 0.2, 0.015, 2), steel);
-    jaw.position.y = -0.42;
-    this.stand.add(jaw);
-    const pin = new Mesh(new CylinderGeometry(0.03, 0.03, 0.42, 24), steel);
-    pin.rotation.x = Math.PI / 2;
-    pin.position.y = -0.4;
-    this.stand.add(pin);
-    this.hit.push(clamp, jaw);
+    // Living Cosmic Artifacts: the cards stand in the shared seed block,
+    // anodised in the family's cobalt, its top cut with the channel the
+    // light comes up through; three ribbons grow from it, one behind each
+    // card, each turning half over as it climbs: three sides of one
+    // person, rooted in one block
+    const fam = familyOf(FAMILY.about);
+    const seed = new Mesh(
+      seedBlock(0.42, 0.1, (p, nn) => 0.06 + 0.2 * Math.max(0, nn.y) + 0.12 * (p.y / 0.42 + 0.5)),
+      living({ family: fam, shared: this.shared, translucency: 0.15, metalness: 0.88, roughness: 0.3, iridescence: 0.35, envMapIntensity: 1.2, rim: 0.35 }),
+    );
+    seed.scale.set(1.35, 0.55, 0.75);
+    seed.position.y = -0.52;
+    this.stand.add(seed);
+    this.hit.push(seed);
+    const ribbonMat = living({ family: fam, shared: this.shared, translucency: 0.85, metalness: 0.1, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.4, sheenColor: fam[4].clone(), envMapIntensity: 1, rim: 0.55 });
+    this.ribbonGeos = [0, 1, 2].map((i) =>
+      blade({
+        length: 1.62 - Math.abs(i - 1) * 0.12,
+        bend: (u) => -0.25 * u + 1.1 * Math.pow(u, 2.5),
+        width: (u) => 0.075 * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.95))),
+        thickness: () => 0.006,
+        twist: (u) => (i - 1 || 1) * Math.PI * 0.9 * u,
+        groove: 0.3,
+        tone: (u) => 0.05 + 0.72 * u,
+        nv: 48,
+        nu: 10,
+      }),
+    );
+    this.ribbonMat = ribbonMat;
     // a light channel in the jaw: the cards stand in it and are lit
     // through their edges, as edge-lit glass is, so what is etched into
     // them glows blue; and it lights the clamp around it
     this.channel = coreMaterial(core, 1.2);
     const slot = new Mesh(block(0.46, 0.012, 0.05, 0.004, 1), this.channel);
-    slot.position.y = -0.393;
+    slot.position.y = -0.4;
     this.stand.add(slot);
     this.slot = slot;
     this.edgeLight = new PointLight(blue.clone().lerp(new Color(1, 1, 1), 0.2), 0.35, 1.6, 2);
@@ -255,6 +276,13 @@ export class Folio extends Artifact {
         mesh.add(plate);
       }
       hinge.add(mesh);
+      const ribbon = new Mesh(this.ribbonGeos[this.slides.length], this.ribbonMat);
+      // behind its card, leaning outward so its crown clears the hand
+      const c = this.slides.length - 1;
+      ribbon.position.set(c * 0.12, 0.02, -0.04);
+      ribbon.rotation.z = -c * 0.32;
+      hinge.add(ribbon);
+      this.hit.push(ribbon);
       this.stand.add(hinge);
       this.hit.push(mesh);
       this.slides.push({ hinge, mesh, pick: 0, hover: 0, glass, metals });
@@ -315,6 +343,11 @@ export class Folio extends Artifact {
     this.channel.emissiveIntensity = 1.2 + this.hover * 1.2 + rv * 0.8;
     this.edgeLight.intensity = 0.35 + this.hover * 0.35 + rv * 0.4;
     this.slot.getWorldPosition(_at);
+    // the channel is the ribbons' light too; a pulse climbs each
+    this.shared.core.value.copy(_at);
+    this.shared.inner.value = 0.9 + this.hover * 0.5 + rv * 0.6;
+    this.shared.time.value = this.reduced ? 0 : t;
+    this.shared.wave.value = this.reduced ? 0 : 0.5 + this.hover * 0.6 + rv * 0.5;
     for (const sc of this.scatters) {
       sc.at.value.copy(_at);
       sc.power.value = 0.12 + this.hover * 0.2 + rv * 0.08;

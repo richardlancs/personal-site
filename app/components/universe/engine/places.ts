@@ -61,7 +61,7 @@ export const stopIndex = (id: ArtifactId) => STOPS.findIndex((s) => s.id === id)
 // so the stream reads as a path through space, plus strays that run off
 // into the dark.
 // from and to: artifacts on the ring, or a collection's pieces by slug
-export type Trail = { from: string | null; to: string | null; points: Vector3[]; width: number };
+export type Trail = { from: string | null; to: string | null; points: Vector3[]; width: number; carriers?: number };
 
 // Between two artifacts: leave upward or downward (alternating), swing
 // wide of the straight line, arrive from the other side
@@ -82,13 +82,41 @@ function link(i: number): Trail {
     from: STOPS[i].id,
     to: STOPS[j].id,
     width: 1,
+    carriers: 0.025,
     points: [a.clone(), at(0.22, 1.1, 0.9), at(0.5, 1.2, 1.5), at(0.78, 0.8, 0.9), b.clone()],
   };
+}
+
+// Living Cosmic Artifacts (8 December 2026): the relationships the
+// portfolio itself states, as bridges arching high over the ring, so the
+// journey passes under them. Only what the content says, nothing implied:
+//   About -> Projects   About's "Building and learning" names two projects
+//   About -> Interests  About's last page lists the interests and points
+//                       on to them
+//   Interests -> Projects  poker is an interest, and GaragePoker a project
+// Each carries bright packets from the one that says it to the one it
+// names, coloured from one family into the other on the way
+export const RELATIONS: [ArtifactId, ArtifactId][] = [
+  ["about", "projects"],
+  ["about", "interests"],
+  ["interests", "projects"],
+];
+
+function bridge(fromId: ArtifactId, toId: ArtifactId): Trail {
+  const a = STOPS[stopIndex(fromId)].position;
+  const b = STOPS[stopIndex(toId)].position;
+  const mid = a.clone().lerp(b, 0.5);
+  // pulled a little toward the ring's middle, and lifted high over it
+  const inward = RING_CENTRE.clone().sub(mid).setY(0).multiplyScalar(0.25);
+  const lift = 4.2 + a.distanceTo(b) * 0.12;
+  const at = (t: number, h: number) => a.clone().lerp(b, t).addScaledVector(inward, Math.sin(Math.PI * t)).add(v(0, h, 0));
+  return { from: fromId, to: toId, width: 0.45, carriers: 0.12, points: [a.clone(), at(0.12, lift * 0.55), at(0.5, lift), at(0.88, lift * 0.55), b.clone()] };
 }
 
 // every stop to the next, and Contact back round to Identity
 export const TRAILS: Trail[] = [
   ...STOPS.map((_, i) => link(i)),
+  ...RELATIONS.map(([a, b]) => bridge(a, b)),
   // Strays: streams leaving the ring outward, thinner and fading out
   ...[0, 2, 4, 5].map((i): Trail => {
     const p = STOPS[i].position;

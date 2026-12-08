@@ -4,6 +4,7 @@
 // (to turn the artifact being inspected) and a zoom (wheel or pinch, only
 // while inspecting). A drag never becomes a click.
 
+import { Artifact } from "./artifacts/Artifact";
 import { Object3D, Raycaster, Vector2, type Camera } from "three";
 
 export type InteractionHost = {
@@ -136,7 +137,13 @@ export class Interaction {
     if (Math.abs(this.ndc.x) > 1 || Math.abs(this.ndc.y) > 1) return null;
     this.ray.setFromCamera(this.ndc, this.host.camera);
     const hits = this.ray.intersectObjects(this.host.targets(), false);
-    return hits[0]?.object ?? null;
+    // the exact piece under the pointer, for artifacts whose components
+    // answer on their own (an instanced blade knows which one it is)
+    const h = hits[0];
+    Artifact.touch.object = h?.object ?? null;
+    Artifact.touch.instanceId = h?.instanceId ?? -1;
+    if (h) Artifact.touch.point.copy(h.point);
+    return h?.object ?? null;
   }
 
   // once a frame: hover follows the pointer, and the world moving under a

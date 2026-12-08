@@ -10,6 +10,8 @@
 // and comes forward, the others shrink back.
 
 import {
+  Color,
+  Matrix4,
   BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
@@ -35,7 +37,9 @@ import {
 import { Artifact, damp, smooth } from "./Artifact";
 import { anodized, block, brushedMetal, ceramic, coreMaterial, glaze, graphite, pigmentGlass, titanium } from "../kit";
 import { swatch } from "../colour";
-import { IDENTITY } from "../palette";
+import { FAMILY, IDENTITY } from "../palette";
+import { blade, seedBlock } from "../forms";
+import { familyOf, living, livingUniforms } from "../living";
 
 type Bar = { g: Group; phase: number; amp: number; hz: number };
 type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number; prints: Print[] | null; shownFor: number };
@@ -81,6 +85,9 @@ export class Mobile extends Artifact {
   private aside = 0;
   private topY = 0;
 
+  private shared = livingUniforms();
+  private armMat!: import("three").MeshPhysicalMaterial;
+
   constructor(position: Vector3, order: MobileThing[], photos: string[][] = []) {
     super("interests", position, { bob: 0.05, bobHz: 0.07, yaw: 0, tilt: 0.02, tiltHz: 0.04, phase: 5.1 });
     this.order = order;
@@ -97,7 +104,6 @@ export class Mobile extends Artifact {
     const cyan = swatch(IDENTITY.interests.secondary);
     const pink = anodized(magenta, 0.26, 0.6);
     // the frame in the family's satin titanium, the wire darker
-    const rod = titanium("#c2c5ca", 0.32);
     const wire = titanium("#6f737a", 0.45);
     const steel = titanium("#a3a7ad", 0.36);
 
@@ -112,9 +118,28 @@ export class Mobile extends Artifact {
       const g = new Group();
       g.position.set(at.x, at.y - drop, 0);
       parent.add(g);
-      const r = new Mesh(new CylinderGeometry(0.011, 0.011, len, 12), rod);
-      r.rotation.z = Math.PI / 2;
+      // Living Cosmic Artifacts: not a straight rod but an arched blade,
+      // its section a lens, turning a little along its length, darker
+      // burgundy on the top tier and lighter, toward coral and blush, on
+      // each tier further out: curiosity carried further
+      const A = 0.3 - i * 0.04;
+      const arm = blade({
+        length: len,
+        bend: (u) => A * (1 - 2 * u),
+        width: (u) => 0.026 * (0.55 + 0.45 * Math.sin(Math.PI * u)),
+        thickness: (u) => 0.01 * (0.6 + 0.4 * Math.sin(Math.PI * u)),
+        twist: (u) => (i % 2 ? 1 : -1) * 0.9 * (u - 0.5),
+        groove: 0.5,
+        tone: (u) => 0.12 + i * 0.16 + 0.25 * Math.sin(Math.PI * u),
+        nv: 40,
+        nu: 10,
+      });
+      // lay it along x, its face (and its arch) up, centred on its middle
+      arm.translate(0, -len / 2, 0);
+      arm.applyMatrix4(new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 1, 0)));
+      const r = new Mesh(arm, this.armMat);
       r.position.x = -hang;
+      r.position.y = -len * A * 0.12;
       g.add(r);
       for (const s of [-1, 1]) {
         const end = new Mesh(new SphereGeometry(0.018, 16, 12), steel);
@@ -129,8 +154,12 @@ export class Mobile extends Artifact {
     };
 
     // the hook at the top
-    const hook = new Mesh(new TorusGeometry(0.035, 0.006, 8, 32), steel);
-    hook.position.y = 0.74;
+    // it hangs from the shared seed block, in magenta glass: the start of
+    // every interest
+    this.armMat = living({ family: familyOf(FAMILY.interests), shared: this.shared, translucency: 0.7, metalness: 0.35, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.4, sheenColor: new Color(FAMILY.interests[4]), envMapIntensity: 1.1, rim: 0.5 });
+    const hook = new Mesh(seedBlock(0.09, 0.12, () => 0.6), pigmentGlass({ tone: magenta, rough: 0.1, thickness: 0.1, density: 0.2, glow: 0.25 }));
+    hook.rotation.set(0.6, 0.5, 0.3);
+    hook.position.y = 0.76;
     this.pivot.add(hook);
     const top = makeBar(this.pivot, new Vector3(0, 0.7, 0), 1.4, 0.06, 0.2, 0);
     this.topY = this.bars[0].g.position.y;
@@ -406,6 +435,13 @@ export class Mobile extends Artifact {
   }
 
   protected animate(dt: number, t: number) {
+    // the arms: their light from the mobile's middle, a slow pulse out
+    // along each from where it hangs
+    this.pivot.getWorldPosition(this.shared.core.value);
+    this.shared.reach.value = 1.2;
+    this.shared.inner.value = 0.8 + 0.4 * this.hover + 0.4 * this.reveal;
+    this.shared.time.value = this.reduced ? 0 : t;
+    this.shared.wave.value = this.reduced ? 0 : 0.35 + 0.4 * this.hover;
     const k = this.reduced ? 60 : 1;
     const opening = this.revealTarget > 0;
     this.open = damp(this.open, opening ? 1 : 0, 2.2 * k, dt);
