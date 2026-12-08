@@ -1,8 +1,11 @@
-// 03, Background: the assembly. A graphite spine with three modules
-// clamped to it on brushed rails, one for each entry: a ceramic block of
-// compute cells (the machine learning internship), a small articulated arm
-// on a steel base (the robotics team), and a stack of smoked glass layers
-// in a steel frame (the degree, term on term).
+// 04, Background: the assembly. A turned column (a fluted graphite
+// spindle in a smoked-glass sleeve between titanium caps) carrying three
+// instruments on dovetail brackets, one for each entry: a compute unit,
+// cells glowing behind a smoked-glass face under cooling fins (the
+// machine learning internship); an articulated arm on a turned base (the
+// robotics team); strata of frosted glass between titanium plates (the
+// degree, term on term). One family of materials: graphite, satin
+// titanium, smoked and frosted glass, one champagne collar.
 //
 // Idle: the spine turns slowly; the arm works; cells flicker; the layers
 // breathe. Hover: the modules ease out along their rails. Reveal: the
@@ -10,9 +13,9 @@
 // slide out, each one now selectable on its own; the picked one comes
 // forward and the others step back.
 
-import { BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from "three";
+import { BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, ceramic, coreMaterial, graphite, rng, smokeGlass } from "../kit";
+import { block, champagne, coreMaterial, fluted, graphite, iceMaterial, machinedRing, rng, smokeGlass, titanium, turned } from "../kit";
 
 type Module = {
   g: Group; // placed on the spine
@@ -26,7 +29,7 @@ type Module = {
 };
 
 export class Assembly extends Artifact {
-  readonly radius = 1.45;
+  readonly radius = 1.65;
   parts = 3;
   private turn = 0;
   private modules: Module[] = [];
@@ -43,122 +46,159 @@ export class Assembly extends Artifact {
     super("background", position, { bob: 0.09, bobHz: 0.08, yaw: 0, tilt: 0.05, tiltHz: 0.05, phase: 2.1 });
     this.labelAnchor.set(0, 1.55, 0);
     const r = rng(303);
-    const steel = brushedMetal("#c3c8cf", 0.3);
     const dark = graphite();
 
-    // --- spine
-    const spine = new Mesh(block(0.17, 2.5, 0.17, 0.02), brushedMetal("#5b616a", 0.36));
-    this.pivot.add(spine);
-    this.hit.push(spine);
-    for (let i = 0; i < 9; i++) {
-      const band = new Mesh(block(0.19, 0.018, 0.19, 0.006, 2), steel);
-      band.position.y = -1.1 + i * 0.275;
-      this.pivot.add(band);
+    // --- the column: a fluted graphite spindle inside a sleeve of smoked
+    // glass, between two turned titanium caps; a collar at each module
+    const ti = titanium();
+    const tiDark = titanium("#7d8188", 0.42);
+    const core = new Mesh(fluted(0.07, 2.3, 18, 0.16), dark);
+    this.pivot.add(core);
+    const sleeve = new Mesh(new CylinderGeometry(0.105, 0.105, 2.18, 48, 1, true), smokeGlass());
+    this.pivot.add(sleeve);
+    this.hit.push(core, sleeve);
+    // the caps: a chamfered foot and crown, turned
+    const cap = turned([
+      [0, 0],
+      [0.15, 0],
+      [0.17, 0.015],
+      [0.17, 0.05],
+      [0.14, 0.065],
+      [0.125, 0.09],
+      [0.125, 0.11],
+      [0.11, 0.12],
+      [0, 0.12],
+    ]);
+    for (const s of [-1, 1]) {
+      const m = new Mesh(cap, ti);
+      m.position.y = s * 1.15;
+      m.scale.y = s; // the foot turned downward, the crown upward
+      this.pivot.add(m);
+      this.hit.push(m);
+      // a recessed graphite face in each cap
+      const face = new Mesh(new CylinderGeometry(0.085, 0.085, 0.01, 48), dark);
+      face.position.y = s * 1.27;
+      this.pivot.add(face);
     }
-    for (const y of [-1.3, 1.3]) {
-      const cap = new Mesh(new CylinderGeometry(0.16, 0.16, 0.07, 6), steel);
-      cap.position.y = y;
-      this.pivot.add(cap);
-      this.hit.push(cap);
-    }
+    // a single champagne collar: the column's maker's mark
+    const mark = new Mesh(machinedRing(0.118, 0.016, 0.03, 0.005, 96), champagne());
+    mark.rotation.x = Math.PI / 2;
+    mark.position.y = -0.96;
+    this.pivot.add(mark);
 
-    // --- modules
+    // --- modules, each carried on a dovetail bracket from a collar
     const heights = [0.68, 0, -0.68];
     heights.forEach((y, i) => {
       const g = new Group();
       const slide = new Group();
       g.add(slide);
-      // the rail: from the spine out
-      const rail = new Mesh(block(0.05, 0.05, 0.55, 0.01, 2), steel);
-      rail.position.z = 0.32;
-      g.add(rail);
-      const clamp = new Mesh(block(0.24, 0.16, 0.24, 0.02), dark);
-      g.add(clamp);
+      const collar = new Mesh(turned([[0.112, -0.07], [0.15, -0.06], [0.155, -0.045], [0.155, 0.045], [0.15, 0.06], [0.112, 0.07]], 64), tiDark);
+      g.add(collar);
+      // the bracket: a stepped, tapering arm, a groove down its top
+      const arm = new Mesh(block(0.11, 0.06, 0.5, 0.012, 2), ti);
+      arm.position.set(0, -0.012, 0.36);
+      const rib = new Mesh(block(0.05, 0.03, 0.46, 0.008, 2), tiDark);
+      rib.position.set(0, 0.026, 0.36);
+      g.add(arm, rib);
       this.pivot.add(g);
       this.modules.push({ g, slide, y, angle: (i * Math.PI * 2) / 3 + 0.3, out: 0, pick: 0, hover: 0, meshes: [] });
     });
 
-    // module 0: compute cells in ceramic
+    // module 0, the internship: a compute unit. A graphite chassis with
+    // a smoked-glass face over a grid of cells, cooling fins along its top
     {
       const m = this.modules[0];
-      const body = new Mesh(block(0.66, 0.42, 0.42, 0.045), ceramic());
-      body.position.z = 0.62;
+      const body = new Mesh(block(0.62, 0.36, 0.4, 0.04, 4), dark);
+      body.position.z = 0.64;
       m.slide.add(body);
       const cols = 5, rows = 3;
-      this.cellMat = coreMaterial("#cfe0ff", 0);
-      const cellGeo = new BoxGeometry(0.075, 0.075, 0.03);
+      this.cellMat = coreMaterial("#d6e4ff", 0);
+      const cellGeo = new BoxGeometry(0.07, 0.05, 0.012);
       this.cells = new InstancedMesh(cellGeo, this.cellMat, cols * rows);
       const mat4 = new Matrix4();
       for (let c = 0; c < cols; c++)
         for (let rr = 0; rr < rows; rr++) {
-          mat4.makeTranslation(-0.22 + c * 0.11, -0.11 + rr * 0.11, 0.62 + 0.21 - 0.012);
+          mat4.makeTranslation(-0.2 + c * 0.1, -0.08 + rr * 0.08, 0.64 + 0.2 - 0.026);
           this.cells.setMatrixAt(c * rows + rr, mat4);
           this.cellPhase.push(r() * 10);
         }
-      this.cells.instanceColor = null;
       m.slide.add(this.cells);
-      // dark recesses behind the cells
-      const recess = new Mesh(block(0.58, 0.36, 0.02, 0.008, 2), dark);
-      recess.position.z = 0.62 + 0.205;
-      m.slide.add(recess);
-      m.meshes.push(body, recess);
+      // the recess the cells sit in, and the glass over it
+      const recess = new Mesh(block(0.54, 0.28, 0.02, 0.01, 2), graphite());
+      recess.position.z = 0.64 + 0.2 - 0.034;
+      const face = new Mesh(block(0.56, 0.3, 0.016, 0.012, 2), smokeGlass());
+      face.position.z = 0.64 + 0.2 - 0.004;
+      m.slide.add(recess, face);
+      // fins
+      for (let f = 0; f < 9; f++) {
+        const fin = new Mesh(block(0.012, 0.05, 0.34, 0.004, 1), ti);
+        fin.position.set(-0.24 + f * 0.06, 0.2, 0.64);
+        m.slide.add(fin);
+      }
+      m.meshes.push(body, face);
     }
 
-    // module 1: an articulated arm on a steel base
+    // module 1, the robotics team: an articulated arm on a turned base
     {
       const m = this.modules[1];
-      const base = new Mesh(block(0.52, 0.22, 0.42, 0.035), steel);
-      base.position.z = 0.6;
+      const base = new Mesh(turned([[0, 0], [0.2, 0], [0.21, 0.012], [0.21, 0.05], [0.17, 0.08], [0.1, 0.1], [0, 0.1]], 64), ti);
+      base.position.set(0, -0.1, 0.62);
       m.slide.add(base);
       const shoulder = new Group();
-      shoulder.position.set(0, 0.11, 0.6);
+      shoulder.position.set(0, 0, 0.62);
       m.slide.add(shoulder);
-      const hub = new Mesh(new CylinderGeometry(0.07, 0.08, 0.06, 32), dark);
-      hub.position.y = 0.03;
+      const hub = new Mesh(new CylinderGeometry(0.06, 0.07, 0.07, 32), dark);
+      hub.position.y = 0.035;
       shoulder.add(hub);
-      const link1 = new Mesh(block(0.06, 0.34, 0.06, 0.012, 2), dark);
+      const link1 = new Mesh(block(0.055, 0.34, 0.07, 0.022, 3), dark);
       link1.position.y = 0.2;
       shoulder.add(link1);
       const elbow = new Group();
       elbow.position.y = 0.36;
       shoulder.add(elbow);
-      const joint = new Mesh(new SphereGeometry(0.045, 24, 16), steel);
+      const joint = new Mesh(new CylinderGeometry(0.045, 0.045, 0.09, 32), ti);
+      joint.rotation.x = Math.PI / 2;
       elbow.add(joint);
-      const link2 = new Mesh(block(0.05, 0.26, 0.05, 0.01, 2), steel);
+      const link2 = new Mesh(block(0.045, 0.26, 0.055, 0.018, 3), ti);
       link2.position.y = 0.14;
       elbow.add(link2);
       const wrist = new Group();
       wrist.position.y = 0.28;
       elbow.add(wrist);
+      const palm = new Mesh(new CylinderGeometry(0.03, 0.03, 0.025, 24), dark);
+      wrist.add(palm);
       for (const s of [-1, 1]) {
-        const finger = new Mesh(block(0.018, 0.08, 0.04, 0.006, 2), dark);
-        finger.position.set(s * 0.03, 0.04, 0);
+        const finger = new Mesh(block(0.016, 0.075, 0.034, 0.006, 2), tiDark);
+        finger.position.set(s * 0.024, 0.045, 0);
         wrist.add(finger);
       }
       this.arm = { shoulder, elbow, wrist };
       m.meshes.push(base, hub, link1, joint, link2);
     }
 
-    // module 2: layers of smoked glass in a frame
+    // module 2, the degree: strata of frosted glass, term on term, held
+    // between titanium plates on four posts
     {
       const m = this.modules[2];
-      const glass = smokeGlass();
+      const glass = iceMaterial({ thickness: 0.05, rough: 0.45, frost: 0.2, tint: "#eef2f7" });
       for (let i = 0; i < 5; i++) {
-        const l = new Mesh(block(0.56, 0.035, 0.4, 0.012, 2), glass);
+        const l = new Mesh(block(0.52, 0.03, 0.38, 0.012, 2), glass);
         l.position.set(0, -0.16 + i * 0.08, 0.62);
         m.slide.add(l);
         this.layers.push(l);
         m.meshes.push(l);
       }
-      for (const [x, z] of [[-0.3, 0.41], [0.3, 0.41], [-0.3, 0.83], [0.3, 0.83]]) {
-        const post = new Mesh(new CylinderGeometry(0.012, 0.012, 0.46, 12), steel);
+      for (const [x, z] of [[-0.29, 0.42], [0.29, 0.42], [-0.29, 0.82], [0.29, 0.82]]) {
+        const post = new Mesh(new CylinderGeometry(0.011, 0.011, 0.46, 12), ti);
         post.position.set(x, 0, z);
         m.slide.add(post);
       }
-      const foot = new Mesh(block(0.64, 0.03, 0.46, 0.01, 2), dark);
-      foot.position.set(0, -0.23, 0.62);
-      m.slide.add(foot);
-      m.meshes.push(foot);
+      for (const y of [-0.235, 0.235]) {
+        const plate = new Mesh(block(0.64, 0.025, 0.46, 0.01, 2), y < 0 ? dark : ti);
+        plate.position.set(0, y, 0.62);
+        m.slide.add(plate);
+        m.meshes.push(plate);
+      }
     }
 
     for (const m of this.modules) this.hit.push(...m.meshes);

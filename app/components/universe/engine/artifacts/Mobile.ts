@@ -12,8 +12,8 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  ConeGeometry,
   CylinderGeometry,
+  DoubleSide,
   Group,
   LatheGeometry,
   Line,
@@ -22,6 +22,8 @@ import {
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
   Texture,
@@ -31,7 +33,7 @@ import {
   Vector3,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, ceramic, graphite, iceMaterial, smokeGlass } from "../kit";
+import { block, brushedMetal, ceramic, champagne, graphite, iceMaterial, smokeGlass, titanium } from "../kit";
 
 type Bar = { g: Group; phase: number; amp: number; hz: number };
 type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number; prints: Print[] | null; shownFor: number };
@@ -84,9 +86,10 @@ export class Mobile extends Artifact {
     this.parts = order.length;
     this.labelAnchor.set(0, 0.85, 0);
 
-    const rod = brushedMetal("#c6cbd2", 0.3);
-    const wire = brushedMetal("#6c737c", 0.4);
-    const steel = brushedMetal("#9aa1aa", 0.34);
+    // the frame in the family's satin titanium, the wire darker
+    const rod = titanium("#c2c5ca", 0.32);
+    const wire = titanium("#6f737a", 0.45);
+    const steel = titanium("#a3a7ad", 0.36);
 
     const makeWire = (parent: Object3D, len: number, x: number) => {
       const w = new Mesh(new CylinderGeometry(0.0045, 0.0045, len, 6), wire);
@@ -159,16 +162,52 @@ export class Mobile extends Artifact {
         const g = new Group();
         const cork = new Mesh(new SphereGeometry(0.045, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), ceramic("#efede8"));
         cork.position.y = -0.1;
-        const skirt = new Mesh(new ConeGeometry(0.12, 0.2, 48, 1, true), iceMaterial({ thickness: 0.05, frost: 0.4, rough: 0.5 }));
-        skirt.rotation.x = Math.PI;
-        skirt.position.y = 0.0;
-        const band = new Mesh(new TorusGeometry(0.12, 0.004, 6, 64), brushedMetal("#c9cdd3", 0.3));
+        // the skirt: sixteen feathers, each a thin vane of frosted
+        // ceramic with a quill, overlapping round the cork, two threads
+        // binding them; instead of a cone
+        const skirt = new Group();
+        const vaneShape = new Shape();
+        vaneShape.moveTo(-0.006, 0);
+        vaneShape.lineTo(0.006, 0);
+        vaneShape.bezierCurveTo(0.03, 0.08, 0.04, 0.16, 0.026, 0.2);
+        vaneShape.quadraticCurveTo(0, 0.214, -0.026, 0.2);
+        vaneShape.bezierCurveTo(-0.04, 0.16, -0.03, 0.08, -0.006, 0);
+        const vaneGeo = new ShapeGeometry(vaneShape, 10);
+        const vaneMat = ceramic("#f1efea");
+        vaneMat.side = DoubleSide;
+        vaneMat.transparent = true;
+        vaneMat.opacity = 0.92;
+        const quillGeo = new CylinderGeometry(0.0018, 0.0028, 0.2, 6);
+        quillGeo.translate(0, 0.1, 0.001);
+        const quillMat = titanium("#d9d7d2", 0.4);
+        const vanes: Mesh[] = [];
+        for (let k = 0; k < 16; k++) {
+          const arm = new Group();
+          arm.rotation.y = (k / 16) * Math.PI * 2;
+          const tilt = new Group();
+          tilt.position.z = 0.034;
+          tilt.rotation.x = 0.56;
+          tilt.rotation.z = 0.05; // each feather overlaps the next a little
+          const vane = new Mesh(vaneGeo, vaneMat);
+          tilt.add(vane, new Mesh(quillGeo, quillMat));
+          arm.add(tilt);
+          skirt.add(arm);
+          vanes.push(vane);
+        }
+        skirt.position.y = -0.095;
+        for (const [y, r] of [[-0.02, 0.081], [0.03, 0.112]]) {
+          const thread = new Mesh(new TorusGeometry(r, 0.0022, 6, 64), brushedMetal("#c9cdd3", 0.3));
+          thread.rotation.x = Math.PI / 2;
+          thread.position.y = y;
+          g.add(thread);
+        }
+        const band = new Mesh(new TorusGeometry(0.137, 0.003, 6, 64), champagne());
         band.rotation.x = Math.PI / 2;
-        band.position.y = 0.1;
+        band.position.y = 0.07;
         const collar = new Mesh(new CylinderGeometry(0.047, 0.047, 0.02, 32), graphite());
         collar.position.y = -0.095;
         g.add(cork, skirt, band, collar);
-        return { g, meshes: [cork, skirt, collar], size: 0.12 };
+        return { g, meshes: [cork, ...vanes, collar], size: 0.12 };
       },
       chess: () => {
         const g = new Group();

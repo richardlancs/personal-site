@@ -243,6 +243,11 @@ export class CameraDirector {
     this.camera.lookAt(this.look);
   }
 
+  // where the camera is looking: what the lights are aimed at
+  get lookPoint() {
+    return this.look;
+  }
+
   get flying() {
     return this.flight !== null;
   }

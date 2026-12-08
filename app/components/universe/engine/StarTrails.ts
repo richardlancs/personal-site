@@ -60,6 +60,7 @@ export class StarTrail {
     const size = new Float32Array(count);
     const bright = new Float32Array(count);
     const speed = new Float32Array(count);
+    const tone = new Float32Array(count);
     // clumping along the path: a few random sines summed
     const w1 = 3 + r() * 4, w2 = 9 + r() * 7, p1 = r() * 6, p2 = r() * 6;
     for (let i = 0; i < count; i++) {
@@ -76,6 +77,9 @@ export class StarTrail {
       off[i * 2 + 1] = gauss(r) * spread;
       size[i] = 0.012 + Math.pow(r(), 6) * 0.075 + (kind < 0.55 ? 0.004 : 0);
       bright[i] = (kind < 0.55 ? 0.7 : 0.35) * (0.4 + 0.6 * r());
+      // colour temperature: most blue-white, a few warm, the warm ones
+      // gathered in the core so the stream has a faint champagne thread
+      tone[i] = kind < 0.55 ? (r() < 0.22 ? 0.75 + r() * 0.25 : r() * 0.6) : r() * 0.5;
       speed[i] = (0.004 + r() * 0.01) * (6 / Math.max(6, len)) * (kind > 0.93 ? 0.4 : 1);
     }
     const g = new BufferGeometry();
@@ -86,6 +90,7 @@ export class StarTrail {
     g.setAttribute("aSize", new Float32BufferAttribute(size, 1));
     g.setAttribute("aBright", new Float32BufferAttribute(bright, 1));
     g.setAttribute("aSpeed", new Float32BufferAttribute(speed, 1));
+    g.setAttribute("aTone", new Float32BufferAttribute(tone, 1));
 
     this.mat = new ShaderMaterial({
       uniforms: {
@@ -99,9 +104,9 @@ export class StarTrail {
       },
       vertexShader: /* glsl */ `
         precision highp float;
-        attribute float aT; attribute vec2 aOff; attribute float aSize; attribute float aBright; attribute float aSpeed;
+        attribute float aT; attribute vec2 aOff; attribute float aSize; attribute float aBright; attribute float aSpeed; attribute float aTone;
         uniform sampler2D uCurve; uniform float uTime; uniform float uPixel; uniform float uScale; uniform float uActive; uniform float uOpen;
-        varying float vAlpha; varying float vSharp;
+        varying float vAlpha; varying float vSharp; varying float vTone;
         vec3 row(int r, float u) {
           float x = u * ${SAMPLES - 1}.0;
           int i0 = int(floor(x));
@@ -132,17 +137,19 @@ export class StarTrail {
           float gone = smoothstep(0.02, 0.09, u) * mix(smoothstep(0.98, 0.91, u), 1.0, uOpen);
           vAlpha = aBright * near * far * tail * gone * (0.55 + 0.6 * uActive) * mix(0.5, 1.0, ends);
           vSharp = clamp(gl_PointSize / (3.0 * uPixel), 0.0, 1.0);
+          vTone = aTone;
         }`,
       fragmentShader: /* glsl */ `
         uniform float uLevel;
-        varying float vAlpha; varying float vSharp;
+        varying float vAlpha; varying float vSharp; varying float vTone;
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0;
           float d = dot(p, p);
           if (d > 1.0) discard;
           float core = exp(-d * mix(4.0, 14.0, vSharp));
           float halo = exp(-d * 3.0) * 0.18;
-          vec3 c = mix(vec3(0.78, 0.86, 1.0), vec3(1.0), core);
+          vec3 tint = vTone < 0.6 ? mix(vec3(0.74, 0.83, 1.0), vec3(0.95, 0.97, 1.0), vTone / 0.6) : mix(vec3(1.0, 0.95, 0.88), vec3(1.0, 0.86, 0.66), (vTone - 0.6) / 0.4);
+          vec3 c = mix(tint, vec3(1.0), core * 0.5);
           gl_FragColor = vec4(min(c * (core + halo) * vAlpha * uLevel, vec3(1.2)), 1.0);
         }`,
       transparent: true,

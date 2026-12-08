@@ -23,7 +23,7 @@ import {
   Vector3,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, ceramic, coreMaterial, crystal, engraving, graphite, iceMaterial, machinedRing, rng } from "../kit";
+import { block, brushedMetal, ceramic, champagne, coreMaterial, crystal, engraving, graphite, iceMaterial, machinedRing, rng, titanium } from "../kit";
 import { ZeroG, type Piece } from "../physics/ZeroG";
 
 const W = 1.25;
@@ -37,7 +37,7 @@ const SHELL_H = H - BASE - 0.012;
 const SEAM = 0.008;
 
 export class Monolith extends Artifact {
-  readonly radius = 1.35;
+  readonly radius = 1.6;
   private ice: MeshPhysicalMaterial;
   private plates: Mesh[] = [];
   private zero: ZeroG;
@@ -88,7 +88,7 @@ export class Monolith extends Artifact {
     this.pivot.add(this.plinth);
 
     // --- shell: five plates of ice with hairline seams between them
-    this.ice = iceMaterial({ thickness: 0.5, rough: 0.62 });
+    this.ice = iceMaterial({ thickness: 0.5, rough: 0.5, scatter: 0.13 });
     const cy = SHELL0 + SHELL_H / 2;
     const sideH = SHELL_H - T - SEAM;
     const sideY = SHELL0 + sideH / 2;
@@ -122,7 +122,7 @@ export class Monolith extends Artifact {
     // --- the gimbal on its axle
     this.gimbal.position.y = cy - 0.05;
     this.pivot.add(this.gimbal);
-    const axle = new Mesh(new CylinderGeometry(0.007, 0.007, SHELL_H - T, 16), brushedMetal("#e1e4e8", 0.18));
+    const axle = new Mesh(new CylinderGeometry(0.007, 0.007, SHELL_H - T, 16), titanium("#c9ccd0", 0.34));
     axle.position.y = cy - T / 2 - this.gimbal.position.y;
     this.gimbal.add(axle);
     // collars where the axle meets the lid and the plinth
@@ -132,9 +132,9 @@ export class Monolith extends Artifact {
       this.gimbal.add(collar);
     }
     const ringDefs = [
-      { radius: 0.46, width: 0.05, depth: 0.075, mat: brushedMetal("#cfd3d9", 0.26), axis: "y" as const, speed: 0.32 },
+      { radius: 0.46, width: 0.05, depth: 0.075, mat: titanium("#c7cacf", 0.3), axis: "y" as const, speed: 0.32 },
       { radius: 0.37, width: 0.042, depth: 0.06, mat: graphite(), axis: "x" as const, speed: -0.47 },
-      { radius: 0.285, width: 0.036, depth: 0.05, mat: brushedMetal("#e6e8eb", 0.16), axis: "z" as const, speed: 0.61 },
+      { radius: 0.285, width: 0.036, depth: 0.05, mat: champagne(), axis: "z" as const, speed: 0.61 },
     ];
     let parent: Group = this.gimbal;
     for (const d of ringDefs) {
@@ -143,7 +143,7 @@ export class Monolith extends Artifact {
       g.add(ring);
       // two pivot pins where it hangs in the ring outside it
       for (const s of [-1, 1]) {
-        const pin = new Mesh(new CylinderGeometry(0.009, 0.009, 0.05, 12), brushedMetal("#f0f2f4", 0.2));
+        const pin = new Mesh(new CylinderGeometry(0.009, 0.009, 0.05, 12), titanium("#d4d6d9", 0.4));
         pin.rotation.z = Math.PI / 2;
         pin.position.x = s * (d.radius + d.width / 2 + 0.012);
         g.add(pin);
@@ -158,7 +158,7 @@ export class Monolith extends Artifact {
     const gem = crystal(7, 0.11, 0.19, 0.11, 20);
     this.gem = new Mesh(gem.geometry, iceMaterial({ thickness: 0.25, rough: 0.12, tint: "#f4f8ff" }));
     this.gimbal.add(this.gem);
-    this.heartMat = coreMaterial("#e4edff", 5);
+    this.heartMat = coreMaterial("#e4edff", 1.6);
     this.heart = new Mesh(new SphereGeometry(0.026, 24, 16), this.heartMat);
     this.gimbal.add(this.heart);
     this.light = new PointLight("#dde8ff", 0.08, 2.6, 2);
@@ -183,7 +183,7 @@ export class Monolith extends Artifact {
     const h = this.hover;
     const rv = this.reveal;
     // the ice clears a touch under the pointer and when focused
-    this.ice.roughness = 0.62 - 0.2 * h - 0.12 * this.focus;
+    this.ice.roughness = 0.5 - 0.16 * h - 0.1 * this.focus;
     this.ice.envMapIntensity = 1.15 + 0.5 * h;
 
     // plates
@@ -209,14 +209,16 @@ export class Monolith extends Artifact {
 
     // the heart
     const pulse = this.reduced ? 0 : Math.sin(t * 1.7) * 0.5 + 0.5;
-    this.heartMat.emissiveIntensity = 3 + h * 1.5 + rv * 2.5 + pulse * 0.5;
+    // calm at rest (below the bloom), waking under the pointer and when open
+    this.heartMat.emissiveIntensity = 1.4 + h * 1.4 + rv * 2.2 + pulse * 0.3;
     this.light.intensity = 0.07 + h * 0.06 + rv * 0.12;
     this.gem.rotation.y += dt * (this.reduced ? 0 : 0.25 + rv * 0.5);
     this.gem.position.y = smooth(0.3, 1, rv) * 0.04;
 
     // the plinth sinks a little and its inscription lights
     this.plinth.position.y = -smooth(0, 0.8, rv) * 0.1;
-    this.inscription.emissiveIntensity = 0.05 + h * 0.25 + rv * 1.4;
+    // the name reads at rest, brighter under the pointer, lit when open
+    this.inscription.emissiveIntensity = 0.22 + h * 0.3 + rv * 1.2;
 
     // motes
     for (const o of this.motes) {

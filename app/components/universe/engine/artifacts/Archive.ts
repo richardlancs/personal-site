@@ -25,7 +25,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, graphite, machinedRing, smokeGlass } from "../kit";
+import { block, graphite, machinedRing, smokeGlass, titanium } from "../kit";
 
 export type ArchiveCard = { title: string; cover: { src: string; width: number; height: number } | null };
 
@@ -109,7 +109,7 @@ export class Archive extends Artifact {
     this.pivot.add(this.index);
 
     const dark = graphite();
-    const steel = brushedMetal("#c1c6cd", 0.3);
+    const steel = titanium();
     const axle = new Mesh(new CylinderGeometry(0.05, 0.05, 1.5, 32), dark);
     this.index.add(axle);
     this.hit.push(axle);
@@ -124,10 +124,16 @@ export class Archive extends Artifact {
     }
 
     const glassMat = smokeGlass();
+    const frameMat = titanium("#8e9299", 0.4);
     entries.forEach((e, i) => {
       const g = new Group();
       const glass = new Mesh(block(CW, CH, 0.03, 0.025, 3), glassMat);
       g.add(glass);
+      // a satin frame behind the slide, a little larger, so each card has
+      // an edge and a thickness rather than floating as a flat screen
+      const frame = new Mesh(block(CW + 0.035, CH + 0.035, 0.022, 0.03, 3), frameMat);
+      frame.position.z = -0.016;
+      g.add(frame);
       // the screen: fitted inside the card at the picture's own shape
       const aspect = e.cover ? e.cover.width / e.cover.height : 1.6;
       // above a strip at the foot that carries the project's name
@@ -250,7 +256,7 @@ export class Archive extends Artifact {
       c.arm.visible = m < 0.98;
 
       // the screen: dark on the index, lit on the wall
-      const target = m * (others ? 0.25 : 1) * (0.85 + c.hover * 0.15) + (0.16 + this.hover * 0.14) * (1 - m);
+      const target = m * (others ? 0.25 : 1) * (0.85 + c.hover * 0.15) + (0.42 + this.hover * 0.2) * (1 - m);
       c.lit = damp(c.lit, target, 6 * k, dt);
       c.screenMat.color.setScalar(c.lit);
       // the names read on the index too, brighter on the wall

@@ -82,6 +82,10 @@ export class Starfield {
     this.mat.uniforms.uTime.value = t;
   }
 
+  setFade(v: number) {
+    this.mat.uniforms.uFade.value = v;
+  }
+
   setPixelRatio(p: number) {
     this.mat.uniforms.uPixel.value = p;
   }
