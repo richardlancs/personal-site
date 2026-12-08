@@ -394,6 +394,8 @@ The Projects collection (8 December 2026, the universe's CSS raised to
 5,100 at my word): `universeCss` 5,084, `universeJs` 1,232,089.
 Chromatic Universe (8 December 2026): `universeCss` 5,082, `universeJs`
 1,236,051.
+Living artifacts, Jolt no longer fetched (8 December 2026): `homeInitialJs`
+193,757, `totalJs` 189,787, `totalCss` 17,505, `universeJs` 215,011.
 
 ### Standing rules
 
@@ -511,6 +513,20 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   and display support it (`engine/colour.ts`), sRGB otherwise; Neutral
   tone mapping. Material lab at `/lab`, `next dev` only (`page.dev.tsx`).
   Decisions, measurements and limits: `docs/universe/chromatic/`.
+- Living artifacts (8 December 2026, the brief "MEANINGFUL COLOUR,
+  INTRICATE GEOMETRY AND LIVING COSMIC ARTIFACTS"; on a branch until my
+  yes): colour follows structure. Each stop has a five-colour family
+  (`palette.ts: FAMILY`) picked by a tone along its geometry, in one
+  living material (`engine/living.ts`: facing shift, light from the core,
+  a growth wave, the touched part's glow, a clay switch); shared forms in
+  `engine/forms.ts` (blades, phyllotaxis, Goldberg shells, gears, the seed
+  block every artifact grows from). Identity is now Origin, Background
+  Lattice, Contact Signal; About (Folio), Projects (Forge, class
+  `Archive`) and Interests (Mobile) carry the language. Picking records
+  the touched part (`Artifact.touch`). Three bridges arch over the ring
+  for the site's stated relations only (`places.ts: RELATIONS`). Jolt is
+  no longer fetched. Audit and tests: `OBJECT_DESIGN_AUDIT.md`,
+  `docs/universe/living/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

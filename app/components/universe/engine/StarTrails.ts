@@ -91,6 +91,17 @@ export class StarTrail {
       // chromatic stars, mostly in the core, a few bright ones out in the halo
       chroma[i] = kind < 0.55 ? (r() < 0.2 ? 0.7 + r() * 0.3 : r() * 0.18) : r() < 0.08 ? 0.8 : r() * 0.12;
       speed[i] = (0.004 + r() * 0.01) * (6 / Math.max(6, len)) * (kind > 0.93 ? 0.4 : 1);
+      // carriers (Living Cosmic Artifacts): a few bright packets riding
+      // the stream's core several times faster, from the artifact it
+      // leaves to the one it reaches, in their colours: something carried
+      if (trail.to && r() < (trail.carriers ?? 0)) {
+        off[i * 2] *= 0.25;
+        off[i * 2 + 1] *= 0.25;
+        size[i] = 0.05 + r() * 0.03;
+        bright[i] = 1.1;
+        chroma[i] = 1;
+        speed[i] = (0.045 + r() * 0.03) * (6 / Math.max(6, len));
+      }
     }
     const g = new BufferGeometry();
     // position is unused (the shader reads the curve); it must exist

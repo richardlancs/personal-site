@@ -8,11 +8,13 @@
 // while the projects themselves leave it as objects of their own
 // (Collection.ts).
 
-import { CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, Texture, TextureLoader, Vector3, type WebGLRenderer } from "three";
+import { CanvasTexture, Color, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, Texture, TextureLoader, Vector3, type WebGLRenderer } from "three";
 import { Artifact, damp } from "./Artifact";
-import { anodized, block, coreMaterial, scatterFrom, graphite, machinedRing, pigmentGlass, titanium } from "../kit";
+import { block, coreMaterial, scatterFrom, graphite, machinedRing, pigmentGlass, titanium } from "../kit";
+import { curveOf, gear, merge, seedBlock, toned, tube } from "../forms";
+import { familyOf, living, livingUniforms } from "../living";
 import { swatch } from "../colour";
-import { IDENTITY } from "../palette";
+import { FAMILY, IDENTITY } from "../palette";
 
 export type ArchiveCard = { title: string; cover: { src: string; width: number; height: number } | null };
 
@@ -88,6 +90,9 @@ export class Archive extends Artifact {
   private loaded = false;
 
   private lamp: MeshStandardMaterial;
+  private shared = livingUniforms();
+  private gears: { m: Mesh; teeth: number }[] = [];
+  private seed!: Mesh;
   private light: PointLight;
   private resin: MeshPhysicalMaterial;
   private scatter: ReturnType<typeof scatterFrom>;
@@ -105,30 +110,64 @@ export class Archive extends Artifact {
     // anodised orange; a light inside the axle's window lights the cards
     // from the middle of the index, as a lamp in a card file would
     const orange = swatch(IDENTITY.projects.dominant);
-    const dark = graphite();
     const steel = titanium();
-    const axle = new Mesh(new CylinderGeometry(0.05, 0.05, 1.5, 32), dark);
-    this.index.add(axle);
-    this.hit.push(axle);
-    // three lit grooves cut round the axle, the lamp seen through them
+    // Living Cosmic Artifacts: the forge. At its centre the shared seed
+    // block, in orange resin with the lamp inside: where ideas are made into
+    // things, the source of the heat. Above and below it two toothed rings
+    // turn against each other, 34 teeth and 21 (their speeds in that ratio,
+    // as gears that meshed would), and six ribs arc from one to the other
+    // round the core, one under each project's card. Colour is heat: amber
+    // nearest the core, through vermilion and scarlet, to crimson and the
+    // dark of cooled metal at the far ends, so the palette is the
+    // temperature of the parts (FAMILY.projects). Pulses of heat travel
+    // out along the ribs
+    const fam = familyOf(FAMILY.projects);
+    const heat = (p: Vector3) => Math.pow(Math.max(0, 1 - p.length() / 0.8), 1.4);
+    const coreGlass = pigmentGlass({ tone: orange, rough: 0.12, thickness: 0.3, density: 0.25, glow: 0.35, body: 0.1 });
+    const seed = new Mesh(seedBlock(0.3, 0.12, () => 0.8), coreGlass);
+    seed.rotation.set(0.35, 0.6, 0.25);
+    this.index.add(seed);
+    this.hit.push(seed);
+    this.seed = seed;
     this.lamp = coreMaterial(swatch(IDENTITY.projects.core), 1.4);
-    for (const y of [-0.12, 0, 0.12]) {
-      const groove = new Mesh(new CylinderGeometry(0.0515, 0.0515, 0.014, 32, 1, true), this.lamp);
-      groove.position.y = y;
-      this.index.add(groove);
-    }
+    const ember = new Mesh(new IcosahedronGeometry(0.05, 2), this.lamp);
+    this.index.add(ember);
     this.light = new PointLight(orange.clone().lerp(new Color(1, 1, 1), 0.35), 0.5, 2.2, 2);
     this.index.add(this.light);
-    const rim = anodized(orange, 0.3, 0.2);
-    for (const y of [-0.72, 0.72]) {
-      const disc = new Mesh(new CylinderGeometry(0.2, 0.2, 0.05, 64), steel);
-      disc.position.y = y;
-      const ring = new Mesh(machinedRing(0.24, 0.05, 0.06), rim);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = y;
-      this.index.add(disc, ring);
-      this.hit.push(disc);
+    const metal = living({ family: fam, shared: this.shared, translucency: 0.35, metalness: 0.85, roughness: 0.3, iridescence: 0.2, envMapIntensity: 1.15, rim: 0.35 });
+    for (const [y, teeth, r0] of [[0.62, 34, 0.26], [-0.62, 21, 0.2]] as const) {
+      const g = gear(r0, r0 + 0.07, teeth, 0.035, 0.05, (o) => 0.12 + 0.18 * o);
+      g.rotateX(Math.PI / 2);
+      toned(g, (p) => [0.08 + 0.35 * heat(p.clone().setY(p.y + y)), 0.2, 0]);
+      const m = new Mesh(g, metal);
+      m.position.y = y;
+      this.index.add(m);
+      this.hit.push(m);
+      this.gears.push({ m, teeth });
+      // a machined hub across each ring, a spoke for every project
+      const hub = new Mesh(machinedRing(0.07, 0.03, 0.05), metal);
+      hub.rotation.x = Math.PI / 2;
+      hub.position.y = y;
+      toned(hub.geometry, () => [0.2, 0.2, 0]);
+      this.index.add(hub);
     }
+    // six ribs, gear to gear round the core: hot in the middle, cooling to
+    // the ends, the pulse running out from the core both ways
+    const ribs: import("three").BufferGeometry[] = [];
+    entries.forEach((_, i) => {
+      const a = (i / entries.length) * Math.PI * 2;
+      const dir = new Vector3(Math.sin(a), 0, Math.cos(a));
+      const pts = [-0.62, -0.42, -0.2, 0, 0.2, 0.42, 0.62].map((y) => {
+        const bulge = 0.22 + 0.26 * Math.cos((y / 0.62) * Math.PI * 0.5);
+        return dir.clone().multiplyScalar(bulge).setY(y);
+      });
+      const g = tube(curveOf(pts), (v) => 0.012 + 0.012 * Math.sin(Math.PI * v), (v) => 0.15 + 0.7 * Math.sin(Math.PI * v), 40, 8, 0.5);
+      toned(g, (p, k) => [0.08 + 0.92 * heat(p), 0.5, Math.abs((g.getAttribute("aGrow").getX(k) as number) - 0.5) * 2]);
+      ribs.push(g);
+    });
+    const ribMesh = new Mesh(merge(ribs), living({ family: fam, shared: this.shared, translucency: 0.8, metalness: 0.5, roughness: 0.28, clearcoat: 0.6, envMapIntensity: 1, rim: 0.4 }));
+    this.index.add(ribMesh);
+    this.hit.push(ribMesh);
 
     const glassMat = pigmentGlass({ tone: orange, rough: 0.3, thickness: 0.06, density: 0.06, frost: 0.08, glow: 0.1, body: 0.35 });
     glassMat.dispersion = 0;
@@ -238,11 +277,17 @@ export class Archive extends Artifact {
       c.caption.opacity = 0.55 + 0.25 * rv + c.hover * 0.2;
     });
     this.lamp.emissiveIntensity = 1.4 + this.hover * 1.4 + rv * 0.8;
+    // the gears: 34 teeth against 21, speeds in that ratio, opposite ways
+    if (!this.reduced) for (const g of this.gears) g.m.rotation.y += (dt * 0.35 * (1 + this.hover) * (1 - 0.6 * rv) * (g.teeth === 34 ? 1 : -34 / 21)) / 3;
+    if (!this.reduced) this.seed.rotation.y -= dt * 0.2;
+    this.index.getWorldPosition(this.shared.core.value);
+    this.shared.inner.value = 1 + this.hover * 0.6 + rv * 0.6;
+    this.shared.time.value = this.reduced ? 0 : t;
+    this.shared.wave.value = this.reduced ? 0 : 0.6 + this.hover * 0.6 + rv * 0.5;
     this.light.intensity = 0.5 + this.hover * 0.5 + rv * 0.6;
     this.resin.emissiveIntensity = 0.1 + this.hover * 0.08;
     this.index.getWorldPosition(this.scatter.at.value);
     this.scatter.power.value = 0.3 + this.hover * 0.3 + rv * 0.2;
-    void t;
   }
 
   dispose() {

@@ -20,9 +20,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { Artifact } from "./artifacts/Artifact";
-import { Monolith } from "./artifacts/Monolith";
-import { Assembly } from "./artifacts/Assembly";
-import { Beacon } from "./artifacts/Beacon";
+import { Origin } from "./artifacts/Origin";
+import { Lattice } from "./artifacts/Lattice";
+import { Signal } from "./artifacts/Signal";
 import { Folio } from "./artifacts/Folio";
 import { Archive, type ArchiveCard } from "./artifacts/Archive";
 import { Mobile, type MobileThing } from "./artifacts/Mobile";
@@ -41,7 +41,6 @@ import { Backdrop } from "./Backdrop";
 import { Collection } from "./Collection";
 import { PROJECTS } from "./collections";
 import type { SpecimenMedia } from "./specimens/Specimen";
-import { preloadJolt, useJoltWhenReady } from "./physics/ZeroG";
 
 export type WorldText = {
   name: string;
@@ -184,12 +183,12 @@ export class World {
 
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
-      identity: (p) => new Monolith(p, o.text.name, o.text.line),
+      identity: (p) => new Origin(p, o.text.name, o.text.line),
       about: (p) => new Folio(p, o.text.about),
       projects: (p) => new Archive(p, o.text.projects),
-      background: (p) => new Assembly(p),
+      background: (p) => new Lattice(p),
       interests: (p) => new Mobile(p, o.text.interests, o.text.interestPhotos),
-      contact: (p) => new Beacon(p),
+      contact: (p) => new Signal(p),
     };
     for (const s of STOPS) {
       const a = factory[s.id](s.position);
@@ -295,19 +294,14 @@ export class World {
     o.store.set({ mode: "running" });
     this.loop();
 
-    // Jolt for the zero-gravity pieces, after things have settled, and
-    // only where the reveal will run in full
+    // pictures uploaded ahead, after things have settled, so arriving at
+    // a stop never stalls. (Jolt is no longer fetched: the hero's shell
+    // no longer bursts in zero gravity; the seed divides on a spring of
+    // its own, Origin.ts, and 1 MB of physics is saved)
     if (!this.reduced && !mobile) {
       const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500));
       idle(() => {
-        // pictures uploaded ahead, so arriving at a stop never stalls
         for (const a of this.artifacts) a.preload(this.renderer);
-        // Jolt (1 MB) after them, so it never competes with the first
-        // pictures for the connection; the spring stands in until then
-        setTimeout(() => {
-          preloadJolt();
-          useJoltWhenReady();
-        }, 5000);
       });
     }
   }

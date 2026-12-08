@@ -41,12 +41,12 @@ const subscribeGamut = (cb: () => void) => {
 const readGamut = () => CSS.supports("color", "color(display-p3 1 0 0)") && matchMedia(P3).matches;
 
 const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
-  { id: "identity", title: "Identity", kind: "Monolith" },
+  { id: "identity", title: "Identity", kind: "Origin" },
   { id: "about", title: "About", kind: "Folio" },
-  { id: "projects", title: "Projects", kind: "Archive" },
-  { id: "background", title: "Background", kind: "Assembly" },
+  { id: "projects", title: "Projects", kind: "Forge" },
+  { id: "background", title: "Background", kind: "Lattice" },
   { id: "interests", title: "Interests", kind: "Mobile" },
-  { id: "contact", title: "Contact", kind: "Beacon" },
+  { id: "contact", title: "Contact", kind: "Signal" },
 ];
 
 const initial: UniverseSnapshot = {

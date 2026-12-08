@@ -16,6 +16,7 @@ import {
   DirectionalLight,
   HemisphereLight,
   Material,
+  MeshBasicMaterial,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -32,12 +33,12 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Artifact } from "../engine/artifacts/Artifact";
-import { Monolith } from "../engine/artifacts/Monolith";
+import { Origin, ORIGIN_VARIANTS, type OriginParams } from "../engine/artifacts/Origin";
 import { Folio } from "../engine/artifacts/Folio";
 import { Archive } from "../engine/artifacts/Archive";
-import { Assembly } from "../engine/artifacts/Assembly";
+import { Lattice } from "../engine/artifacts/Lattice";
 import { Mobile } from "../engine/artifacts/Mobile";
-import { Beacon } from "../engine/artifacts/Beacon";
+import { Signal } from "../engine/artifacts/Signal";
 import { PostFX } from "../engine/PostFX";
 import { studioScene } from "../engine/kit";
 import { detectWide, setGamut, setOutput, swatch } from "../engine/colour";
@@ -71,6 +72,14 @@ export class Lab {
   private raf = 0;
   animate = true;
   bloom = true;
+  // the artifact's structure: a named variant and any parameters over it
+  variant = "bloom";
+  speed = 1;
+  params: Partial<OriginParams> = {};
+  // the visual tests: silhouette (A), clay (B), final colour (C, D)
+  mode: "final" | "silhouette" | "clay" = "final";
+  private silhouette = new MeshBasicMaterial({ color: "#ffffff" });
+  private clay = new MeshStandardMaterial({ color: "#9a9a9a", roughness: 0.62, metalness: 0 });
 
   constructor(private canvas: HTMLCanvasElement, private text: LabText) {
     setGamut(detectWide());
@@ -122,12 +131,12 @@ export class Lab {
     }
     const p = new Vector3();
     const make: Record<ArtifactId, () => Artifact> = {
-      identity: () => new Monolith(p, this.text.name, this.text.line),
+      identity: () => new Origin(p, this.text.name, this.text.line, { ...(ORIGIN_VARIANTS[this.variant] ?? {}), ...this.params }),
       about: () => new Folio(p, this.text.about),
       projects: () => new Archive(p, this.text.projects.map((title) => ({ title, cover: null }))),
-      background: () => new Assembly(p),
+      background: () => new Lattice(p),
       interests: () => new Mobile(p, ["basketball", "badminton", "chess", "poker", "fragrance"], [[], [], [], [], []]),
-      contact: () => new Beacon(p),
+      contact: () => new Signal(p),
     };
     this.id = id;
     const a = make[id]();
@@ -140,6 +149,31 @@ export class Lab {
     this.scene.add(a.root);
     this.lights.rim.color.copy(new Color(1, 1, 1).lerp(swatch(IDENTITY[id].secondary), 0.4));
     this.shot("threeQuarter");
+  }
+
+  setParams(p: Partial<OriginParams>) {
+    this.params = { ...this.params, ...p };
+    this.show(this.id);
+  }
+
+  setMode(m: "final" | "silhouette" | "clay") {
+    this.mode = m;
+    this.scene.overrideMaterial = m === "silhouette" ? this.silhouette : m === "clay" ? this.clay : null;
+  }
+
+  // what a frame costs: draw calls and triangles, from the last render
+  stats() {
+    const i = this.renderer.info.render;
+    let meshes = 0;
+    let instances = 0;
+    this.artifact?.root.traverse((o) => {
+      const m = o as Mesh & { isInstancedMesh?: boolean; count?: number };
+      if (!m.isMesh) return;
+      meshes++;
+      instances += m.isInstancedMesh ? (m.count ?? 0) : 1;
+    });
+    // the scene's own pass: the post passes add a handful of quads
+    return { calls: i.calls, triangles: i.triangles, meshes, parts: instances, ms: this.lastMs };
   }
 
   shot(name: keyof typeof SHOTS) {
@@ -216,8 +250,28 @@ export class Lab {
     }
   }
 
+  lastMs = 0;
+  // the median time of n renders of the current frame (CPU side, with the
+  // GPU finished: readPixels waits for it)
+  time(n = 10) {
+    const px = new Uint8Array(4);
+    const gl = this.renderer.getContext();
+    const ts: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const t0 = performance.now();
+      this.render(3);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      ts.push(performance.now() - t0);
+    }
+    ts.sort((a, b) => a - b);
+    this.lastMs = Math.round(ts[n >> 1] * 10) / 10;
+    return this.lastMs;
+  }
+
   render(t: number) {
-    this.post.bloom.enabled = this.bloom;
+    this.post.bloom.enabled = this.bloom && this.mode === "final";
+    this.renderer.info.autoReset = false;
+    this.renderer.info.reset();
     this.post.render(t);
   }
 
@@ -228,7 +282,7 @@ export class Lab {
     const t = this.timer.getElapsed();
     this.controls.update();
     Artifact.eye.copy(this.camera.position);
-    if (this.animate) this.artifact?.update(dt, t);
+    if (this.animate) this.artifact?.update(dt * this.speed, t * this.speed);
     this.render(t);
   };
 
@@ -254,7 +308,7 @@ function kind(m: Material) {
 export async function labPanel(lab: Lab) {
   const { default: GUI } = await import("lil-gui");
   const gui = new GUI({ title: "material lab" });
-  const st = { artifact: lab.id as string, shot: "threeQuarter", state: "rest", tone: "Neutral", material: "", animate: true, preset: "best" };
+  const st = { artifact: lab.id as string, shot: "threeQuarter", state: "rest", tone: "Neutral", material: "", animate: true, preset: "best", mode: "final", variant: lab.variant };
   gui.add(st, "artifact", ["identity", "about", "projects", "background", "interests", "contact"]).onChange((v: ArtifactId) => {
     lab.show(v);
     rebuild();
@@ -262,6 +316,38 @@ export async function labPanel(lab: Lab) {
   gui.add(st, "shot", Object.keys(SHOTS)).onChange((v: string) => lab.shot(v as keyof typeof SHOTS));
   gui.add(st, "state", ["rest", "hover", "open"]).onChange((v: "rest" | "hover" | "open") => lab.state(v));
   gui.add(st, "animate").onChange((v: boolean) => (lab.animate = v));
+  gui.add(st, "mode", ["final", "silhouette", "clay"]).name("test").onChange((v: "final" | "silhouette" | "clay") => lab.setMode(v));
+  // the structure of the artifact (Identity's parameters; the others take
+  // what applies to them)
+  const form = gui.addFolder("structure");
+  form.add(st, "variant", Object.keys(ORIGIN_VARIANTS)).onChange((v: string) => {
+    lab.variant = v;
+    lab.params = {};
+    lab.show(lab.id);
+    rebuild();
+  });
+  const fp = { bracts: 5, fins: 144, angle: 137.508, reach: 1.12, height: 0.3, curl: 0.55, width: 0.11, thickness: 0.03, twist: 0.5, pitch: 0.55, open: 0.4, variation: 1, detail: 1, inner: 1.1, wave: 0.45, filaments: true };
+  const apply = (k: string) => (v: unknown) => {
+    lab.setParams({ [k]: k === "angle" ? ((v as number) * Math.PI) / 180 : v } as Partial<OriginParams>);
+    rebuild();
+  };
+  form.add(fp, "bracts", 0, 13, 1).name("layers: bracts").onFinishChange(apply("bracts"));
+  form.add(fp, "fins", 0, 610, 1).name("secondary components: fins").onFinishChange(apply("fins"));
+  form.add(fp, "angle", 90, 180, 0.01).name("angular spacing (°)").onFinishChange(apply("angle"));
+  form.add(fp, "reach", 0.6, 1.6, 0.01).name("proportion: dish radius").onFinishChange(apply("reach"));
+  form.add(fp, "height", 0.05, 0.8, 0.01).name("proportion: fin height").onFinishChange(apply("height"));
+  form.add(fp, "curl", -2, 2, 0.01).name("curvature").onFinishChange(apply("curl"));
+  form.add(fp, "width", 0.02, 0.3, 0.005).onFinishChange(apply("width"));
+  form.add(fp, "thickness", 0.004, 0.08, 0.001).onFinishChange(apply("thickness"));
+  form.add(fp, "twist", -2, 2, 0.01).onFinishChange(apply("twist"));
+  form.add(fp, "pitch", -1.6, 1.6, 0.01).name("repetition: spiral pitch").onFinishChange(apply("pitch"));
+  form.add(fp, "open", 0, 1, 0.01).name("opening").onFinishChange(apply("open"));
+  form.add(fp, "variation", 0, 2, 0.01).name("structural variation").onFinishChange(apply("variation"));
+  form.add(fp, "detail", 0.5, 2, 0.1).name("surface detail (tessellation)").onFinishChange(apply("detail"));
+  form.add(fp, "inner", 0, 3, 0.01).name("internal illumination").onFinishChange(apply("inner"));
+  form.add(fp, "wave", 0, 2, 0.01).name("growth wave").onFinishChange(apply("wave"));
+  form.add(fp, "filaments").onFinishChange(apply("filaments"));
+  form.add({ speed: 1 }, "speed", 0, 3, 0.01).name("animation speed").onChange((v: number) => (lab.speed = v));
   const render = gui.addFolder("render");
   render.add(st, "tone", Object.keys(TONE)).name("tone mapping").onChange((v: string) => lab.setTone(v));
   render.add(lab.renderer, "toneMappingExposure", 0.2, 3, 0.01).name("exposure");

@@ -107,3 +107,25 @@ export function accentCss(id: ArtifactId, p3: boolean) {
   const u = IDENTITY[id].ui;
   return p3 ? `color(display-p3 ${u.p3.join(" ")})` : u.srgb;
 }
+
+// Living Cosmic Artifacts (8 December 2026): each stop's colour family,
+// five related colours from its deepest shadow to its lightest highlight,
+// darkest first (living.ts). The dominant above sits in the middle of its
+// family; the family is what the geometry is coloured from, a tone per
+// vertex from what the vertex is (how deep, how far along, which layer),
+// so the colour follows the structure. Shadows are deep and saturated,
+// never grey; highlights pale but still in hue. Display-referred sRGB.
+export const FAMILY: Record<ArtifactId, readonly [string, string, string, string, string]> = {
+  // indigo night, violet, ultraviolet, orchid, lilac light
+  identity: ["#0c0326", "#2a0a7a", "#5a22e6", "#a45cff", "#eadcff"],
+  // cobalt, deep blue, electric blue, cyan, ice
+  about: ["#020a2e", "#0a2a96", "#0b63f2", "#3fb6ff", "#d6f3ff"],
+  // heat: crimson shadow, scarlet, vermilion, solar orange, pale amber
+  projects: ["#1a0204", "#6e0a0a", "#d0230f", "#ff6a14", "#ffd09a"],
+  // deep teal, sea green, turquoise, plasma cyan, mint
+  background: ["#011c1c", "#03544f", "#00a39a", "#22e3d4", "#c8fff2"],
+  // burgundy, raspberry, magenta, coral, blush
+  interests: ["#1e0210", "#6a0532", "#d0105f", "#ff4f7d", "#ffc7d8"],
+  // forest dark, deep green, green, ion lime, pale lime
+  contact: ["#031405", "#0d4a14", "#3fa312", "#b8ff00", "#efffc4"],
+};
