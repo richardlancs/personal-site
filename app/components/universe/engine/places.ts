@@ -42,7 +42,7 @@ const HEIGHT = [0, 1.4, 2.2, 0.6, -0.9, -0.5];
 const BACK = [6.0, 4.3, 5.6, 6.6, 5.8, 5.5];
 const SIDE = [1.05, 0.62, 0.85, 0.9, 0.45, 0.9];
 const LIFT = [0.25, 0.5, 0.35, -0.55, 0.3, 0.1];
-const LOOK_Y = [0.25, 0.05, 0.2, 0.2, -0.05, 0.15];
+const LOOK_Y = [0.25, 0.05, 0.2, 0.2, -0.3, 0.15];
 
 export const STOPS: Stop[] = IDS.map((id, i) => {
   const a = (i / IDS.length) * Math.PI * 2;

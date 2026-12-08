@@ -134,12 +134,14 @@ export class Beacon extends Artifact {
     });
 
     // the signal and its pulses
-    this.signal.emissiveIntensity = 1.2 + h * 1.2 + rv * 2.0 + (this.reduced ? 0 : Math.sin(t * 2.3) * 0.3);
+    this.signal.emissiveIntensity = 1.2 + h * 1.2 + rv * 0.9 + (this.reduced ? 0 : Math.sin(t * 2.3) * 0.3);
     this.light.intensity = 0.06 + h * 0.06 + rv * 0.12;
     for (const p of this.pulses) {
       const k = this.reduced ? 0.5 : (t * 0.35 + p.phase) % 1;
       p.m.scale.setScalar(0.1 + k * 1.6);
-      p.m.rotation.x = Math.PI / 2;
+      // each pulse faces the viewer, a ring spreading round the signal;
+      // laid flat it was seen edge-on, a streak across the frame
+      p.m.lookAt(Artifact.eye);
       p.mat.opacity = rv * (1 - k) * 0.55 * smooth(0, 0.1, k);
     }
   }
