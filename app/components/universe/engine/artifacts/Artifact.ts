@@ -19,12 +19,12 @@ const _q = new Quaternion();
 const _axis = new Vector3();
 const _v2 = new Vector2();
 
-export abstract class Artifact {
+export abstract class Artifact<Id extends string = ArtifactId> {
   // The camera's position, shared, for artifacts that turn toward the viewer
   static readonly eye = new Vector3();
   // The pointer, -1 to 1 across the screen, shared, for the hover lean
   static readonly pointer = new Vector2();
-  readonly id: ArtifactId;
+  readonly id: Id;
   readonly root = new Group(); // its place in the universe
   readonly drift = new Group(); // the idle float
   readonly pivot = new Group(); // what the visitor turns while inspecting
@@ -52,7 +52,7 @@ export abstract class Artifact {
   private spin = new Vector2(); // drag inertia, radians per second
   private dragging = false;
 
-  constructor(id: ArtifactId, position: Vector3, protected readonly float: Drift) {
+  constructor(id: Id, position: Vector3, protected readonly float: Drift) {
     this.id = id;
     this.root.position.copy(position);
     this.root.add(this.drift);

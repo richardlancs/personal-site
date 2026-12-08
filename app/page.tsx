@@ -47,12 +47,26 @@ export default function Home() {
     projects: projects.map((p) => {
       const shot = p.screenshots?.[p.cover ?? 0];
       return {
+        slug: p.slug,
         title: p.title,
         summary: p.summary,
+        role: p.role,
+        features: p.features,
+        contributions: p.contributions ?? [],
         technologies: p.technologies,
         githubUrl: p.githubUrl,
         liveUrl: p.liveUrl,
         cover: shot ? { src: optimized(shot.src, 1920, 90), width: shot.width, height: shot.height, alt: shot.alt } : null,
+        // every screenshot: drawn on the project's object (texture), shown
+        // in its media strip, and opened at full size
+        shots: (p.screenshots ?? []).map((s) => ({
+          src: optimized(s.src, s.width > s.height ? 1920 : 828, 90),
+          texture: optimized(s.src, s.width > s.height ? 1200 : 640, 90),
+          full: s.src,
+          width: s.width,
+          height: s.height,
+          alt: s.alt,
+        })),
       };
     }),
     skills: skillGroups.map((g) => ({ category: g.category, skills: g.skills })),
@@ -79,9 +93,26 @@ export default function Home() {
         <p>[Text to come]</p>
         <h2>Projects</h2>
         {content.projects.map((p) => (
-          <section key={p.title}>
+          <section key={p.title} id={`project-${p.slug}`}>
             <h3>{p.title}</h3>
             <p>{p.summary}</p>
+            {p.role && <p>{p.role}</p>}
+            <ul>
+              {p.features.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+            {p.contributions.length > 0 && (
+              <>
+                <h4>My part</h4>
+                <ul>
+                  {p.contributions.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p>{p.technologies.join(", ")}</p>
             <p>
               <a href={p.githubUrl}>GitHub</a>
               {p.liveUrl && (

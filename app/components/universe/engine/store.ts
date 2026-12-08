@@ -4,6 +4,7 @@
 
 import type { ArtifactId } from "./places";
 import type { WorldState } from "./StateMachine";
+import type { CollectionPhase } from "./collections";
 
 export type UniverseSnapshot = {
   mode: "loading" | "running" | "fallback";
@@ -14,6 +15,12 @@ export type UniverseSnapshot = {
   part: number | null;
   stop: number; // the journey stop the camera is nearest
   revealed: boolean;
+  // inside a collection (Projects): where, which piece is open, which one
+  // the pointer is on, and whether the open one's words may show yet
+  collection: CollectionPhase;
+  item: number | null;
+  itemHovered: number | null;
+  itemReady: boolean;
 };
 
 type Listener = () => void;
