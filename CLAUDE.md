@@ -392,6 +392,8 @@ Unhurried camera moves, thicker string (4 December 2026, JS raised to
 214,195, `totalCss` 17,488.
 The Projects collection (8 December 2026, the universe's CSS raised to
 5,100 at my word): `universeCss` 5,084, `universeJs` 1,232,089.
+Chromatic Universe (8 December 2026): `universeCss` 5,082, `universeJs`
+1,236,051.
 
 ### Standing rules
 
@@ -450,7 +452,7 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   `engine/StateMachine.ts`.
 - Six stops in the site's order (Phase 3, 7 December 2026, my words:
   "make the travel more smoothly, and add my other sections"): Identity
-  (Monolith), About (Folio: three glass aces, spades, hearts and diamonds, silver rims, the A and pips gold on red suits and silver on black, lit on hover), Projects (Archive: a card
+  (Monolith), About (Folio: three glass aces, spades, hearts and diamonds, silver rims, the A and pips violet on red suits and silver on black, lit on hover), Projects (Archive: a card
   per project carrying its cover, Skills in its words), Background
   (Assembly), Interests (Mobile: five hanging objects, photos in its
   words), Contact (Beacon). Positions and trails: `engine/places.ts`.
@@ -490,11 +492,25 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   screenshots on their screens), hung in an art-directed constellation
   (`engine/collections.ts`, wide and tall layouts) on short star trails; one
   chosen, the camera frames it beside an editorial page (`ProjectViews.tsx`:
-  crumbs, title, summary on a gold rule, properties in hairline rows,
+  crumbs, title, summary on an accent rule, properties in hairline rows,
   screenshots with a lightbox, what it does, my part). States in
   `engine/Collection.ts`; addresses `/#projects` and `/#projects/<slug>` (the
   slug in `portfolio.ts`), Back/Forward and Esc step through them. Research,
   structure and shots: `docs/universe/discovery/`.
+- Chromatic Universe (8 December 2026, the brief "CHROMATIC UNIVERSE: vibrant
+  colour and OLED art direction"; gold dropped at my word): space is #000
+  (no lifted backdrop, black fog, grain that never lifts black); each stop
+  has its own colour in `engine/palette.ts` (Identity ultraviolet, About
+  electric blue, Projects solar orange, Background plasma cyan, Interests
+  hyper magenta, Contact ion lime), carried in its materials (`kit.ts`:
+  dichroic and pigmented glass, anodised metal, glazes, luminous cores with
+  real lights, `scatterFrom` for light inside glass), its own reflection
+  studio, the rim light, its trails and the interface's accent (set on
+  `.uv` from the stop, P3 where shown). Bloom only on what is marked
+  luminous (`glowing`). Linear Display P3 working space where the browser
+  and display support it (`engine/colour.ts`), sRGB otherwise; Neutral
+  tone mapping. Material lab at `/lab`, `next dev` only (`page.dev.tsx`).
+  Decisions, measurements and limits: `docs/universe/chromatic/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

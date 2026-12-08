@@ -8,8 +8,17 @@
 // gravity (Jolt), the rings come to rest aligned, facing the viewer like
 // an aperture, the crystal rises and the inscription on the plinth lights.
 // Back: the plates glide home and the rings start turning again.
+//
+// Chromatic Universe (8 December 2026): the hero. The shell is dichroic
+// glass, ultraviolet face-on, turning cyan toward its edges and throwing
+// a thin-film sheen as it turns; inside it a violet heart lights the
+// rings (one in anodised ultraviolet), the fragments of cyan crystal and
+// the glass from within, a real light, not just a glowing mesh. Hover:
+// the glass clears and its film shifts, the heart brightens. Reveal: the
+// plates part, each showing its colour turn at its edges as it tilts away.
 
 import {
+  Color,
   CylinderGeometry,
   Group,
   Mesh,
@@ -23,7 +32,9 @@ import {
   Vector3,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, ceramic, champagne, coreMaterial, crystal, engraving, graphite, iceMaterial, machinedRing, rng, titanium } from "../kit";
+import { anodized, block, brushedMetal, coreMaterial, crystal, dichroicGlass, engraving, graphite, machinedRing, pigmentGlass, rng, scatterFrom, titanium } from "../kit";
+import { swatch } from "../colour";
+import { IDENTITY } from "../palette";
 import { ZeroG, type Piece } from "../physics/ZeroG";
 
 const W = 1.25;
@@ -39,6 +50,8 @@ const SEAM = 0.008;
 export class Monolith extends Artifact {
   readonly radius = 1.6;
   private ice: MeshPhysicalMaterial;
+  private ringViolet: MeshPhysicalMaterial;
+  private scatter: ReturnType<typeof scatterFrom>;
   private plates: Mesh[] = [];
   private zero: ZeroG;
   private gimbal = new Group();
@@ -55,6 +68,9 @@ export class Monolith extends Artifact {
     super("identity", position, { bob: 0.07, bobHz: 0.11, yaw: 0.045, tilt: 0.035, tiltHz: 0.07, phase: 0.4 });
     this.labelAnchor.set(0, H / 2 + 0.25, 0);
     const r = rng(101);
+    const id = IDENTITY.identity;
+    const violet = swatch(id.dominant);
+    const cyan = swatch(id.secondary);
 
     // --- plinth: graphite, the name cut into its face
     const stone = graphite();
@@ -76,7 +92,7 @@ export class Monolith extends Artifact {
       roughnessMap: cut.rough,
       bumpMap: cut.bump,
       bumpScale: 2.2,
-      emissive: "#bcd2ff",
+      emissive: swatch(id.core),
       emissiveMap: invertMap(cut.bump),
       emissiveIntensity: 0,
       clearcoat: 0.4,
@@ -88,7 +104,9 @@ export class Monolith extends Artifact {
     this.pivot.add(this.plinth);
 
     // --- shell: five plates of ice with hairline seams between them
-    this.ice = iceMaterial({ thickness: 0.5, rough: 0.5, scatter: 0.13 });
+    const magenta = swatch(IDENTITY.interests.dominant);
+    this.ice = dichroicGlass({ face: violet, edge: cyan, absorb: violet.clone().lerp(magenta, 0.35), rough: 0.09, thickness: 0.5, density: 0.35, glow: 0.03 });
+    this.scatter = scatterFrom(this.ice, violet.clone().lerp(new Color(1, 1, 1), 0.25), 0.3, 10);
     const cy = SHELL0 + SHELL_H / 2;
     const sideH = SHELL_H - T - SEAM;
     const sideY = SHELL0 + sideH / 2;
@@ -131,10 +149,13 @@ export class Monolith extends Artifact {
       collar.position.y = y - this.gimbal.position.y;
       this.gimbal.add(collar);
     }
+    // the outer ring anodised in the shell's colour, then graphite, then
+    // polished titanium: colour, a neutral, a highlight
+    this.ringViolet = anodized(violet.clone().multiplyScalar(0.85), 0.28, 0.7);
     const ringDefs = [
-      { radius: 0.46, width: 0.05, depth: 0.075, mat: titanium("#c7cacf", 0.3), axis: "y" as const, speed: 0.32 },
+      { radius: 0.46, width: 0.05, depth: 0.075, mat: this.ringViolet, axis: "y" as const, speed: 0.32 },
       { radius: 0.37, width: 0.042, depth: 0.06, mat: graphite(), axis: "x" as const, speed: -0.47 },
-      { radius: 0.285, width: 0.036, depth: 0.05, mat: champagne(), axis: "z" as const, speed: 0.61 },
+      { radius: 0.285, width: 0.036, depth: 0.05, mat: titanium("#d6d7d9", 0.22), axis: "z" as const, speed: 0.61 },
     ];
     let parent: Group = this.gimbal;
     for (const d of ringDefs) {
@@ -156,18 +177,22 @@ export class Monolith extends Artifact {
 
     // --- the heart: a small crystal around a light
     const gem = crystal(7, 0.11, 0.19, 0.11, 20);
-    this.gem = new Mesh(gem.geometry, iceMaterial({ thickness: 0.25, rough: 0.12, tint: "#f4f8ff" }));
+    this.gem = new Mesh(gem.geometry, pigmentGlass({ tone: swatch(id.core), rough: 0.06, thickness: 0.25, density: 0.5, glow: 0.3 }));
     this.gimbal.add(this.gem);
-    this.heartMat = coreMaterial("#e4edff", 1.6);
+    this.heartMat = coreMaterial(swatch(id.core), 1.6);
     this.heart = new Mesh(new SphereGeometry(0.026, 24, 16), this.heartMat);
     this.gimbal.add(this.heart);
-    this.light = new PointLight("#dde8ff", 0.08, 2.6, 2);
+    // the heart's light: violet, strong enough to light the rings and the
+    // glass from inside (decay 2, out to the shell's walls)
+    this.light = new PointLight(violet.clone().lerp(new Color(1, 1, 1), 0.3), 0.6, 2.6, 2);
     this.gimbal.add(this.light);
 
-    // --- motes: a few chips of ceramic orbiting inside the ice
+    // --- motes: a few fragments of cyan crystal orbiting inside the glass,
+    // the one secondary colour, small and bright
+    const chip = pigmentGlass({ tone: cyan, rough: 0.1, thickness: 0.05, density: 0.08, glow: 0.9 });
     for (let i = 0; i < 7; i++) {
       const s = 0.022 + r() * 0.03;
-      const m = new Mesh(block(s, s * (0.6 + r()), s, s * 0.25, 2), ceramic());
+      const m = new Mesh(crystal(200 + i, s * 0.6, s, s * 0.6, 10).geometry, chip);
       this.pivot.add(m);
       this.motes.push({ m, r: 0.3 + r() * 0.12, speed: (0.15 + r() * 0.25) * (r() > 0.5 ? 1 : -1), phase: r() * 6.28, tilt: (r() - 0.5) * 0.9, y: cy + (r() - 0.5) * 1.1 });
     }
@@ -182,9 +207,13 @@ export class Monolith extends Artifact {
   protected animate(dt: number, t: number) {
     const h = this.hover;
     const rv = this.reveal;
-    // the ice clears a touch under the pointer and when focused
-    this.ice.roughness = 0.5 - 0.16 * h - 0.1 * this.focus;
-    this.ice.envMapIntensity = 1.15 + 0.5 * h;
+    // the glass clears under the pointer and when focused, and its film
+    // shifts (thicker film, the sheen's colours move round the wheel)
+    this.ice.roughness = 0.09 - 0.04 * h - 0.03 * this.focus;
+    this.ice.envMapIntensity = 1.2 + 0.5 * h;
+    const film = this.reduced ? 0 : Math.sin(t * 0.21) * 30;
+    this.ice.iridescenceThicknessMaximum = 640 + film + 140 * h + 120 * rv;
+    this.ringViolet.iridescenceThicknessMaximum = 520 + 120 * h;
 
     // plates
     this.zero.step(dt);
@@ -211,7 +240,10 @@ export class Monolith extends Artifact {
     const pulse = this.reduced ? 0 : Math.sin(t * 1.7) * 0.5 + 0.5;
     // calm at rest (below the bloom), waking under the pointer and when open
     this.heartMat.emissiveIntensity = 1.4 + h * 1.4 + rv * 2.2 + pulse * 0.3;
-    this.light.intensity = 0.07 + h * 0.06 + rv * 0.12;
+    this.light.intensity = 0.6 + h * 0.6 + rv * 0.7 + pulse * 0.1;
+    // the glass round the heart glows with it (kit.ts: scatterFrom)
+    this.heart.getWorldPosition(this.scatter.at.value);
+    this.scatter.power.value = 0.3 + h * 0.35 + rv * 0.2 + pulse * 0.05;
     this.gem.rotation.y += dt * (this.reduced ? 0 : 0.25 + rv * 0.5);
     this.gem.position.y = smooth(0.3, 1, rv) * 0.04;
 

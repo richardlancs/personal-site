@@ -1,6 +1,6 @@
 // Empyrean: camera glasses that tell a blind or low-vision wearer what
 // they're pointing at. A pair of glasses in graphite and smoked glass,
-// the small camera module on the bridge, its lens ringed in champagne.
+// the small camera module on the bridge, its lens ringed in anodised orange.
 //
 // Idle: folded, as glasses rest on a table; the camera's eye glows softly.
 // Hover: the camera wakes: its eye brightens, and the arms begin to open.
@@ -16,6 +16,8 @@ import {
 } from "three";
 import { smooth } from "../artifacts/Artifact";
 import { block, coreMaterial, turned } from "../kit";
+import { swatch } from "../colour";
+import { PROJECT_SIGNAL } from "../palette";
 import { mats, Specimen } from "./Specimen";
 
 const LX = 0.27; // lens centre from the middle
@@ -23,14 +25,14 @@ const LX = 0.27; // lens centre from the middle
 export class Glasses extends Specimen {
   readonly radius = 0.7;
   private arms: Group[] = [];
-  private eye = coreMaterial("#ffe2b0", 1.2);
+  private eye = coreMaterial(swatch(PROJECT_SIGNAL.empyrean), 1.2);
   private target = new Group();
   private box: Mesh[] = [];
   private ray: Mesh;
 
   constructor(slug: string) {
     super(slug, { bob: 0.06, bobHz: 0.08, yaw: 0.07, tilt: 0.04, tiltHz: 0.06, phase: 2.1 });
-    const m = mats();
+    const m = mats(slug);
     this.labelAnchor.set(0, -0.5, 0);
     const frame = new Group();
     frame.position.y = 0.05;
@@ -72,7 +74,7 @@ export class Glasses extends Specimen {
     // the camera module on the bridge
     const cam = new Mesh(block(0.16, 0.09, 0.08, 0.02, 2), m.darkTitanium);
     cam.position.set(0, 0.215, 0.015);
-    const collar = new Mesh(new CylinderGeometry(0.032, 0.032, 0.02, 32), m.champagne);
+    const collar = new Mesh(new CylinderGeometry(0.032, 0.032, 0.02, 32), m.accent);
     collar.rotation.x = Math.PI / 2;
     collar.position.set(0, 0.215, 0.06);
     const eye = new Mesh(new CylinderGeometry(0.018, 0.018, 0.006, 24), this.eye);
@@ -97,7 +99,7 @@ export class Glasses extends Specimen {
       ]),
       m.ceramic,
     );
-    const cap = new Mesh(new CylinderGeometry(0.038, 0.038, 0.035, 24), m.champagne);
+    const cap = new Mesh(new CylinderGeometry(0.038, 0.038, 0.035, 24), m.accent);
     cap.position.y = 0.33;
     this.target.add(bottle, cap);
     const glow = m.glow;

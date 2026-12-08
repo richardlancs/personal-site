@@ -1,7 +1,18 @@
 // After the scene: a multisampled HDR render, a bloom that only catches
 // what is brighter than white (the artifacts' hearts, the brightest stars),
-// then a finishing pass (a soft vignette, a faint lens fringe toward the
-// corners, film grain) and the tone map.
+// then a finishing pass (a soft vignette and a film grain that never
+// lifts black) and the tone map.
+//
+// Chromatic Universe (8 December 2026): black stays black. Nothing here
+// adds light to a pixel that has none: the grain scales with the pixel's
+// own light, the vignette only darkens, the lens fringe is gone (it
+// coloured the edges of everything). The bloom's threshold is on a
+// pixel's brightest channel, not its luminance, so a saturated violet or
+// blue core blooms as readily as a white one (by luminance, pure blue is
+// a fourteenth as bright as white and never would), and both measures
+// work on either gamut's primaries. And it only reads what is marked as
+// luminous (kit.ts: glowing): the bloom is selective by what a thing is,
+// not only by how bright it happens to be.
 
 import { HalfFloatType, Vector2, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -23,7 +34,7 @@ const Clamp = {
     varying vec2 vUv;
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
-      float l = max(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+      float l = max(max(c.r, max(c.g, c.b)), 1e-4);
       gl_FragColor = vec4(c.rgb * min(1.0, uMax / l), c.a);
     }`,
 };
@@ -33,27 +44,25 @@ const Finish = {
     tDiffuse: { value: null },
     uTime: { value: 0 },
     uVignette: { value: 0.55 },
-    uFringe: { value: 0.00035 },
     uGrain: { value: 0.018 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uVignette; uniform float uFringe; uniform float uGrain;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uVignette; uniform float uGrain;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 c = vUv - 0.5;
       float r2 = dot(c, c);
-      vec2 off = c * r2 * uFringe * 40.0;
-      vec3 col;
-      col.r = texture2D(tDiffuse, vUv + off).r;
-      col.g = texture2D(tDiffuse, vUv).g;
-      col.b = texture2D(tDiffuse, vUv - off).b;
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
       col *= mix(1.0, smoothstep(0.85, 0.15, r2 * 2.2), uVignette);
+      // grain in proportion to the light that is there: texture in the
+      // midtones and the shadows of a lit surface, none in empty space
       float g = hash(vUv * 1000.0 + fract(uTime) * 100.0) - 0.5;
-      col += g * uGrain * (0.25 + 0.75 * (1.0 - clamp(dot(col, vec3(0.333)), 0.0, 1.0)));
+      float m = max(col.r, max(col.g, col.b));
+      col *= 1.0 + g * uGrain * 6.0 * smoothstep(0.0, 0.25, m) * (1.0 - smoothstep(0.4, 1.0, m));
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }`,
 };
@@ -68,7 +77,14 @@ export class PostFX {
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(new ShaderPass(Clamp));
-    this.bloom = new UnrealBloomPass(new Vector2(w, h), 0.24, 0.4, 3.0);
+    this.bloom = new UnrealBloomPass(new Vector2(w, h), 0.42, 0.3, 1.3);
+    // threshold on the brightest channel (see the top)
+    const hp = this.bloom.materialHighPassFilter;
+    // and only where the render marked a luminous thing in alpha (kit.ts:
+    // glowing; additive stars and trails add theirs), so a metal's glint or
+    // a brightly lit face never blooms however bright it is
+    hp.fragmentShader = hp.fragmentShader.replace(/float v = luminance\( texel\.xyz \);/, "float v = max( texel.r, max( texel.g, texel.b ) ) * smoothstep( 1.25, 1.75, texel.a );");
+    hp.needsUpdate = true;
     this.composer.addPass(this.bloom);
     this.finish = new ShaderPass(Finish);
     this.composer.addPass(this.finish);

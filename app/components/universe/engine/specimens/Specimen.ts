@@ -11,6 +11,7 @@
 // Each subclass builds its own geometry; they share one set of materials.
 
 import {
+  MeshStandardMaterial,
   Color,
   Material,
   MeshBasicMaterial,
@@ -22,23 +23,30 @@ import {
   type WebGLRenderer,
 } from "three";
 import { Artifact, type Drift } from "../artifacts/Artifact";
-import { ceramic, champagne, coreMaterial, graphite, smokeGlass, titanium } from "../kit";
+import { anodized, ceramic, coreMaterial, graphite, smokeGlass, titanium } from "../kit";
+import { swatch } from "../colour";
+import { IDENTITY, PROJECT_SIGNAL } from "../palette";
 
 export type SpecimenMedia = { src: string; width: number; height: number };
 
 // One set of materials for every specimen: the family resemblance, and
-// fewer shader programs
+// fewer shader programs. Chromatic Universe: the family metal is the
+// archive's anodised solar orange (it was champagne); each piece's
+// luminous part (`glow`) is its own project's signal colour
+// (palette.ts), so the pieces read as one family, each with its own light
 let shared: ReturnType<typeof makeShared> | null = null;
+const glows = new Map<string, MeshStandardMaterial>();
 function makeShared() {
+  const orange = swatch(IDENTITY.projects.dominant);
   return {
     titanium: titanium(),
     darkTitanium: titanium("#7d8188", 0.42),
     graphite: graphite(),
     ceramic: ceramic(),
-    champagne: champagne(),
+    accent: anodized(orange, 0.28, 0.55),
     glass: smokeGlass(),
-    glow: coreMaterial("#ffe2b0", 3.2),
-    cool: coreMaterial("#dfeaff", 2.6),
+    glow: coreMaterial(swatch(IDENTITY.projects.core), 3.2),
+    cool: coreMaterial("#eef2f8", 2.6),
     felt: new MeshPhysicalMaterial({
       color: new Color("#2f3a3a"),
       roughness: 0.92,
@@ -49,9 +57,13 @@ function makeShared() {
     }),
   };
 }
-export function mats() {
+export function mats(slug?: string) {
   if (!shared) shared = makeShared();
-  return shared;
+  const sig = slug ? PROJECT_SIGNAL[slug] : undefined;
+  if (!sig) return shared;
+  let glow = glows.get(slug!);
+  if (!glow) glows.set(slug!, (glow = coreMaterial(swatch(sig), 3.2)));
+  return { ...shared, glow };
 }
 
 // A screen: unlit, so a screenshot reads at its own colours. Starts dark

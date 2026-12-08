@@ -6,7 +6,7 @@
 // Idle: the layers sit close, a block of glass.
 // Hover: they part a little, like pages riffled open.
 // Presented: the stack opens out in depth, and a trace runs through it:
-// one symbol on each layer lights in turn, joined by a gold thread, as an
+// one symbol on each layer lights in turn, joined by a lit thread, as an
 // answer is followed from call to definition.
 
 import { BoxGeometry, CatmullRomCurve3, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, TubeGeometry, Vector3 } from "three";
@@ -33,14 +33,14 @@ export class Strata extends Specimen {
 
   constructor(slug: string, media: SpecimenMedia[]) {
     super(slug, { bob: 0.05, bobHz: 0.065, yaw: 0.04, tilt: 0.03, tiltHz: 0.04, phase: 5.4 }, media);
-    const m = mats();
+    const m = mats(slug);
     this.labelAnchor.set(0, -H / 2 - 0.16, 0);
     const r = rng(77);
     const node = new BoxGeometry(0.022, 0.022, 0.022);
     for (let l = 0; l < LAYERS; l++) {
       const g = new Group();
       const plate = new Mesh(block(W, H, 0.018, 0.02, 2), m.glass);
-      const rail = new Mesh(block(W, 0.016, 0.026, 0.006, 1), l === 0 ? m.champagne : m.titanium);
+      const rail = new Mesh(block(W, 0.016, 0.026, 0.006, 1), l === 0 ? m.accent : m.titanium);
       rail.position.y = H / 2 + 0.006;
       g.add(plate, rail);
       this.hit.push(plate);

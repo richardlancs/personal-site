@@ -16,7 +16,8 @@
 // values), and every arrival is checked against what was asked last, so
 // any number of quick changes of mind can't leave it half in one state.
 
-import { Group, MathUtils, Object3D, Vector3, type PerspectiveCamera, type WebGLRenderer } from "three";
+import {
+  Color, Group, MathUtils, Object3D, Vector3, type PerspectiveCamera, type WebGLRenderer } from "three";
 import { smooth } from "./artifacts/Artifact";
 import type { Artifact } from "./artifacts/Artifact";
 import type { CameraDirector } from "./CameraDirector";
@@ -76,6 +77,8 @@ export class Collection {
     private hooks: CollectionHooks,
     private pixelRatio: number,
     private density: number,
+    // the gateway's colour, and each piece's own signal (palette.ts)
+    private tones: { parent: Color; items: Color[] },
   ) {
     // the pieces hang in the gateway's frame, but not in its pivot: turning
     // or settling the gateway never moves them
@@ -109,7 +112,7 @@ export class Collection {
       const d = b.clone().sub(a);
       const bow = new Vector3(0, 0.35 + (i % 2) * 0.2, 0.45);
       const pts = [a, a.clone().addScaledVector(d, 0.3).add(bow.clone().multiplyScalar(0.8)), a.clone().addScaledVector(d, 0.65).add(bow), b];
-      const tr = new StarTrail({ from: this.spec.parent, to: s.id, points: pts, width: 0.42 }, 900 + i * 13, this.density, this.pixelRatio);
+      const tr = new StarTrail({ from: this.spec.parent, to: s.id, points: pts, width: 0.42 }, 900 + i * 13, this.density, this.pixelRatio, { from: this.tones.parent, to: this.tones.items[i] ?? this.tones.parent });
       tr.setPixelRatio(this.pixelRatio, innerHeight);
       tr.setLevel(0);
       tr.points.visible = false;

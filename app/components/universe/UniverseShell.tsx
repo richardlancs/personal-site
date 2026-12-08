@@ -13,6 +13,7 @@ import { createStore, type UniverseSnapshot } from "./engine/store";
 import type { World } from "./engine/World";
 import type { ArtifactId } from "./engine/places";
 import { PROJECTS } from "./engine/collections";
+import { accentCss } from "./engine/palette";
 import { Lightbox, ProjectDetail, ProjectsOverview, type ProjectContent } from "./ProjectViews";
 
 // as in engine/places.ts (not imported: that module brings three.js)
@@ -31,6 +32,14 @@ export type UniverseContent = {
 };
 
 // In journey order; the numbers and names are the interface's own
+const P3 = "(color-gamut: p3)";
+const subscribeGamut = (cb: () => void) => {
+  const q = matchMedia(P3);
+  q.addEventListener("change", cb);
+  return () => q.removeEventListener("change", cb);
+};
+const readGamut = () => CSS.supports("color", "color(display-p3 1 0 0)") && matchMedia(P3).matches;
+
 const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
   { id: "identity", title: "Identity", kind: "Monolith" },
   { id: "about", title: "About", kind: "Folio" },
@@ -92,6 +101,10 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   const indexKey = useRef<HTMLButtonElement>(null);
   const [store] = useState(() => createStore(initial));
   const snap = useSyncExternalStore(store.subscribe, store.get, () => initial);
+  // can this display show Display P3 (and the browser write it)? The
+  // server and the first client render say no, so they agree; then the
+  // display's own answer, kept up to date if the window changes screen
+  const wide = useSyncExternalStore(subscribeGamut, readGamut, () => false);
   const [indexOpen, setIndexOpen] = useState(false);
   const constellation = useRef<HTMLOListElement>(null);
   // the open project's chosen screenshot, and the full-size view
@@ -296,10 +309,15 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   const hovered = ARTIFACTS.findIndex((a) => a.id === snap.hovered);
   const selected = ARTIFACTS.findIndex((a) => a.id === snap.selected);
 
+  // the interface's accent follows the artifact you're at (or have open):
+  // its own colour, in P3 where the display shows it (palette.ts)
+  const accentOf: ArtifactId = snap.selected ?? ARTIFACTS[snap.stop]?.id ?? "identity";
+  const accent = accentCss(accentOf, wide);
+
   if (snap.mode === "fallback") return <div className="uv-fallback-note">This browser can&apos;t show the 3D view, so here is the plain version.</div>;
 
   return (
-    <div className="uv" data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined} data-collection={inProjects ? snap.collection : undefined} data-item-open={itemOpen || undefined}>
+    <div className="uv" style={{ "--uv-live": accent } as React.CSSProperties} data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined} data-collection={inProjects ? snap.collection : undefined} data-item-open={itemOpen || undefined}>
       <canvas ref={canvas} className="uv-canvas" aria-hidden="true" />
       {/* the journey's scroll: a stop every STEP screens, for LOOPS turns
           of the loop (the world keeps to the middle turn) */}

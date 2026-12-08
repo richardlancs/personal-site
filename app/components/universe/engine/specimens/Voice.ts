@@ -1,10 +1,10 @@
 // Clearspeak: an AI pronunciation coach that hears which sounds,
 // stresses and rhythms differ from target English. A studio microphone
 // capsule in titanium and graphite, haloed by two rings of bars: the
-// target's rhythm in ceramic, the learner's in champagne, just inside it.
+// target's rhythm in ceramic, the learner's in anodised orange, just inside it.
 //
 // Idle: the halo breathes slowly, the two rhythms a little apart.
-// Hover: the learner speaks: the champagne ring moves.
+// Hover: the learner speaks: the orange ring moves.
 // Presented: the halo opens wide, the places where the learner differs
 // from the target light up, and then the learner's ring closes on the
 // target's, as practice does.
@@ -35,7 +35,7 @@ export class Voice extends Specimen {
 
   constructor(slug: string) {
     super(slug, { bob: 0.06, bobHz: 0.085, yaw: 0.05, tilt: 0.03, tiltHz: 0.05, phase: 3.7 });
-    const m = mats();
+    const m = mats(slug);
     this.labelAnchor.set(0, -0.68, 0);
 
     // the capsule: a fluted grille on a turned body
@@ -43,7 +43,7 @@ export class Voice extends Specimen {
     head.position.y = 0.17;
     const dome = new Mesh(new SphereGeometry(0.13, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m.graphite);
     dome.position.y = 0.28;
-    const collar = new Mesh(machinedRing(0.135, 0.02, 0.03), m.champagne);
+    const collar = new Mesh(machinedRing(0.135, 0.02, 0.03), m.accent);
     collar.rotation.x = Math.PI / 2;
     collar.position.y = 0.055;
     const body = new Mesh(
@@ -75,7 +75,7 @@ export class Voice extends Specimen {
     const bar = new BoxGeometry(1, 1, 1);
     bar.translate(0, 0.5, 0);
     this.target = new InstancedMesh(bar, m.ceramic, N);
-    this.learner = new InstancedMesh(bar, m.champagne, N);
+    this.learner = new InstancedMesh(bar, m.accent, N);
     this.diffs = new InstancedMesh(bar, m.glow, this.diffAt.length);
     this.halo.add(this.target, this.learner, this.diffs);
     this.halo.position.y = 0.17;

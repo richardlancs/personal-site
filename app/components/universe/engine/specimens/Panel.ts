@@ -77,7 +77,7 @@ export class Panel extends Specimen {
 
   constructor(slug: string, media: SpecimenMedia[]) {
     super(slug, { bob: 0.07, bobHz: 0.07, yaw: -0.06, tilt: 0.035, tiltHz: 0.05, phase: 4.2 }, media);
-    const m = mats();
+    const m = mats(slug);
     this.labelAnchor.set(0, -PH / 2 - 0.12, 0);
 
     // the panel
@@ -86,7 +86,7 @@ export class Panel extends Specimen {
     this.screens.push(screen);
     const face = new Mesh(new PlaneGeometry(PW, PH), screen);
     face.position.z = 0.0262;
-    const spine = new Mesh(block(0.012, PH * 0.9, 0.06, 0.004, 1), m.champagne);
+    const spine = new Mesh(block(0.012, PH * 0.9, 0.06, 0.004, 1), m.accent);
     spine.position.set(-(PW + 0.05) / 2 - 0.004, 0, 0);
     const panel = new Group();
     panel.add(body, face, spine);
@@ -110,7 +110,7 @@ export class Panel extends Specimen {
     const handle = new Mesh(block(0.026, 0.16, 0.026, 0.01, 2), m.graphite);
     handle.position.set(0.07, -0.13, 0);
     handle.rotation.z = 0.6;
-    const collar = new Mesh(new CylinderGeometry(0.017, 0.017, 0.03, 20), m.champagne);
+    const collar = new Mesh(new CylinderGeometry(0.017, 0.017, 0.03, 20), m.accent);
     collar.position.set(0.042, -0.085, 0);
     collar.rotation.z = 0.6;
     this.loupe.add(ring, lens, handle, collar);
@@ -146,7 +146,7 @@ export class Panel extends Specimen {
       _m.compose(_p, _q, _s);
       this.faces.setMatrixAt(i, _m);
       if (hit) {
-        // a gold rule under each match
+        // a lit rule under each match
         _p.addScaledVector(_b.set(0, -1, 0).applyQuaternion(_q), (TH / 2 + 0.02) * lift);
         _s.set(find * lift, 1, 1);
         _m.compose(_p, _q, _s);

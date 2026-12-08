@@ -33,7 +33,9 @@ import {
   Vector3,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, ceramic, champagne, graphite, iceMaterial, smokeGlass, titanium } from "../kit";
+import { anodized, block, brushedMetal, ceramic, coreMaterial, glaze, graphite, pigmentGlass, titanium } from "../kit";
+import { swatch } from "../colour";
+import { IDENTITY } from "../palette";
 
 type Bar = { g: Group; phase: number; amp: number; hz: number };
 type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number; prints: Print[] | null; shownFor: number };
@@ -86,6 +88,14 @@ export class Mobile extends Artifact {
     this.parts = order.length;
     this.labelAnchor.set(0, 0.85, 0);
 
+    // Chromatic Universe: hyper magenta, carried by the objects in
+    // different materials (a glazed ball, an anodised pawn and band, a
+    // glazed chip, a bottle of magenta glass with a lit scent inside),
+    // against white ceramic, graphite and the neutral frame; one small
+    // cyan accent, the bottle's cap
+    const magenta = swatch(IDENTITY.interests.dominant);
+    const cyan = swatch(IDENTITY.interests.secondary);
+    const pink = anodized(magenta, 0.26, 0.6);
     // the frame in the family's satin titanium, the wire darker
     const rod = titanium("#c2c5ca", 0.32);
     const wire = titanium("#6f737a", 0.45);
@@ -144,7 +154,7 @@ export class Mobile extends Artifact {
     const build: Record<MobileThing, () => { g: Group; meshes: Object3D[]; size: number }> = {
       basketball: () => {
         const g = new Group();
-        const ball = new Mesh(new SphereGeometry(0.13, 48, 32), ceramic("#c9b8a6"));
+        const ball = new Mesh(new SphereGeometry(0.13, 48, 32), glaze(magenta, 0.5));
         g.add(ball);
         const seamMat = graphite();
         const seams = [0, Math.PI / 2].map((rot) => {
@@ -201,7 +211,7 @@ export class Mobile extends Artifact {
           thread.position.y = y;
           g.add(thread);
         }
-        const band = new Mesh(new TorusGeometry(0.137, 0.003, 6, 64), champagne());
+        const band = new Mesh(new TorusGeometry(0.137, 0.003, 6, 64), pink);
         band.rotation.x = Math.PI / 2;
         band.position.y = 0.07;
         const collar = new Mesh(new CylinderGeometry(0.047, 0.047, 0.02, 32), graphite());
@@ -215,14 +225,14 @@ export class Mobile extends Artifact {
           [0, -0.15], [0.085, -0.15], [0.085, -0.13], [0.065, -0.115], [0.06, -0.1], [0.04, -0.06], [0.03, 0.0], [0.028, 0.03],
           [0.05, 0.04], [0.05, 0.05], [0.03, 0.06], [0.045, 0.09], [0.05, 0.11], [0.045, 0.135], [0.025, 0.152], [0, 0.156],
         ].map(([x, y]) => new Vector2(x, y));
-        const pawn = new Mesh(new LatheGeometry(profile, 64), brushedMetal("#b4bac2", 0.3));
+        const pawn = new Mesh(new LatheGeometry(profile, 64), pink);
         g.add(pawn);
         return { g, meshes: [pawn], size: 0.15 };
       },
       poker: () => {
         const g = new Group();
         const meshes: Object3D[] = [];
-        const mats = [ceramic("#e6e3dc"), graphite(), ceramic("#9fa8b4"), graphite()];
+        const mats = [ceramic("#ecebe8"), graphite(), glaze(magenta, 0.4), graphite()];
         mats.forEach((m, i) => {
           const chip = new Mesh(new CylinderGeometry(0.1, 0.1, 0.022, 48), m);
           chip.position.set(Math.sin(i * 2.1) * 0.012, -0.04 + i * 0.024, Math.cos(i * 2.1) * 0.012);
@@ -237,12 +247,12 @@ export class Mobile extends Artifact {
       },
       fragrance: () => {
         const g = new Group();
-        const bottle = new Mesh(block(0.15, 0.19, 0.08, 0.02), iceMaterial({ thickness: 0.4, frost: 0.08, rough: 0.4, tint: "#eef3f8" }));
-        const liquid = new Mesh(block(0.12, 0.12, 0.05, 0.015), smokeGlass());
+        const bottle = new Mesh(block(0.15, 0.19, 0.08, 0.02), (() => { const g = pigmentGlass({ tone: magenta, thickness: 0.4, rough: 0.1, density: 0.5, glow: 0.05 }); g.attenuationColor.lerp(swatch(IDENTITY.identity.dominant), 0.25); return g; })());
+        const liquid = new Mesh(block(0.12, 0.12, 0.05, 0.015), coreMaterial(swatch(IDENTITY.interests.core), 0.7));
         liquid.position.y = -0.025;
         const neck = new Mesh(new CylinderGeometry(0.018, 0.018, 0.03, 24), brushedMetal("#c9cdd3", 0.3));
         neck.position.y = 0.11;
-        const cap = new Mesh(block(0.07, 0.065, 0.07, 0.012), brushedMetal("#c9cdd3", 0.3));
+        const cap = new Mesh(block(0.07, 0.065, 0.07, 0.012), anodized(cyan, 0.3, 0.4));
         cap.position.y = 0.155;
         g.add(bottle, liquid, neck, cap);
         return { g, meshes: [bottle, cap], size: 0.13 };

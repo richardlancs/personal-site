@@ -1,16 +1,18 @@
 /* The universe's interface: thin, technical, out of the artifacts' way.
-   Its own palette, not the paper's: near-black space, silver and cool
-   white type, and one accent, champagne gold (the aces' gold, 7 December
-   2026), in golden-ratio measure: the ground is about 62% of what you
-   see, silver type about 24% (62/phi), and gold only the rest, kept to
-   the one thing that is live at a time (the stop you're at, the chosen
-   part, what is hovered or focused). */
+   Its own palette, not the paper's: black space (#000), neutral white
+   type (#f5f5f7), and one accent at a time, in golden-ratio measure: the
+   ground about 62% of what you see, type about 24% (62/phi), the accent
+   only the rest, kept to the one thing that is live (the stop you're at,
+   the chosen part, what is hovered or focused). Chromatic Universe (8
+   December 2026): the champagne gold is gone; the accent is the colour of
+   the artifact you're at, set on .uv by UniverseShell from
+   engine/palette.ts, in Display P3 where the display can show it. */
 
 /* the plain document is always on the page, the 3D view or not: key the
    ground to it, so the fallback reads light on dark too */
 html:has(.uv-doc),
 html:has(.uv-doc) body {
-  background: #020203;
+  background: #000;
   color-scheme: dark;
 }
 /* the paper's furniture and texture (retired with the paper site) stay off */
@@ -23,11 +25,11 @@ body:has(.uv-doc)::after {
 }
 
 .uv {
-  --uv-ink: #e9edf2;
+  --uv-ink: #f5f5f7;
   --uv-muted: #9aa3ae;
   --uv-dim: #5d6570;
   --uv-line: rgb(233 237 242 / 0.18);
-  --uv-live: #d6b46a;
+  --uv-live: #a58bff;
   --uv-sans: Ronzino, "Helvetica Neue", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --uv-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --uv-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -42,7 +44,7 @@ body:has(.uv-doc)::after {
   font-family: "Helvetica Neue", system-ui, sans-serif;
   line-height: 1.6;
 }
-.uv-doc a { color: #d6b46a; }
+.uv-doc a { color: #a58bff; }
 .uv-doc h1 { font-size: 2rem; }
 .uv[data-mode="running"] ~ .uv-doc { display: none; }
 .uv-fallback-note {
@@ -60,7 +62,7 @@ body:has(.uv-doc)::after {
   height: 100vh;
   height: 100lvh;
   display: block;
-  background: #020203;
+  background: #000;
   touch-action: pan-y;
   outline: none;
 }
@@ -180,7 +182,7 @@ body:has(.uv-doc)::after {
   transition: width 280ms var(--uv-ease), background-color 200ms;
 }
 .uv-progress [aria-current="location"] { color: var(--uv-ink); }
-/* the stop you're at: its tick phi squared times the others' (14 x 2.618), in gold */
+/* the stop you're at: its tick phi squared times the others' (14 x 2.618), in the accent */
 .uv-progress [aria-current="location"] .uv-tick { width: 37px; height: 2px; background: var(--uv-live); }
 .uv-tick-label {
   font: 500 11px/1 var(--uv-mono);
@@ -285,7 +287,7 @@ body:has(.uv-doc)::after {
 .uv[data-revealed] .uv-words > :nth-child(4) { transition-delay: 180ms; }
 .uv[data-revealed] .uv-words > :nth-child(5) { transition-delay: 240ms; }
 .uv[data-revealed] .uv-words > :nth-child(n + 6) { transition-delay: 300ms; }
-/* the open section's number: the one gold mark in its words */
+/* the open section's number: the one accent mark in its words */
 .uv-eyebrow .uv-num { color: var(--uv-live); }
 .uv-eyebrow {
   margin: 0 0 10px;
@@ -472,12 +474,12 @@ body:has(.uv-doc)::after {
 }
 .uv-placeholder { margin: 0 0 18px; font: 500 13px/1.4 var(--uv-mono); color: var(--uv-dim); }
 
-/* links underline in gold: the accent marks what can be followed */
+/* links underline in the accent: the accent marks what can be followed */
 .uv-links a, .uv-contact a { text-decoration-color: var(--uv-live); }
 
 /* "email me": a small envelope in the lower right corner that travels
-   with you (7 December 2026). Silver like the type, sealed in the gold
-   accent, a gold mote circling it; it bobs and turns a little in the
+   with you (7 December 2026). Silver like the type, sealed in the
+   accent, an accent mote circling it; it bobs and turns a little in the
    still air, and pointing at it lifts the flap and the letter. */
 .uv-mail {
   position: fixed;
@@ -541,7 +543,7 @@ body:has(.uv-doc)::after {
   height: 6px;
   margin: -3px 0 0 -3px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #f3dca2, var(--uv-live) 55%, #9c7a34);
+  background: radial-gradient(circle at 35% 35%, #fff, var(--uv-live) 55%, #000);
 }
 .uv-mail-star {
   position: absolute;
@@ -552,7 +554,7 @@ body:has(.uv-doc)::after {
   margin: -1.5px;
   border-radius: 50%;
   background: var(--uv-live);
-  box-shadow: 0 0 4px rgb(214 180 106 / 0.8);
+  box-shadow: 0 0 4px var(--uv-live);
   animation: uv-mail-orbit 9s linear infinite;
 }
 @keyframes uv-mail-bob { from { transform: translateY(2px); } to { transform: translateY(-3px); } }
@@ -585,7 +587,7 @@ body:has(.uv-doc)::after {
    constellation of its projects, each an object of its own; one chosen,
    its words sit beside it as an editorial page. The page's language is
    taken from a document, not a dashboard: a trail of where you are, a
-   large title, the summary set off by a single gold rule, properties in
+   large title, the summary set off by a single accent rule, properties in
    hairline rows, the real screenshots large, then the details. No cards,
    no badges, no glass.
    ------------------------------------------------------------------ */
