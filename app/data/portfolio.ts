@@ -11,6 +11,7 @@ export type Screenshot = {
 };
 
 export type Project = {
+  slug: string; // its stable address: /#projects/<slug>; never change it once shared
   title: string;
   summary: string; // one sentence: what it is
   role?: string; // my place on the team, when it isn't only mine
@@ -119,6 +120,7 @@ export const marginNotes = {
 
 export const projects: Project[] = [
   {
+    slug: "marketlab",
     title: "MarketLab",
     summary: "A stock market simulator: a web app that runs on simulated prices, not real market data.",
     role: "Lead developer.",
@@ -166,6 +168,7 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: "empyrean",
     title: "Empyrean",
     summary: "Camera glasses that tell a blind or low-vision wearer what they're pointing at, down to the brand when the label is readable.",
     role: "Led a team of 4 at HackUMass XIV (November 2026). I owned Grok naming and the data layer.",
@@ -221,6 +224,7 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: "scrollganizer",
     title: "Scrollganizer",
     summary: "A Chrome side-panel extension that makes saved TikTok videos and photo posts searchable.",
     role: "Lead developer on a team of 3.",
@@ -262,11 +266,12 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: "codebase-puzzles",
     title: "Codebase Puzzles",
     summary: "A LeetCode-style site where every puzzle is set inside a real open-source repository.",
     role: "Lead developer, building it with one other developer.",
     features: [
-      "100 puzzles across 15 TypeScript and Python repositories, including FastAPI, Flask, Zod and Hono, each pinned to a commit.",
+      "136 puzzles across 21 TypeScript and Python repositories, including FastAPI, Flask, Zod and Hono, each pinned to a commit.",
       "Read the code in a browser IDE and answer by clicking on symbols, files or lines.",
       "The server grades every answer by exact ID.",
       "A Python pipeline indexes each repository with SCIP, building the code index the puzzles and the grader rely on.",
@@ -305,6 +310,7 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: "garagepoker",
     title: "GaragePoker",
     summary: "A free real-time poker web app for private home games: share a link and friends join, with no accounts.",
     role: "Lead developer.",
@@ -356,6 +362,7 @@ export const projects: Project[] = [
     ],
   },
   {
+    slug: "clearspeak",
     title: "Clearspeak",
     summary: "An AI pronunciation coach for English learners whose first language is Asian, in progress and not deployed yet.",
     features: [

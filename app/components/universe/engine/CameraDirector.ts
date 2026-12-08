@@ -152,6 +152,23 @@ export class CameraDirector {
     this.mode = "focus";
   }
 
+  // A composed shot given outright (a collection's overview, one of its
+  // pieces): looking at centre from dir, dist away, the whole shot slid by
+  // shift so the subject sits off-centre, clear of the words
+  frame(centre: Vector3, dir: Vector3, dist: number, shift: Vector3, done: () => void) {
+    this.focusCentre.copy(centre);
+    this.focusDir.copy(dir).normalize();
+    this.focusDist = dist;
+    this.focusShift.copy(shift);
+    this.zoom = this.zoomTarget = 1;
+    this.composeFocus(this.focusEye, this.focusLook);
+    this.fly(this.focusEye, this.focusLook, () => {
+      this.mode = "focus";
+      done();
+    });
+    this.mode = "focus";
+  }
+
   private composeFocus(eye: Vector3, look: Vector3) {
     look.copy(this.focusCentre).addScaledVector(this.focusShift, this.zoom);
     eye.copy(this.focusCentre).addScaledVector(this.focusDir, this.focusDist * this.zoom).addScaledVector(this.focusShift, this.zoom);

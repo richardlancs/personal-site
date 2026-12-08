@@ -12,6 +12,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createStore, type UniverseSnapshot } from "./engine/store";
 import type { World } from "./engine/World";
 import type { ArtifactId } from "./engine/places";
+import { PROJECTS } from "./engine/collections";
+import { Lightbox, ProjectDetail, ProjectsOverview, type ProjectContent } from "./ProjectViews";
 
 // as in engine/places.ts (not imported: that module brings three.js)
 const LOOPS = 3;
@@ -23,14 +25,7 @@ export type UniverseContent = {
   links: { resume: string; github: string; linkedin: string; email: string; emails: { label: string; address: string }[] };
   background: { role: string; organization: string; dates: string; location: string; }[];
   about: { heading: string }[];
-  projects: {
-    title: string;
-    summary: string;
-    technologies: string[];
-    githubUrl: string;
-    liveUrl?: string;
-    cover: { src: string; width: number; height: number; alt: string } | null;
-  }[];
+  projects: (ProjectContent & { cover: { src: string; width: number; height: number; alt: string } | null })[];
   skills: { category: string; skills: string[] }[];
   interests: { name: string; scene: "basketball" | "badminton" | "chess" | "poker" | "fragrance"; photos: { src: string; alt: string }[] }[];
 };
@@ -45,7 +40,32 @@ const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
   { id: "contact", title: "Contact", kind: "Beacon" },
 ];
 
-const initial: UniverseSnapshot = { mode: "loading", state: "WORLD_IDLE", hovered: null, selected: null, part: null, stop: 0, revealed: false };
+const initial: UniverseSnapshot = {
+  mode: "loading",
+  state: "WORLD_IDLE",
+  hovered: null,
+  selected: null,
+  part: null,
+  stop: 0,
+  revealed: false,
+  collection: "closed",
+  item: null,
+  itemHovered: null,
+  itemReady: false,
+};
+
+// The address of a place in the universe: "" the universe, "#about" an
+// artifact, "#projects/marketlab" a piece of a collection
+type Route = { id: ArtifactId | null; slug: string | null };
+const IDS = new Set<string>(["identity", "about", "projects", "background", "interests", "contact"]);
+function parseHash(hash: string): Route {
+  const [id, slug] = hash.replace(/^#\/?/, "").split("/");
+  if (!IDS.has(id)) return { id: null, slug: null };
+  return { id: id as ArtifactId, slug: id === PROJECTS.parent && slug ? slug : null };
+}
+const hashOf = (r: Route) => (r.id ? `#${r.id}${r.slug ? `/${r.slug}` : ""}` : "");
+const depthOf = (r: Route) => (r.id ? (r.slug ? 2 : 1) : 0);
+const parentOf = (r: Route): Route => (r.slug ? { id: r.id, slug: null } : { id: null, slug: null });
 
 function supportsWebGL2() {
   try {
@@ -66,12 +86,22 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   const label = useRef<HTMLDivElement>(null);
   const runway = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const detail = useRef<HTMLElement>(null);
   const world = useRef<World | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const indexKey = useRef<HTMLButtonElement>(null);
   const [store] = useState(() => createStore(initial));
   const snap = useSyncExternalStore(store.subscribe, store.get, () => initial);
   const [indexOpen, setIndexOpen] = useState(false);
+  const constellation = useRef<HTMLOListElement>(null);
+  // the open project's chosen screenshot, and the full-size view
+  // (each kept with the project it belongs to, so a new project opens on
+  // its first screenshot with the full-size view closed)
+  const [mediaOf, setMediaOf] = useState<{ item: number | null; i: number }>({ item: null, i: 0 });
+  const [lightboxOf, setLightboxOf] = useState<{ item: number | null; at: number | null }>({ item: null, at: null });
+  const media = mediaOf.item === snap.item ? mediaOf.i : 0;
+  const lightbox = lightboxOf.item === snap.item ? lightboxOf.at : null;
+  const setLightbox = useCallback((at: number | null) => setLightboxOf({ item: store.get().item, at }), [store]);
 
   useEffect(() => {
     if (!supportsWebGL2()) {
@@ -83,12 +113,13 @@ export default function UniverseShell({ content }: { content: UniverseContent })
     const debug = process.env.NODE_ENV !== "production" || location.search.includes("debug");
     import("./engine/World")
       .then(({ World }) => {
-        if (disposed || !canvas.current || !label.current || !runway.current) return;
+        if (disposed || !canvas.current || !label.current || !runway.current || !constellation.current) return;
         try {
           const w = new World({
             canvas: canvas.current,
             store,
             label: label.current,
+            constellation: constellation.current,
             runway: runway.current,
             text: {
               name: content.name,
@@ -97,6 +128,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
               projects: content.projects.map((p) => ({ title: p.title, cover: p.cover })),
               interests: content.interests.map((i) => i.scene),
               interestPhotos: content.interests.map((i) => i.photos.map((p) => p.src)),
+              projectMedia: Object.fromEntries(content.projects.map((p) => [p.slug, p.shots.map((s) => ({ src: s.texture, width: s.width, height: s.height }))])),
             },
             reduced: reduced.matches,
             debug,
@@ -130,16 +162,45 @@ export default function UniverseShell({ content }: { content: UniverseContent })
     returnFocus.current?.focus();
   }, []);
 
+  // One step up (piece → collection → universe). If the step before was
+  // ours, it is the browser's Back, so the history stays a true record;
+  // otherwise the world moves and the address follows
+  const up = useCallback(() => {
+    const here = parseHash(location.hash);
+    const parent = parentOf(here);
+    const st = history.state as { uvParent?: string } | null;
+    if (depthOf(here) > 0 && st?.uvParent === hashOf(parent)) history.back();
+    else if (store.get().item !== null) world.current?.up();
+    else back();
+  }, [back, store]);
+
+  const openItem = useCallback((i: number, from?: HTMLElement | null) => {
+    if (from) returnFocus.current = from;
+    setIndexOpen(false);
+    world.current?.openItem(i);
+  }, []);
+
   // keys: Escape returns; while inspecting, arrows turn and +/- zoom
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const w = world.current;
       if (!w) return;
-      if (e.key === "Escape") {
-        if (indexOpen) setIndexOpen(false);
-        else if (store.get().selected) back();
+      if (lightbox !== null) {
+        const n = content.projects[store.get().item ?? 0]?.shots.length ?? 1;
+        if (e.key === "Escape") setLightbox(null);
+        else if (e.key === "ArrowLeft") setLightbox((lightbox - 1 + n) % n);
+        else if (e.key === "ArrowRight") setLightbox((lightbox + 1) % n);
+        else return;
+        e.preventDefault();
         return;
       }
+      if (e.key === "Escape") {
+        if (indexOpen) setIndexOpen(false);
+        else if (store.get().selected) up();
+        return;
+      }
+      // arrows belong to the page's own controls when one has focus
+      if ((e.target as HTMLElement | null)?.closest?.("button, a, input, summary, [role=dialog]") && e.key.startsWith("Arrow")) return;
       if (!store.get().selected) return;
       const step = Math.PI / 12;
       if (e.key === "ArrowLeft") w.rotateSelected(-step, 0);
@@ -153,21 +214,92 @@ export default function UniverseShell({ content }: { content: UniverseContent })
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [back, indexOpen, store]);
+  }, [up, indexOpen, store, lightbox, setLightbox, content.projects]);
+
+  // The address follows where you are; Back and Forward (and a shared
+  // link) take you there. Moves on the way (the camera still flying in)
+  // aren't written down, only where they lead
+  const route: Route | null = (() => {
+    if (snap.mode !== "running") return null;
+    if (!snap.selected || snap.state === "RETURNING_TO_WORLD") return { id: null, slug: null };
+    if (snap.state === "CAMERA_FOCUSING" && snap.collection === "closed") return null;
+    if (snap.selected === PROJECTS.parent) {
+      if (snap.collection === "entering" || snap.collection === "closed") return null;
+      const live = snap.item !== null && (snap.collection === "focusing" || snap.collection === "inspecting");
+      return { id: snap.selected, slug: live ? PROJECTS.items[snap.item!].slug : null };
+    }
+    return { id: snap.selected, slug: null };
+  })();
+  const routeHash = route ? hashOf(route) : null;
+  // the address the page was opened at is read before anything is written
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (routeHash === null || !arrived.current) return;
+    const now = parseHash(location.hash);
+    if (hashOf(now) === routeHash) return;
+    const next = parseHash(routeHash);
+    const url = routeHash || location.pathname + location.search;
+    if (depthOf(next) > depthOf(now)) history.pushState({ uvParent: hashOf(now) }, "", url);
+    else history.replaceState(history.state, "", url);
+  }, [routeHash]);
+  useEffect(() => {
+    if (snap.mode !== "running") return;
+    const go = () => {
+      const r = parseHash(location.hash);
+      setLightbox(null);
+      world.current?.route(r.id, r.slug);
+    };
+    // a shared link: go straight there
+    if (location.hash) go();
+    arrived.current = true;
+    addEventListener("popstate", go);
+    return () => removeEventListener("popstate", go);
+  }, [snap.mode, setLightbox]);
+
+  const pickMedia = useCallback(
+    (i: number) => {
+      setMediaOf({ item: store.get().item, i });
+      world.current?.showMedia(i);
+    },
+    [store],
+  );
+
+  // keyboard: arriving in the overview, focus the first piece; back from
+  // a piece, focus that piece's label again
+  const lastItem = useRef<number | null>(null);
+  useEffect(() => {
+    if (snap.item !== null) lastItem.current = snap.item;
+    if (snap.collection === "overview" && returnFocus.current && document.activeElement === document.body) {
+      const labels = constellation.current?.querySelectorAll<HTMLButtonElement>("button");
+      labels?.[lastItem.current ?? 0]?.focus({ preventScroll: true });
+    }
+  }, [snap.collection, snap.item]);
 
   // the words take focus once they have appeared, for keyboard and readers
   useEffect(() => {
-    if (snap.revealed && returnFocus.current) panel.current?.focus();
-  }, [snap.revealed]);
+    if (snap.revealed && returnFocus.current && snap.selected !== PROJECTS.parent) panel.current?.focus();
+  }, [snap.revealed, snap.selected]);
+  useEffect(() => {
+    if (snap.itemReady && returnFocus.current) detail.current?.focus({ preventScroll: true });
+  }, [snap.itemReady]);
 
   const running = snap.mode === "running";
+  const inProjects = snap.selected === PROJECTS.parent && snap.collection !== "closed" && snap.collection !== "leaving";
+  const itemOpen = inProjects && snap.item !== null && (snap.collection === "focusing" || snap.collection === "inspecting");
+  const project = itemOpen ? content.projects.find((p) => p.slug === PROJECTS.items[snap.item!].slug) ?? null : null;
+  const n = PROJECTS.items.length;
+  const titleOf = (i: number) => content.projects.find((p) => p.slug === PROJECTS.items[(i + n) % n].slug)?.title ?? "";
+  const toUniverse = () => {
+    world.current?.back();
+  };
+  const toCollection = () => world.current?.closeItem();
   const hovered = ARTIFACTS.findIndex((a) => a.id === snap.hovered);
   const selected = ARTIFACTS.findIndex((a) => a.id === snap.selected);
 
   if (snap.mode === "fallback") return <div className="uv-fallback-note">This browser can&apos;t show the 3D view, so here is the plain version.</div>;
 
   return (
-    <div className="uv" data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined}>
+    <div className="uv" data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined} data-collection={inProjects ? snap.collection : undefined} data-item-open={itemOpen || undefined}>
       <canvas ref={canvas} className="uv-canvas" aria-hidden="true" />
       {/* the journey's scroll: a stop every STEP screens, for LOOPS turns
           of the loop (the world keeps to the middle turn) */}
@@ -193,6 +325,17 @@ export default function UniverseShell({ content }: { content: UniverseContent })
             <button onClick={() => select(a.id, indexKey.current)} aria-current={snap.selected === a.id || undefined}>
               <span className="uv-num">{num(i)}</span> {a.title}
             </button>
+            {a.id === PROJECTS.parent && (
+              <ol className="uv-index-sub">
+                {PROJECTS.items.map((it, j) => (
+                  <li key={it.slug}>
+                    <button onClick={() => openItem(j, indexKey.current)} aria-current={(itemOpen && snap.item === j) || undefined}>
+                      <span className="uv-num">{String.fromCharCode(65 + j)}</span> {content.projects.find((p) => p.slug === it.slug)?.title}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
           </li>
         ))}
       </ol>
@@ -247,23 +390,83 @@ export default function UniverseShell({ content }: { content: UniverseContent })
       </p>
 
       {/* the words an artifact reveals */}
-      <section ref={panel} className="uv-panel" tabIndex={-1} aria-live="polite" aria-label={selected >= 0 ? ARTIFACTS[selected].title : undefined} hidden={!snap.selected}>
+      <section ref={panel} className="uv-panel" tabIndex={-1} aria-live="polite" aria-label={selected >= 0 ? ARTIFACTS[selected].title : undefined} hidden={!snap.selected || snap.selected === PROJECTS.parent}>
         {snap.selected === "identity" && <IdentityWords c={content} />}
         {snap.selected === "about" && <AboutWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
-        {snap.selected === "projects" && <ProjectsWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "background" && <BackgroundWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "interests" && <InterestsWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "contact" && <ContactWords c={content} />}
       </section>
 
-      <div className="uv-inspect" hidden={!snap.selected}>
-        <button className="uv-key" onClick={back}>
-          <span aria-hidden="true">←</span> Back <kbd>Esc</kbd>
+      {/* The Projects collection. Each piece's label hangs under it (the
+          world places them); they are also the collection's list, for the
+          keyboard and screen readers */}
+      <ol ref={constellation} className="uv-constellation" aria-label="Projects" hidden={!inProjects || itemOpen}>
+        {PROJECTS.items.map((it, i) => {
+          const p = content.projects.find((x) => x.slug === it.slug);
+          return (
+            <li key={it.slug}>
+              <button
+                type="button"
+                data-item={i}
+                data-featured={it.featured || undefined}
+                data-hover={snap.itemHovered === i || undefined}
+                onClick={(e) => openItem(i, e.currentTarget)}
+              >
+                <span className="uv-num">{String.fromCharCode(65 + i)}</span>
+                <span className="uv-item-name">{p?.title}</span>
+                <span className="uv-item-form">{it.form}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      {inProjects && !itemOpen && snap.collection !== "entering" && (
+        <ProjectsOverview
+          count={n}
+          skills={content.skills}
+          crumbs={[{ label: "Universe", go: toUniverse }, { label: "Projects" }]}
+        />
+      )}
+
+      {project && (
+        <section className="uv-panel uv-panel-detail" tabIndex={-1} ref={detail} aria-live="polite">
+          <ProjectDetail
+            p={project}
+            index={snap.item!}
+            count={n}
+            item={PROJECTS.items[snap.item!]}
+            stop={num(ARTIFACTS.findIndex((a) => a.id === PROJECTS.parent))}
+            crumbs={[{ label: "Universe", go: toUniverse }, { label: "Projects", go: toCollection }, { label: project.title }]}
+            ready={snap.itemReady}
+            media={media}
+            onMedia={pickMedia}
+            onOpenShot={setLightbox}
+            go={(to) => (to === "all" ? up() : world.current?.openItem((snap.item! + (to === "next" ? 1 : -1) + n) % n))}
+            prevTitle={titleOf(snap.item! - 1)}
+            nextTitle={titleOf(snap.item! + 1)}
+          />
+        </section>
+      )}
+
+      {project && lightbox !== null && project.shots[lightbox] && (
+        <Lightbox shots={project.shots} at={lightbox} onAt={setLightbox} onClose={() => setLightbox(null)} />
+      )}
+
+      <div className="uv-inspect" hidden={!snap.selected || (inProjects && !itemOpen)}>
+        <button className="uv-key" onClick={up}>
+          <span aria-hidden="true">←</span> {itemOpen ? "All projects" : "Back"} <kbd>Esc</kbd>
         </button>
         <button className="uv-key" onClick={() => world.current?.resetView()}>
           Reset view
         </button>
         <span className="uv-inspect-hint">Drag to turn · scroll or pinch to zoom</span>
+      </div>
+      <div className="uv-inspect uv-inspect-collection" hidden={!inProjects || itemOpen}>
+        <button className="uv-key" onClick={up}>
+          <span aria-hidden="true">←</span> Universe <kbd>Esc</kbd>
+        </button>
       </div>
     </div>
   );
@@ -345,63 +548,6 @@ function AboutWords({ c, part, pick }: { c: UniverseContent; part: number | null
 // Where Richard's own words for a section will go
 function Placeholder() {
   return <p className="uv-placeholder">[Text to come]</p>;
-}
-
-function ProjectsWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
-  const p = part !== null ? c.projects[part] : null;
-  return (
-    <div className="uv-words">
-      <Eyebrow id="projects" />
-      <h2 className="uv-title">{p ? p.title : "Projects"}</h2>
-      {p ? (
-        <>
-          <nav className="uv-stepper" aria-label="Projects">
-            <button className="uv-key" onClick={() => pick(null)}>
-              <span aria-hidden="true">←</span> All projects
-            </button>
-            <span className="uv-count">
-              {part! + 1} / {c.projects.length}
-            </span>
-            <button className="uv-key" aria-label="Previous project" onClick={() => pick((part! - 1 + c.projects.length) % c.projects.length)}>
-              <span aria-hidden="true">‹</span>
-            </button>
-            <button className="uv-key" aria-label="Next project" onClick={() => pick((part! + 1) % c.projects.length)}>
-              <span aria-hidden="true">›</span>
-            </button>
-          </nav>
-          <p className="uv-lede">{p.summary}</p>
-          <Placeholder />
-          <ul className="uv-links">
-            <li>
-              <a href={p.githubUrl} target="_blank" rel="noreferrer">
-                GitHub <span aria-hidden="true">↗</span>
-              </a>
-            </li>
-            {p.liveUrl && (
-              <li>
-                <a href={p.liveUrl} target="_blank" rel="noreferrer">
-                  Live demo <span aria-hidden="true">↗</span>
-                </a>
-              </li>
-            )}
-          </ul>
-        </>
-      ) : (
-        <>
-          <Parts label="Projects" items={c.projects.map((x) => ({ key: x.title, name: x.title }))} part={part} pick={pick} />
-          <h3 className="uv-sub">Skills</h3>
-          <dl className="uv-skills">
-            {c.skills.map((g) => (
-              <div key={g.category}>
-                <dt>{g.category}</dt>
-                <dd>{g.skills.join(" · ")}</dd>
-              </div>
-            ))}
-          </dl>
-        </>
-      )}
-    </div>
-  );
 }
 
 function InterestsWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {

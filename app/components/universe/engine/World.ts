@@ -35,6 +35,9 @@ import { StateMachine } from "./StateMachine";
 import type { Store } from "./store";
 import { studioScene } from "./kit";
 import { Backdrop } from "./Backdrop";
+import { Collection } from "./Collection";
+import { PROJECTS } from "./collections";
+import type { SpecimenMedia } from "./specimens/Specimen";
 import { preloadJolt, useJoltWhenReady } from "./physics/ZeroG";
 
 export type WorldText = {
@@ -44,12 +47,17 @@ export type WorldText = {
   projects: ArchiveCard[]; // the archive's cards
   interests: MobileThing[]; // the mobile's objects, in order
   interestPhotos: string[][]; // each interest's photos, hung from its object
+  // each project's screenshots, by slug, for the screens on its object
+  projectMedia: Record<string, SpecimenMedia[]>;
 };
 
 export type WorldOptions = {
   canvas: HTMLCanvasElement;
   store: Store;
   label: HTMLElement; // the hover label, positioned by the world
+  // the collection's labels: one element per piece ([data-item]), each
+  // hung under its piece by the world, every frame
+  constellation: HTMLElement;
   runway: HTMLElement; // the tall element whose scroll is the journey
   text: WorldText;
   reduced: boolean;
@@ -90,6 +98,8 @@ export class World {
   private lights: { key: DirectionalLight; rim: DirectionalLight; fill: HemisphereLight };
   private cleanup: (() => void)[] = [];
   private savedScroll = 0;
+  readonly collection: Collection;
+  private itemLabels: HTMLElement[] = [];
   reduced: boolean;
   running = true;
 
@@ -167,6 +177,23 @@ export class World {
       this.scene.add(trail.points);
     });
 
+    // Projects opens into a collection of its own pieces
+    const archive = this.artifacts.find((a) => a.id === PROJECTS.parent)!;
+    this.collection = new Collection(
+      PROJECTS,
+      archive,
+      PROJECTS.items.map((it) => o.text.projectMedia[it.slug] ?? []),
+      this.director,
+      {
+        phase: (p, item) => o.store.set({ collection: p, item, itemReady: false }),
+        ready: (item) => o.store.set({ itemReady: true, item }),
+      },
+      pr,
+      mobile ? 0.55 : 1,
+    );
+    this.collection.reduced = this.reduced;
+    this.collection.setLayout(this.isTall());
+
     this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
     this.post.setSize(innerWidth, innerHeight, pr);
     this.applyQuality();
@@ -179,9 +206,9 @@ export class World {
       inspecting: () => this.sm.inspecting,
       hoverAt: (hit) => this.hoverAt(hit),
       click: (hit) => this.clickAt(hit),
-      drag: (dx, dy, dt) => this.selected?.drag(dx, dy, dt, this.director.camera),
-      dragStart: () => this.selected?.beginDrag(),
-      dragEnd: () => this.selected?.endDrag(),
+      drag: (dx, dy, dt) => this.turning()?.drag(dx, dy, dt, this.director.camera),
+      dragStart: () => this.turning()?.beginDrag(),
+      dragEnd: () => this.turning()?.endDrag(),
       zoom: (f) => this.sm.inspecting && this.director.zoomBy(f),
       pointer: (x, y) => (this.director.setPointer(x, y), Artifact.pointer.set(x, y)),
     });
@@ -227,7 +254,9 @@ export class World {
 
     // compile every material before the first frame, so nothing stalls
     // the first time it comes into view
+    for (const s of this.collection.specimens) s.root.visible = true;
     this.renderer.compile(this.scene, this.director.camera);
+    for (const s of this.collection.specimens) s.root.visible = false;
     o.store.set({ mode: "running" });
     this.loop();
 
@@ -261,9 +290,12 @@ export class World {
     this.post.bloom.enabled = this.quality > 0;
     this.stars.setPixelRatio(pr);
     this.trails.forEach((t) => t.setPixelRatio(pr, innerHeight));
+    this.collection?.setPixelRatio(pr);
   }
 
   private targets() {
+    // inside a collection only its pieces answer the pointer
+    if (this.collection.live) return this.collection.targets();
     const list: Object3D[] = [];
     for (const a of this.artifacts) list.push(...a.hit);
     return list;
@@ -277,6 +309,14 @@ export class World {
   // ----------------------------------------------------------------- input
 
   private hoverAt(hit: Object3D | null) {
+    if (this.collection.live) {
+      const i = this.collection.ownerOf(hit);
+      this.collection.hover(i);
+      const cur = this.collection.current;
+      this.o.canvas.style.cursor = i !== null && i !== cur ? "pointer" : cur !== null && this.collection.phase === "inspecting" ? "grab" : "";
+      this.o.store.set({ itemHovered: i });
+      return;
+    }
     const a = this.owner(hit);
     // while inspecting, only the selected artifact's parts respond
     const live = this.sm.inWorld ? a : this.sm.inspecting && a === this.selected && a && a.parts > 0 ? a : null;
@@ -303,6 +343,11 @@ export class World {
   }
 
   private clickAt(hit: Object3D | null) {
+    if (this.collection.live) {
+      const i = this.collection.ownerOf(hit);
+      if (i !== null && i !== this.collection.current) this.openItem(i);
+      return;
+    }
     const a = this.owner(hit);
     if (this.sm.inspecting && a && a === this.selected) {
       if (a.parts > 0 && hit) {
@@ -326,6 +371,7 @@ export class World {
     if (!a || (a === this.selected && this.sm.state !== "RETURNING_TO_WORLD")) return;
     if (!this.sm.send({ type: "SELECT" })) return;
     const prev = this.selected;
+    if (prev && prev !== a && this.collection.isOpen) this.collection.leave();
     if (prev && prev !== a) {
       prev.setReveal(false);
       prev.focusTarget = 0;
@@ -349,6 +395,17 @@ export class World {
     this.lockScroll(true);
     this.o.store.set({ selected: id, hovered: null, part: null, revealed: false, stop: i });
     this.o.canvas.style.cursor = "grab";
+    // a gateway: the camera goes to its collection's overview, and its
+    // pieces come out of it on the way
+    if (a === this.collection.gateway) {
+      this.o.canvas.style.cursor = "";
+      this.collection.enter(this.renderer, this.director.camera, () => {
+        if (this.selected !== a) return;
+        this.sm.send({ type: "FOCUSED" });
+        a.setReveal(true);
+      });
+      return;
+    }
     a.worldCentre(_v);
     const wide = innerWidth / innerHeight > 1.05 && innerWidth >= 760;
     this.director.focusOn(_v, a.radius, wide ? "side" : "below", () => {
@@ -361,6 +418,7 @@ export class World {
   back() {
     const a = this.selected;
     if (!a || !this.sm.send({ type: "BACK" })) return;
+    if (this.collection.isOpen) this.collection.leave();
     a.setReveal(false);
     a.focusTarget = 0;
     a.pickPart(null);
@@ -378,12 +436,88 @@ export class World {
   }
 
   resetView() {
-    this.selected?.resetView();
+    this.turning()?.resetView();
     this.director.zoomTarget = 1;
   }
 
+  // ------------------------------------------------------- collections
+
+  // What a drag turns: the piece being inspected inside a collection; in
+  // a collection's overview, nothing (the pieces are picked, not turned);
+  // otherwise the artifact that is open
+  private turning() {
+    const c = this.collection;
+    if (c.isOpen && this.selected === c.gateway) return c.current !== null ? c.specimens[c.current] : null;
+    return this.selected;
+  }
+
+  // Open one piece of the collection (from its label, the pointer, a link)
+  openItem(i: number) {
+    const c = this.collection;
+    if (i < 0 || i >= c.specimens.length) return;
+    if (this.selected !== c.gateway) {
+      c.pending = i;
+      this.select(c.gateway.id);
+      return;
+    }
+    if (c.phase === "entering") c.pending = i;
+    else c.focus(i, this.director.camera);
+  }
+
+  // Back from a piece to the collection's overview
+  closeItem() {
+    this.collection.unfocus(this.director.camera);
+  }
+
+  // One step up the hierarchy: piece → collection → universe
+  up() {
+    const c = this.collection;
+    if (c.isOpen && (c.current !== null || c.pending !== null)) {
+      c.pending = null;
+      if (c.current !== null) this.closeItem();
+      return;
+    }
+    this.back();
+  }
+
+  // Go wherever an address says: the universe, an artifact, or a piece of
+  // a collection by its slug. Anything already there is left alone, so
+  // Back and Forward and repeated links never restart a move
+  route(id: ArtifactId | null, slug: string | null) {
+    const c = this.collection;
+    if (!id) {
+      if (this.selected) this.back();
+      return;
+    }
+    if (id !== this.selected?.id || this.sm.state === "RETURNING_TO_WORLD") {
+      if (id === c.gateway.id && slug) c.pending = this.slugIndex(slug);
+      this.select(id);
+      return;
+    }
+    if (id !== c.gateway.id) return;
+    const i = slug ? this.slugIndex(slug) : null;
+    if (i === null) {
+      c.pending = null;
+      if (c.current !== null) this.closeItem();
+    } else if (i !== c.current) this.openItem(i);
+  }
+
+  private slugIndex(slug: string) {
+    const i = this.collection.spec.items.findIndex((it) => it.slug === slug);
+    return i < 0 ? null : i;
+  }
+
+  showMedia(i: number) {
+    const c = this.collection;
+    if (c.current !== null) c.specimens[c.current].showMedia(i);
+  }
+
+  private isTall() {
+    return innerWidth / innerHeight <= 1.05 || innerWidth < 760;
+  }
+
   rotateSelected(dx: number, dy: number) {
-    const a = this.selected;
+    const a = this.turning();
     if (!a || !this.sm.inspecting) return;
     a.beginDrag();
     a.drag(dx, dy, 0.25, this.director.camera);
@@ -551,6 +685,9 @@ export class World {
     this.director.camera.updateProjectionMatrix();
     this.director.compose(innerWidth / innerHeight);
     this.applyQuality();
+    // the collection lays itself out again, and the shot is recomposed
+    this.collection.setLayout(this.isTall());
+    this.collection.reframe(this.director.camera);
     this.readScroll();
   }
 
@@ -558,6 +695,7 @@ export class World {
     this.reduced = on;
     this.director.reduced = on;
     this.artifacts.forEach((a) => (a.reduced = on));
+    this.collection.reduced = on;
   }
 
   // ----------------------------------------------------------------- loop
@@ -589,6 +727,7 @@ export class World {
     }
     for (const a of this.artifacts) a.update(dt, t);
     for (const tr of this.trails) tr.update(dt, t);
+    this.collection.update(dt, t);
     this.stars.update(t);
 
     if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
@@ -598,8 +737,35 @@ export class World {
     if (this.sm.inWorld) this.o.store.set({ stop: this.director.nearestStop });
 
     this.placeLabel();
+    this.placeItemLabels();
     this.post.render(t);
     this.measure(performance.now() - start, dt);
+  }
+
+  // The collection's labels hang under their pieces: shown in the
+  // overview, gone while a piece is inspected (its words are on the page)
+  private placeItemLabels() {
+    const c = this.collection;
+    const host = this.o.constellation;
+    if (!c.isOpen && c.specimens.every((s) => !s.root.visible)) {
+      if (host.dataset.on) delete host.dataset.on;
+      return;
+    }
+    host.dataset.on = "";
+    if (this.itemLabels.length !== c.specimens.length) this.itemLabels = [...host.querySelectorAll<HTMLElement>("[data-item]")];
+    const show = c.phase === "overview" || c.phase === "returning" || c.phase === "entering";
+    c.specimens.forEach((s, i) => {
+      const el = this.itemLabels[i];
+      if (!el) return;
+      c.labelPoint(i, _v);
+      _v.project(this.director.camera);
+      const x = (_v.x * 0.5 + 0.5) * innerWidth;
+      const y = (-_v.y * 0.5 + 0.5) * innerHeight;
+      const vis = show && _v.z < 1 && s.emerge > 0.85 ? (c.phase === "returning" ? 0.6 : 1) : 0;
+      el.style.opacity = String(vis);
+      el.style.visibility = vis > 0 ? "visible" : "hidden";
+      el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translateX(-50%)`;
+    });
   }
 
   // The rig follows the camera: the studio in the reflections turns with
@@ -671,6 +837,7 @@ export class World {
       Artifact.eye.copy(this.director.camera.position);
       for (const a of this.artifacts) a.update(step, t);
       for (const tr of this.trails) tr.update(step, t);
+      this.collection.update(step, t);
       if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
         this.sm.send({ type: "REVEALED" });
         this.o.store.set({ revealed: true });
@@ -687,6 +854,7 @@ export class World {
     cancelAnimationFrame(this.raf);
     this.cleanup.forEach((c) => c());
     this.input.dispose();
+    this.collection.dispose();
     this.artifacts.forEach((a) => a.dispose());
     this.trails.forEach((t) => t.dispose());
     this.stars.dispose();

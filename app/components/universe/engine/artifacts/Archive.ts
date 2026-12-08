@@ -3,11 +3,10 @@
 // a card index turned on its end; each card carries its project's screen.
 //
 // Idle: the index turns slowly, the cards dark. Hover: it turns faster and
-// the cards splay outward. Reveal: the cards leave the axle one after
-// another and settle into a gently curved wall facing the viewer, their
-// screens lighting up with each project's cover; each card is
-// selectable: the picked one comes forward and grows, the others step
-// back and dim.
+// the cards splay outward. Reveal: it is the gateway to the Projects
+// collection: the index opens like a flower, slows, and its screens light,
+// while the projects themselves leave it as objects of their own
+// (Collection.ts).
 
 import {
   CanvasTexture,
@@ -15,7 +14,6 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  Object3D,
   PlaneGeometry,
   Quaternion,
   SRGBColorSpace,
@@ -24,7 +22,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from "three";
-import { Artifact, damp, smooth } from "./Artifact";
+import { Artifact, damp } from "./Artifact";
 import { block, graphite, machinedRing, smokeGlass, titanium } from "../kit";
 
 export type ArchiveCard = { title: string; cover: { src: string; width: number; height: number } | null };
@@ -93,18 +91,18 @@ function titleTexture(title: string) {
 
 export class Archive extends Artifact {
   readonly radius = 1.55;
-  parts: number;
+  parts = 0;
   private index = new Group();
   private cards: Card[] = [];
   private turn = 0;
-  private picked: number | null = null;
-  private hovered: number | null = null;
   private textures: Texture[] = [];
   private loaded = false;
 
   constructor(position: Vector3, private readonly entries: ArchiveCard[]) {
     super("projects", position, { bob: 0.08, bobHz: 0.075, yaw: 0, tilt: 0.035, tiltHz: 0.045, phase: 3.3 });
-    this.parts = entries.length;
+    // its projects are pieces of their own now (the Projects collection),
+    // so the cards themselves aren't picked
+    this.parts = 0;
     this.labelAnchor.set(0, 1.05, 0);
     this.pivot.add(this.index);
 
@@ -195,19 +193,6 @@ export class Archive extends Artifact {
     });
   }
 
-  partOf(o: Object3D) {
-    const i = this.cards.findIndex((c) => c.glass === o || c.screen === o);
-    return i < 0 ? null : i;
-  }
-
-  pickPart(i: number | null) {
-    this.picked = i;
-  }
-
-  hoverPart(i: number | null) {
-    this.hovered = i;
-  }
-
   protected animate(dt: number, t: number) {
     const rv = this.reveal;
     const opening = this.revealTarget > 0;
@@ -215,52 +200,29 @@ export class Archive extends Artifact {
     // the pictures load once the camera comes near, so they are there
     // by the time it opens
     if (this.hoverTarget > 0 || opening || this.root.position.distanceTo(Artifact.eye) < 16) this.load();
-    if (!this.reduced && !opening) this.turn += dt * (0.14 + this.hover * 0.22);
-    const face = this.facing();
+    // open, the index slows to a gentle turn: the hub its projects came from
+    if (!this.reduced) this.turn += dt * (0.14 + this.hover * 0.22) * (1 - 0.7 * rv);
     const n = this.cards.length;
-    const cols = Math.ceil(n / 2);
 
     this.cards.forEach((c, i) => {
-      c.pick = damp(c.pick, this.picked === i ? 1 : 0, 4 * k, dt);
-      c.hover = damp(c.hover, this.hovered === i ? 1 : 0, 8 * k, dt);
-      const others = this.picked !== null && this.picked !== i ? 1 : 0;
-      // each card leaves the index a moment after the one before
-      const delay = (i / n) * 0.35;
-      const m = smooth(delay, delay + 0.6, rv);
-
-      // on the index: standing out from the axle like a card in a file
+      // on the index: standing out from the axle like a card in a file;
+      // open, the cards splay wider and lean back, a flower opened, their
+      // screens lit
       const a = (i / n) * Math.PI * 2 + this.turn;
-      const out = R + CW / 2 + this.hover * 0.08;
-      _p.set(Math.sin(a) * out, Math.sin(i * 2.4) * 0.05, Math.cos(a) * out);
+      const out = R + CW / 2 + this.hover * 0.08 + rv * 0.22;
+      _p.set(Math.sin(a) * out, Math.sin(i * 2.4) * 0.05 + rv * Math.sin(i * 1.7) * 0.12, Math.cos(a) * out);
       _q.setFromAxisAngle(Y, a - Math.PI / 2);
-
-      // on the wall: two rows, curved round the viewer, square to them
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const x = (col - (cols - 1) / 2) * (CW + 0.12);
-      const y = (row === 0 ? 1 : -1) * (CH / 2 + 0.06);
-      // in front of the axle, curved back at the sides
-      // a chosen project comes to the middle and right up to the viewer,
-      // large; the rest step well back
-      const z = 0.42 - Math.abs(x) * 0.28 + c.pick * 1.1 - others * 0.55 + c.hover * 0.06;
-      const bend = -x * 0.3 * (1 - c.pick);
-      _p2.set(x * (1 - c.pick), y * (1 - c.pick), z).applyAxisAngle(Y, face);
-      _q2.setFromAxisAngle(Y, face + bend);
-
-      c.g.position.copy(_p).lerp(_p2, m);
-      c.g.quaternion.copy(_q).slerp(_q2, m);
-      c.g.scale.setScalar(1 + c.pick * 1.45 - others * 0.12 * rv);
-      // the arm runs from the card's inner edge to the axle, and retracts
-      c.arm.position.x = -(CW / 2 + R / 2);
-      c.arm.scale.x = Math.max(0.001, 1 - m);
-      c.arm.visible = m < 0.98;
-
-      // the screen: dark on the index, lit on the wall
-      const target = m * (others ? 0.25 : 1) * (0.85 + c.hover * 0.15) + (0.42 + this.hover * 0.2) * (1 - m);
+      _q2.setFromAxisAngle(_p2.set(Math.cos(a), 0, -Math.sin(a)), -0.35 * rv);
+      c.g.position.copy(_p);
+      c.g.quaternion.copy(_q2).multiply(_q);
+      c.g.scale.setScalar(1);
+      c.arm.scale.x = 1 + rv * (0.22 / R);
+      c.arm.position.x = -(CW / 2 + (R + rv * 0.22) / 2);
+      c.arm.visible = true;
+      const target = (0.42 + this.hover * 0.2) * (1 - rv) + 0.62 * rv;
       c.lit = damp(c.lit, target, 6 * k, dt);
       c.screenMat.color.setScalar(c.lit);
-      // the names read on the index too, brighter on the wall
-      c.caption.opacity = 0.55 + 0.45 * m * (others ? 0.6 : 1) + c.hover * 0.2;
+      c.caption.opacity = 0.55 + 0.25 * rv + c.hover * 0.2;
     });
     void t;
   }

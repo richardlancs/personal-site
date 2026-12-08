@@ -60,7 +60,8 @@ export const stopIndex = (id: ArtifactId) => STOPS.findIndex((s) => s.id === id)
 // through: from one artifact to the next, bowing out of the straight line
 // so the stream reads as a path through space, plus strays that run off
 // into the dark.
-export type Trail = { from: ArtifactId | null; to: ArtifactId | null; points: Vector3[]; width: number };
+// from and to: artifacts on the ring, or a collection's pieces by slug
+export type Trail = { from: string | null; to: string | null; points: Vector3[]; width: number };
 
 // Between two artifacts: leave upward or downward (alternating), swing
 // wide of the straight line, arrive from the other side

@@ -390,6 +390,8 @@ Close up as the same board (4 December 2026): `homeInitialJs` 208,339,
 Unhurried camera moves, thicker string (4 December 2026, JS raised to
 208,700 and 214,350 at my word): `homeInitialJs` 208,560, `totalJs`
 214,195, `totalCss` 17,488.
+The Projects collection (8 December 2026, the universe's CSS raised to
+5,100 at my word): `universeCss` 5,084, `universeJs` 1,232,089.
 
 ### Standing rules
 
@@ -482,6 +484,17 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
 - All geometry and textures procedural; nothing from igloo.inc or its
   clones. Words only from `portfolio.ts`; without scripts or WebGL the same
   words read as a plain document.
+- Projects opens into a collection (8 December 2026, "Implement a Spatial
+  Project Discovery System"): the archive is a gateway; its six projects
+  leave it as objects of their own (`engine/specimens/`, one class each, real
+  screenshots on their screens), hung in an art-directed constellation
+  (`engine/collections.ts`, wide and tall layouts) on short star trails; one
+  chosen, the camera frames it beside an editorial page (`ProjectViews.tsx`:
+  crumbs, title, summary on a gold rule, properties in hairline rows,
+  screenshots with a lightbox, what it does, my part). States in
+  `engine/Collection.ts`; addresses `/#projects` and `/#projects/<slug>` (the
+  slug in `portfolio.ts`), Back/Forward and Esc step through them. Research,
+  structure and shots: `docs/universe/discovery/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 
