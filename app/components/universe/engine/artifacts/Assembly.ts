@@ -5,7 +5,7 @@
 // machine learning internship); an articulated arm on a turned base (the
 // robotics team); strata of frosted glass between titanium plates (the
 // degree, term on term). One family of materials: graphite, satin
-// titanium, smoked and frosted glass, one champagne collar.
+// titanium, smoked and frosted glass, one anodised cyan collar.
 //
 // Idle: the spine turns slowly; the arm works; cells flicker; the layers
 // breathe. Hover: the modules ease out along their rails. Reveal: the
@@ -13,9 +13,11 @@
 // slide out, each one now selectable on its own; the picked one comes
 // forward and the others step back.
 
-import { BoxGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import { BoxGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, PointLight, Vector3 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, champagne, coreMaterial, fluted, graphite, iceMaterial, machinedRing, rng, smokeGlass, titanium, turned } from "../kit";
+import { anodized, block, coreMaterial, scatterFrom, fluted, graphite, machinedRing, pigmentGlass, rng, smokeGlass, titanium, turned } from "../kit";
+import { swatch } from "../colour";
+import { IDENTITY } from "../palette";
 
 type Module = {
   g: Group; // placed on the spine
@@ -35,6 +37,9 @@ export class Assembly extends Artifact {
   private modules: Module[] = [];
   private cells: InstancedMesh;
   private cellMat: MeshStandardMaterial;
+  private cellLight!: PointLight;
+  private columnLight: PointLight;
+  private scatter: ReturnType<typeof scatterFrom>;
   private cellPhase: number[] = [];
   private arm: { shoulder: Group; elbow: Group; wrist: Group };
   private layers: Mesh[] = [];
@@ -47,6 +52,12 @@ export class Assembly extends Artifact {
     this.labelAnchor.set(0, 1.55, 0);
     const r = rng(303);
     const dark = graphite();
+    // Chromatic Universe: plasma cyan. The sleeve is cyan glass lit from
+    // inside the column, the compute cells cyan and casting real light on
+    // their module, a cyan collar and joint; the degree's strata are the
+    // one ultraviolet part (education's colour), the rest neutral metal
+    const cyan = swatch(IDENTITY.background.dominant);
+    const violet = swatch(IDENTITY.background.secondary);
 
     // --- the column: a fluted graphite spindle inside a sleeve of smoked
     // glass, between two turned titanium caps; a collar at each module
@@ -54,7 +65,12 @@ export class Assembly extends Artifact {
     const tiDark = titanium("#7d8188", 0.42);
     const core = new Mesh(fluted(0.07, 2.3, 18, 0.16), dark);
     this.pivot.add(core);
-    const sleeve = new Mesh(new CylinderGeometry(0.105, 0.105, 2.18, 48, 1, true), smokeGlass());
+    const sleeveMat = pigmentGlass({ tone: cyan, rough: 0.12, thickness: 0.08, density: 0.12, glow: 0.04 });
+    const sleeve = new Mesh(new CylinderGeometry(0.105, 0.105, 2.18, 48, 1, true), sleeveMat);
+    this.scatter = scatterFrom(sleeveMat, cyan.clone().lerp(new Color(1, 1, 1), 0.2), 0.22, 2.5);
+    this.columnLight = new PointLight(cyan.clone().lerp(new Color(1, 1, 1), 0.4), 0.25, 1.4, 2);
+    this.columnLight.position.set(0, 0, 0.16);
+    this.pivot.add(this.columnLight);
     this.pivot.add(sleeve);
     this.hit.push(core, sleeve);
     // the caps: a chamfered foot and crown, turned
@@ -80,8 +96,8 @@ export class Assembly extends Artifact {
       face.position.y = s * 1.27;
       this.pivot.add(face);
     }
-    // a single champagne collar: the column's maker's mark
-    const mark = new Mesh(machinedRing(0.118, 0.016, 0.03, 0.005, 96), champagne());
+    // a single anodised collar: the column's maker's mark
+    const mark = new Mesh(machinedRing(0.118, 0.016, 0.03, 0.005, 96), anodized(cyan, 0.26, 0.6));
     mark.rotation.x = Math.PI / 2;
     mark.position.y = -0.96;
     this.pivot.add(mark);
@@ -112,7 +128,10 @@ export class Assembly extends Artifact {
       body.position.z = 0.64;
       m.slide.add(body);
       const cols = 5, rows = 3;
-      this.cellMat = coreMaterial("#d6e4ff", 0);
+      this.cellMat = coreMaterial(swatch(IDENTITY.background.core), 0);
+      this.cellLight = new PointLight(cyan.clone().lerp(new Color(1, 1, 1), 0.25), 0, 1.2, 2);
+      this.cellLight.position.set(0, 0, 0.92);
+      m.slide.add(this.cellLight);
       const cellGeo = new BoxGeometry(0.07, 0.05, 0.012);
       this.cells = new InstancedMesh(cellGeo, this.cellMat, cols * rows);
       const mat4 = new Matrix4();
@@ -156,7 +175,7 @@ export class Assembly extends Artifact {
       const elbow = new Group();
       elbow.position.y = 0.36;
       shoulder.add(elbow);
-      const joint = new Mesh(new CylinderGeometry(0.045, 0.045, 0.09, 32), ti);
+      const joint = new Mesh(new CylinderGeometry(0.045, 0.045, 0.09, 32), anodized(cyan, 0.3, 0.5));
       joint.rotation.x = Math.PI / 2;
       elbow.add(joint);
       const link2 = new Mesh(block(0.045, 0.26, 0.055, 0.018, 3), ti);
@@ -180,7 +199,8 @@ export class Assembly extends Artifact {
     // between titanium plates on four posts
     {
       const m = this.modules[2];
-      const glass = iceMaterial({ thickness: 0.05, rough: 0.45, frost: 0.2, tint: "#eef2f7" });
+      const glass = pigmentGlass({ tone: violet, rough: 0.38, thickness: 0.05, density: 0.06, frost: 0.15, glow: 0.22 });
+      glass.dispersion = 0;
       for (let i = 0; i < 5; i++) {
         const l = new Mesh(block(0.52, 0.03, 0.38, 0.012, 2), glass);
         l.position.set(0, -0.16 + i * 0.08, 0.62);
@@ -246,7 +266,11 @@ export class Assembly extends Artifact {
 
     // compute cells
     const lit = 0.25 + this.hover * 0.5 + rv * 0.8 + this.modules[0].pick * 1.6;
-    this.cellMat.emissiveIntensity = lit * (this.reduced ? 1 : 0.8 + 0.2 * Math.sin(t * 3.1));
+    this.cellMat.emissiveIntensity = (0.6 + lit) * (this.reduced ? 1 : 0.85 + 0.15 * Math.sin(t * 3.1));
+    this.cellLight.intensity = 0.08 + lit * 0.18;
+    this.columnLight.intensity = 0.25 + this.hover * 0.25 + rv * 0.3;
+    this.pivot.getWorldPosition(this.scatter.at.value);
+    this.scatter.power.value = 0.22 + this.hover * 0.2 + rv * 0.1;
 
     // the arm at work
     if (!this.reduced) {

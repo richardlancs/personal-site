@@ -1,6 +1,6 @@
-// 02, About: the folio. Three playing cards of clear glass, aces of three
+// 02, About: the folio. Three playing cards of electric-blue glass, aces of three
 // suits (spades, hearts, diamonds): a rosette and rims frosted into the
-// glass, rims inlaid in silver, the A and the pips in one metal: gold
+// glass, rims inlaid in silver, the A and the pips in one metal: violet
 // for the red suits, silver for the black.
 // They stand in a machined graphite clamp, one for each part of the about
 // page.
@@ -10,10 +10,19 @@
 // cards. Reveal: the stand turns to face the viewer and the cards fan
 // out wide around the clamp's pin; each card is selectable: the picked
 // one stands up and comes forward, the others fold back.
+//
+// Chromatic Universe (8 December 2026): the cards are blue glass standing
+// in a light channel cut into the clamp's jaw, lit through their bottom
+// edges as edge-lit glass is, so what is etched into them glows; the
+// light rises in the glass from the foot. Hover: the channel brightens.
 
-import { CanvasTexture, CylinderGeometry, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, PlaneGeometry, Shape, Texture, Vector3 } from "three";
+import { CanvasTexture, Color, CylinderGeometry, PointLight, MeshStandardMaterial, ExtrudeGeometry, Group, LinearSRGBColorSpace, Mesh, MeshPhysicalMaterial, Object3D, PlaneGeometry, Shape, Texture, Vector3 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, graphite, iceMaterial } from "../kit";
+import { block, brushedMetal, coreMaterial, graphite, pigmentGlass, scatterFrom } from "../kit";
+
+const _at = new Vector3();
+import { swatch } from "../colour";
+import { IDENTITY } from "../palette";
 
 type Slide = { hinge: Group; mesh: Mesh; pick: number; hover: number; glass: MeshPhysicalMaterial; metals: MeshPhysicalMaterial[] };
 type Suit = "spade" | "heart" | "diamond";
@@ -22,8 +31,7 @@ type Suit = "spade" | "heart" | "diamond";
 const W = 0.74;
 const H = 1.04;
 const SUITS: Suit[] = ["spade", "heart", "diamond"];
-const SILVER = "#dfe3e8";
-const GOLD = "#e0b557";
+const SILVER = "#e2e3e6";
 
 // A card: a thin plate with a card's round corners and softened edges,
 // its faces mapped edge to edge so the face's drawing fills it
@@ -88,7 +96,7 @@ function pip(g: CanvasRenderingContext2D, suit: Suit, x: number, y: number, s: n
 // The face, drawn as three masks from one plan: the etching frosted into
 // the glass (a rosette of fine rings round the centre), the rims (silver)
 // and the marks (the A in each corner and the suit's pips, in one metal:
-// gold on a red suit, silver on a black). White is where each one is.
+// anodised violet on a red suit, silver on a black). White is where each one is.
 type Layer = "etch" | "rims" | "marks";
 function face(suit: Suit) {
   const w = 512;
@@ -109,7 +117,7 @@ function face(suit: Suit) {
         g.arc(w / 2 + Math.cos(a) * 62, h / 2 + Math.sin(a) * 62, 118, 0, Math.PI * 2);
         g.stroke();
       }
-      // the centre stays clear, so the gold pip sits on clean glass
+      // the centre stays clear, so the pip sits on clean glass
       g.fillStyle = "#262626";
       g.beginPath();
       g.arc(w / 2, h / 2, 124, 0, Math.PI * 2);
@@ -149,12 +157,17 @@ function face(suit: Suit) {
   return { etch: draw("etch"), rims: draw("rims"), marks: draw("marks") };
 }
 
-// Polished metal laid on the glass, cut to a mask
-function inlay(mask: CanvasTexture, tone: string) {
+// Polished metal laid on the glass, cut to a mask; `film` gives it an
+// anodised layer (the red suits' violet)
+function inlay(mask: CanvasTexture, tone: string | Color, film = 0) {
   return new MeshPhysicalMaterial({
     color: tone,
     metalness: 1,
     roughness: 0.24,
+    iridescence: film,
+    iridescenceIOR: 1.9,
+    iridescenceThicknessMinimum: 280,
+    iridescenceThicknessMaximum: 480,
     alphaMap: mask,
     alphaTest: 0.5,
     clearcoat: 0.4,
@@ -173,10 +186,17 @@ export class Folio extends Artifact {
   private open = 0;
   private picked: number | null = null;
   private hovered: number | null = null;
+  private channel: MeshStandardMaterial;
+  private slot!: Mesh;
+  private edgeLight: PointLight;
+  private scatters: ReturnType<typeof scatterFrom>[] = [];
 
   constructor(position: Vector3, headings: string[]) {
     super("about", position, { bob: 0.08, bobHz: 0.085, yaw: 0, tilt: 0.04, tiltHz: 0.05, phase: 0.9 });
     this.labelAnchor.set(0, 1.0, 0);
+    const blue = swatch(IDENTITY.about.dominant);
+    const violet = swatch(IDENTITY.about.secondary).lerp(new Color(1, 1, 1), 0.15);
+    const core = swatch(IDENTITY.about.core);
     this.pivot.add(this.stand);
     this.stand.position.y = -0.1;
 
@@ -194,18 +214,33 @@ export class Folio extends Artifact {
     pin.position.y = -0.4;
     this.stand.add(pin);
     this.hit.push(clamp, jaw);
+    // a light channel in the jaw: the cards stand in it and are lit
+    // through their edges, as edge-lit glass is, so what is etched into
+    // them glows blue; and it lights the clamp around it
+    this.channel = coreMaterial(core, 1.2);
+    const slot = new Mesh(block(0.46, 0.012, 0.05, 0.004, 1), this.channel);
+    slot.position.y = -0.393;
+    this.stand.add(slot);
+    this.slot = slot;
+    this.edgeLight = new PointLight(blue.clone().lerp(new Color(1, 1, 1), 0.2), 0.35, 1.6, 2);
+    this.edgeLight.position.set(0, -0.3, 0.12);
+    this.stand.add(this.edgeLight);
 
     SUITS.forEach((suit) => {
       const { etch, rims, marks } = face(suit);
-      // the card: clear glass, the rosette and rims frosted into it
-      const base = iceMaterial({ thickness: 0.06, rough: 0.7, frost: 0.05, tint: "#f1f5fa" });
-      const glass = base.clone();
-      base.dispose();
+      // the card: electric-blue glass, deep in its body and pale at its
+      // polished edges, the rosette and rims frosted into it
+      const glass = pigmentGlass({ tone: blue, rough: 0.5, thickness: 0.08, density: 0.05, frost: 0.04, glow: 0, body: 0.15 });
       glass.roughnessMap = etch;
       glass.bumpMap = etch;
       glass.bumpScale = 0.6;
-      // the etching is what lights when hovered
-      glass.emissive.set("#cfdcff");
+      glass.attenuationDistance = 0.05;
+      glass.dispersion = 0;
+      // lit through the edge it stands on: the light the channel sends up
+      // into the glass, brightest at its foot (kit.ts: scatterFrom)
+      this.scatters.push(scatterFrom(glass, blue.clone().lerp(new Color(1, 1, 1), 0.15), 0.12, 7));
+      // the etching is what lights when hovered, from inside the glass
+      glass.emissive.copy(core);
       glass.emissiveMap = etch;
       glass.emissiveIntensity = 0;
       const hinge = new Group();
@@ -213,8 +248,7 @@ export class Folio extends Artifact {
       const mesh = new Mesh(cardGeometry(), glass);
       mesh.position.y = H / 2 + 0.02;
       // the inlays, just proud of the face
-      const tone = suit === "spade" ? SILVER : GOLD;
-      const metals = [inlay(rims, SILVER), inlay(marks, tone)];
+      const metals = [inlay(rims, SILVER), suit === "spade" ? inlay(marks, SILVER) : inlay(marks, violet, 0.8)];
       for (const m of metals) {
         const plate = new Mesh(new PlaneGeometry(W, H), m);
         plate.position.z = 0.0125;
@@ -274,8 +308,17 @@ export class Folio extends Artifact {
       const glow = Math.max(s.hover, this.hover * (1 - rv) * 0.6);
       const lit = (0.06 + rv * (0.08 + s.pick * 0.16)) * (others ? 0.5 : 1) + glow * 0.9;
       for (const m of s.metals) m.emissiveIntensity = lit;
-      s.glass.emissiveIntensity = glow * 0.22;
+      // the etching glows a little always (lit through the edge), more
+      // under the pointer and when the hand is open
+      s.glass.emissiveIntensity = (0.1 + glow * 0.55 + rv * 0.12 + s.pick * 0.25) * (others ? 0.6 : 1);
     });
+    this.channel.emissiveIntensity = 1.2 + this.hover * 1.2 + rv * 0.8;
+    this.edgeLight.intensity = 0.35 + this.hover * 0.35 + rv * 0.4;
+    this.slot.getWorldPosition(_at);
+    for (const sc of this.scatters) {
+      sc.at.value.copy(_at);
+      sc.power.value = 0.12 + this.hover * 0.2 + rv * 0.08;
+    }
   }
 
   dispose() {

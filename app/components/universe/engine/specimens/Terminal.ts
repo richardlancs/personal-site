@@ -34,14 +34,14 @@ export class Terminal extends Specimen {
 
   constructor(slug: string, media: SpecimenMedia[]) {
     super(slug, { bob: 0.05, bobHz: 0.09, yaw: 0.05, tilt: 0.03, tiltHz: 0.05, phase: 0.6 }, media);
-    const m = mats();
+    const m = mats(slug);
     this.labelAnchor.set(0, -0.6, 0);
 
-    // the plinth: a long low block with a chamfered top, and a champagne
+    // the plinth: a long low block with a chamfered top, and an orange
     // inlay along its front edge
     const plinth = new Mesh(block(1.3, 0.12, 0.46, 0.03, 3), m.graphite);
     plinth.position.y = -0.48;
-    const inlay = new Mesh(block(1.18, 0.012, 0.012, 0.004, 2), m.champagne);
+    const inlay = new Mesh(block(1.18, 0.012, 0.012, 0.004, 2), m.accent);
     inlay.position.set(0, -0.45, 0.232);
     this.pivot.add(plinth, inlay);
     this.hit.push(plinth);

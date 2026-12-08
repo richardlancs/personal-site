@@ -7,6 +7,7 @@
 import {
   Color,
   DirectionalLight,
+  type Material,
   Euler,
   FogExp2,
   HemisphereLight,
@@ -34,6 +35,8 @@ import { StarTrail } from "./StarTrails";
 import { StateMachine } from "./StateMachine";
 import type { Store } from "./store";
 import { studioScene } from "./kit";
+import { detectWide, setGamut, setOutput, swatch } from "./colour";
+import { IDENTITY, PROJECT_SIGNAL } from "./palette";
 import { Backdrop } from "./Backdrop";
 import { Collection } from "./Collection";
 import { PROJECTS } from "./collections";
@@ -70,6 +73,8 @@ const _f = new Vector3();
 const _e = new Euler();
 const _up5 = new Vector3(0, 5, 0);
 const _up3 = new Vector3(0, 3, 0);
+const _white = new Color(1, 1, 1);
+const smoothstep01 = (x: number) => x * x * (3 - 2 * x);
 
 // how long the camera rests at a stop before a further push carries on
 const DWELL = 0.6;
@@ -83,7 +88,13 @@ export class World {
   readonly post: PostFX;
   readonly sm: StateMachine;
   private stars: Starfield;
-  private backdrop = new Backdrop();
+  private backdrop: Backdrop;
+  // each stop's colours in the working space, in the stops' order
+  private tones: { dominant: Color; secondary: Color }[];
+  // every material with an artifact's own studio in its reflections:
+  // their studios turn with the camera (envMapRotation), as the one
+  // scene environment did
+  private envMats: Material[] = [];
   // 0 in the world, 1 while an artifact holds the stage: the trails, the
   // stars and the backdrop recede
   private hush = 0;
@@ -105,12 +116,20 @@ export class World {
 
   constructor(private o: WorldOptions) {
     this.reduced = o.reduced;
+    // the colour pipeline first: every colour made from here on is read
+    // into its working space (colour.ts)
+    setGamut(detectWide());
+    this.tones = STOPS.map((st) => ({ dominant: swatch(IDENTITY[st.id].dominant), secondary: swatch(IDENTITY[st.id].secondary) }));
+    this.backdrop = new Backdrop(this.tones.map((t) => t.dominant));
     const mobile = matchMedia("(pointer: coarse)").matches || innerWidth < 760;
     this.renderer = new WebGLRenderer({ canvas: o.canvas, antialias: false, powerPreference: "high-performance", alpha: false });
-    // Khronos PBR Neutral: keeps the gold gold and the glass's mid-tones
-    // (ACES darkened them and pushed the gold toward orange)
+    // Khronos PBR Neutral: of ACES, AgX and Neutral, the one that keeps
+    // saturated colour its own hue into the highlights, and the only one
+    // that holds on a Display P3 working space (colour.ts; the lab's
+    // comparison is in docs/universe/chromatic/)
     this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
+    setOutput(this.renderer);
     this.quality = mobile ? 1 : 3;
     this.lockQuality = o.debug && location.search.includes("q=");
     if (this.lockQuality) this.quality = Number(new URLSearchParams(location.search).get("q")) || 0;
@@ -118,16 +137,24 @@ export class World {
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight, false);
 
-    // reflections: a studio, prefiltered once
+    // reflections: a neutral studio for anything without its own, and a
+    // version of it for each artifact, its rims and kicker in its colours
+    // (kit.ts), each prefiltered once
     const pmrem = new PMREMGenerator(this.renderer);
-    const studio = studioScene();
-    this.scene.environment = pmrem.fromScene(studio, 0.03).texture;
+    const bake = (tint?: { rim: Color; kick: Color }) => {
+      const studio = studioScene(tint);
+      const tex = pmrem.fromScene(studio, 0.03).texture;
+      studio.traverse((x) => (x as Object3D & { geometry?: { dispose(): void } }).geometry?.dispose());
+      return tex;
+    };
+    this.scene.environment = bake();
     this.scene.environmentIntensity = 1.25;
-    studio.traverse((x) => (x as Object3D & { geometry?: { dispose(): void } }).geometry?.dispose());
+    const studios = this.tones.map((t) => bake({ rim: t.secondary, kick: t.dominant.clone().multiplyScalar(0.9) }));
     pmrem.dispose();
-    this.scene.background = new Color("#020203");
-    // far things fall into the dark
-    this.scene.fog = new FogExp2("#020203", 0.018);
+    // space is black: #000000 on the screen wherever nothing is lit
+    this.scene.background = new Color(0, 0, 0);
+    // far things fall into the dark, not into a grey
+    this.scene.fog = new FogExp2(new Color(0, 0, 0), 0.018);
 
     // the far veil of dust the glass refracts and the silhouettes stand on
     this.scene.add(this.backdrop.mesh);
@@ -139,9 +166,13 @@ export class World {
     // camera too; these give the shading its direction: a warm key above
     // and left of the lens, a cool rim from behind the subject, and a
     // faint fill from below so no face drops to black
-    const key = new DirectionalLight("#fff3e4", 1.5);
-    const rim = new DirectionalLight("#bcd0ff", 2.2);
-    const fill = new HemisphereLight("#3a4458", "#0b0c10", 0.55);
+    // Chromatic Universe: the key stays neutral so every face shows its
+    // true colour, the fill drops (strong ambient light turns everything
+    // one hue and lifts the shadows), and the rim takes each stop's
+    // secondary colour, blending from one to the next as you travel
+    const key = new DirectionalLight("#fff8f0", 1.6);
+    const rim = new DirectionalLight("#ffffff", 2.4);
+    const fill = new HemisphereLight("#8a8f99", "#000000", 0.16);
     this.scene.add(key, rim, fill, key.target, rim.target);
     this.lights = { key, rim, fill };
 
@@ -168,10 +199,12 @@ export class World {
       a.reduced = this.reduced;
       this.artifacts.push(a);
       this.scene.add(a.root);
+      this.useStudio(a.root, studios[stopIndex(s.id)]);
     }
 
+    const toneOf = (id: string | null) => this.tones[Math.max(0, stopIndex(id as ArtifactId))].dominant;
     TRAILS.forEach((t, i) => {
-      const trail = new StarTrail(t, 300 + i * 17, mobile ? 0.55 : 1, pr);
+      const trail = new StarTrail(t, 300 + i * 17, mobile ? 0.55 : 1, pr, { from: toneOf(t.from), to: toneOf(t.to ?? t.from) });
       trail.setPixelRatio(pr, innerHeight);
       this.trails.push(trail);
       this.scene.add(trail.points);
@@ -190,7 +223,9 @@ export class World {
       },
       pr,
       mobile ? 0.55 : 1,
+      { parent: toneOf(PROJECTS.parent), items: PROJECTS.items.map((it) => swatch(PROJECT_SIGNAL[it.slug] ?? IDENTITY.projects.core)) },
     );
+    for (const sp of this.collection.specimens) this.useStudio(sp.root, studios[stopIndex(PROJECTS.parent)]);
     this.collection.reduced = this.reduced;
     this.collection.setLayout(this.isTall());
 
@@ -275,6 +310,19 @@ export class World {
         }, 5000);
       });
     }
+  }
+
+  // Give everything under root this studio in its reflections
+  private useStudio(root: Object3D, env: import("three").Texture) {
+    root.traverse((o) => {
+      const m = (o as Object3D & { material?: Material | Material[] }).material;
+      for (const x of Array.isArray(m) ? m : m ? [m] : []) {
+        const mat = x as Material & { envMap?: unknown; isMeshStandardMaterial?: boolean };
+        if (!mat.isMeshStandardMaterial || this.envMats.includes(x)) continue;
+        mat.envMap = env;
+        this.envMats.push(x);
+      }
+    });
   }
 
   private pixelRatio() {
@@ -775,6 +823,7 @@ export class World {
     const cam = this.director.camera;
     _e.setFromQuaternion(cam.quaternion, "YXZ");
     this.scene.environmentRotation.set(0, _e.y, 0);
+    for (const m of this.envMats) (m as Material & { envMapRotation: Euler }).envMapRotation.set(0, _e.y, 0);
     const look = this.director.lookPoint;
     _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
     _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
@@ -783,6 +832,16 @@ export class World {
     key.position.copy(look).addScaledVector(_r, -5).addScaledVector(_f, -6).add(_up5);
     rim.target.position.copy(look);
     rim.position.copy(look).addScaledVector(_r, 3).addScaledVector(_f, 8).add(_up3);
+    // the rim in the colours of where you are: between two stops, a blend
+    // of the two, so the next one's colour enters as you travel; brighter
+    // while an artifact is open, as a product shot brings up its rim
+    const n = STOPS.length;
+    const p = this.director.progress;
+    const i0 = ((Math.floor(p) % n) + n) % n;
+    const f = smoothstep01(p - Math.floor(p));
+    rim.color.copy(this.tones[i0].secondary).lerp(this.tones[(i0 + 1) % n].secondary, f).lerp(_white, 0.6);
+    const open = this.selected ? this.selected.focus : 0;
+    rim.intensity = 2.4 + 1.4 * open;
     // the world recedes while an artifact is open
     const k = this.reduced ? 60 : 2.2;
     this.hush += ((this.selected ? 1 : 0) - this.hush) * (1 - Math.exp(-k * dt));

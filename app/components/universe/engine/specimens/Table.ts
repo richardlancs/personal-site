@@ -89,7 +89,7 @@ function backTexture() {
   const g = c.getContext("2d")!;
   g.fillStyle = "#23272e";
   g.fillRect(0, 0, 64, 90);
-  g.strokeStyle = "#cdb27a";
+  g.strokeStyle = "#ff7a4a";
   g.lineWidth = 2;
   g.strokeRect(6, 6, 52, 78);
   g.strokeStyle = "rgba(205,178,122,0.35)";
@@ -116,7 +116,7 @@ export class Table extends Specimen {
 
   constructor(slug: string) {
     super(slug, { bob: 0.05, bobHz: 0.07, yaw: 0.06, tilt: 0.025, tiltHz: 0.05, phase: 1.3 });
-    const m = mats();
+    const m = mats(slug);
     this.labelAnchor.set(0, -0.62, 0);
 
     // the felt, and the rail round it
@@ -131,10 +131,10 @@ export class Table extends Specimen {
     rail.rotateX(-Math.PI / 2);
     const railMesh = new Mesh(rail, m.graphite);
     railMesh.position.y = -0.03;
-    // a champagne line inside the rail: the one warm metal
+    // an anodised orange line inside the rail: the family metal
     const lineRing = stadium(TL - 0.1, TD - 0.1);
     lineRing.holes.push(new Path(stadium(TL - 0.12, TD - 0.12).getPoints(48)));
-    const line = new Mesh(new ExtrudeGeometry(lineRing, { depth: 0.002, bevelEnabled: false, curveSegments: 48 }), m.champagne);
+    const line = new Mesh(new ExtrudeGeometry(lineRing, { depth: 0.002, bevelEnabled: false, curveSegments: 48 }), m.accent);
     line.rotation.x = -Math.PI / 2;
     line.position.y = 0.002;
     this.top.add(feltMesh, railMesh, line);
@@ -195,7 +195,7 @@ export class Table extends Specimen {
       _p.set(x, 0.006 + (i < 8 ? i : i - 8) * 0.013, 0.16);
       this.chips.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.set(1, 1, 1)));
     }
-    const chips2 = new InstancedMesh(chip, m.champagne, 5);
+    const chips2 = new InstancedMesh(chip, m.accent, 5);
     for (let i = 0; i < 5; i++) chips2.setMatrixAt(i, _m.compose(_p.set(-0.46, 0.006 + i * 0.013, -0.14), _q.identity(), _s));
     this.top.add(this.chips, chips2);
     this.pivot.add(this.top);

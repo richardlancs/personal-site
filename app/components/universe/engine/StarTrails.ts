@@ -8,9 +8,17 @@
 // The mix is deliberately uneven: a tight bright core, a wider dim halo,
 // and a few drifters far out; spacing clumps and thins along the way;
 // sizes follow a power law (many dust motes, few bright stars).
+//
+// Colour (8 December 2026): most particles are white or barely tinted;
+// about one in six is a "chromatic" star in the colours of the two
+// artifacts the stream joins, its colour moving from the one it leaves to
+// the one it reaches along the way. Those brighten as the stream becomes
+// the active one, so the relationship shows without any line turning
+// into a coloured cable.
 
 import {
   AdditiveBlending,
+  Color,
   BufferGeometry,
   CatmullRomCurve3,
   DataTexture,
@@ -34,7 +42,7 @@ export class StarTrail {
   active = 0;
   activeTarget = 0;
 
-  constructor(trail: Trail, seed: number, density: number, pixelRatio: number) {
+  constructor(trail: Trail, seed: number, density: number, pixelRatio: number, tones: { from: Color; to: Color }) {
     this.trail = trail;
     const curve = new CatmullRomCurve3(trail.points, false, "centripetal");
     const len = curve.getLength();
@@ -61,6 +69,7 @@ export class StarTrail {
     const bright = new Float32Array(count);
     const speed = new Float32Array(count);
     const tone = new Float32Array(count);
+    const chroma = new Float32Array(count);
     // clumping along the path: a few random sines summed
     const w1 = 3 + r() * 4, w2 = 9 + r() * 7, p1 = r() * 6, p2 = r() * 6;
     for (let i = 0; i < count; i++) {
@@ -77,9 +86,10 @@ export class StarTrail {
       off[i * 2 + 1] = gauss(r) * spread;
       size[i] = 0.012 + Math.pow(r(), 6) * 0.075 + (kind < 0.55 ? 0.004 : 0);
       bright[i] = (kind < 0.55 ? 0.7 : 0.35) * (0.4 + 0.6 * r());
-      // colour temperature: most blue-white, a few warm, the warm ones
-      // gathered in the core so the stream has a faint champagne thread
-      tone[i] = kind < 0.55 ? (r() < 0.22 ? 0.75 + r() * 0.25 : r() * 0.6) : r() * 0.5;
+      // colour temperature, from a cool white to a warm one
+      tone[i] = r();
+      // chromatic stars, mostly in the core, a few bright ones out in the halo
+      chroma[i] = kind < 0.55 ? (r() < 0.2 ? 0.7 + r() * 0.3 : r() * 0.18) : r() < 0.08 ? 0.8 : r() * 0.12;
       speed[i] = (0.004 + r() * 0.01) * (6 / Math.max(6, len)) * (kind > 0.93 ? 0.4 : 1);
     }
     const g = new BufferGeometry();
@@ -91,6 +101,7 @@ export class StarTrail {
     g.setAttribute("aBright", new Float32BufferAttribute(bright, 1));
     g.setAttribute("aSpeed", new Float32BufferAttribute(speed, 1));
     g.setAttribute("aTone", new Float32BufferAttribute(tone, 1));
+    g.setAttribute("aChroma", new Float32BufferAttribute(chroma, 1));
 
     this.mat = new ShaderMaterial({
       uniforms: {
@@ -101,12 +112,15 @@ export class StarTrail {
         uActive: { value: 0 },
         uOpen: { value: trail.to ? 0 : 1 }, // strays fade out at their far end
         uLevel: { value: 1 },
+        uFrom: { value: tones.from.clone() },
+        uTo: { value: tones.to.clone() },
       },
       vertexShader: /* glsl */ `
         precision highp float;
-        attribute float aT; attribute vec2 aOff; attribute float aSize; attribute float aBright; attribute float aSpeed; attribute float aTone;
+        attribute float aT; attribute vec2 aOff; attribute float aSize; attribute float aBright; attribute float aSpeed; attribute float aTone; attribute float aChroma;
+        uniform vec3 uFrom; uniform vec3 uTo;
         uniform sampler2D uCurve; uniform float uTime; uniform float uPixel; uniform float uScale; uniform float uActive; uniform float uOpen;
-        varying float vAlpha; varying float vSharp; varying float vTone;
+        varying float vAlpha; varying float vSharp; varying vec3 vTint;
         vec3 row(int r, float u) {
           float x = u * ${SAMPLES - 1}.0;
           int i0 = int(floor(x));
@@ -137,20 +151,26 @@ export class StarTrail {
           float gone = smoothstep(0.02, 0.09, u) * mix(smoothstep(0.98, 0.91, u), 1.0, uOpen);
           vAlpha = aBright * near * far * tail * gone * (0.55 + 0.6 * uActive) * mix(0.5, 1.0, ends);
           vSharp = clamp(gl_PointSize / (3.0 * uPixel), 0.0, 1.0);
-          vTone = aTone;
+          // white with the barest temperature, or the stream's colour
+          vec3 white = mix(vec3(0.86, 0.9, 1.0), vec3(1.0, 0.95, 0.9), aTone);
+          vec3 hue = mix(uFrom, uTo, smoothstep(0.12, 0.88, u));
+          float c = smoothstep(0.5, 0.9, aChroma);
+          float lit = c * (0.55 + 0.45 * uActive);
+          vTint = mix(white, hue * 1.6, lit) + white * 0.06 * aChroma;
+          vAlpha *= 1.0 + c * (0.35 + 0.9 * uActive);
         }`,
       fragmentShader: /* glsl */ `
         uniform float uLevel;
-        varying float vAlpha; varying float vSharp; varying float vTone;
+        varying float vAlpha; varying float vSharp; varying vec3 vTint;
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0;
           float d = dot(p, p);
           if (d > 1.0) discard;
           float core = exp(-d * mix(4.0, 14.0, vSharp));
           float halo = exp(-d * 3.0) * 0.18;
-          vec3 tint = vTone < 0.6 ? mix(vec3(0.74, 0.83, 1.0), vec3(0.95, 0.97, 1.0), vTone / 0.6) : mix(vec3(1.0, 0.95, 0.88), vec3(1.0, 0.86, 0.66), (vTone - 0.6) / 0.4);
-          vec3 c = mix(tint, vec3(1.0), core * 0.5);
-          gl_FragColor = vec4(min(c * (core + halo) * vAlpha * uLevel, vec3(1.2)), 1.0);
+          // the colour lives in the halo; the very centre of a bright star burns toward white
+          vec3 c = mix(vTint, vec3(max(vTint.r, max(vTint.g, vTint.b))), core * core * 0.35);
+          gl_FragColor = vec4(min(c * (core + halo) * vAlpha * uLevel, vec3(2.0)), 1.0);
         }`,
       transparent: true,
       depthWrite: false,

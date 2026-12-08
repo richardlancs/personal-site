@@ -4,7 +4,12 @@
 // the same on every visit.
 
 import {
+  AddEquation,
   BackSide,
+  CustomBlending,
+  MaxEquation,
+  OneFactor,
+  ZeroFactor,
   BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
@@ -224,11 +229,11 @@ export function iceMaterial(opts: { tint?: string; thickness?: number; rough?: n
     emissiveMap: frostTexture(),
     emissiveIntensity: opts.scatter ?? 0.07,
   });
-  return m;
+  return keepsGlow(m);
 }
 
 export function smokeGlass() {
-  return new MeshPhysicalMaterial({
+  return keepsGlow(new MeshPhysicalMaterial({
     color: new Color("#c7ccd3"),
     roughness: 0.14,
     roughnessMap: frostTexture(),
@@ -240,7 +245,7 @@ export function smokeGlass() {
     clearcoat: 0.6,
     clearcoatRoughness: 0.18,
     envMapIntensity: 1.2,
-  });
+  }));
 }
 
 export function brushedMetal(tone = "#c9cdd3", rough = 0.3) {
@@ -257,8 +262,8 @@ export function brushedMetal(tone = "#c9cdd3", rough = 0.3) {
 
 // Satin titanium: the family's structural metal. Bead-blasted rather
 // than polished, so it takes the soft boxes as broad sheens instead of
-// pin-point fireflies; a faint warmth so it sits with the champagne
-export function titanium(tone = "#b3b5b8", rough = 0.36) {
+// pin-point fireflies; a true neutral, so the colours are the artifacts'
+export function titanium(tone = "#b1b2b4", rough = 0.36) {
   return new MeshPhysicalMaterial({
     color: new Color(tone),
     metalness: 1,
@@ -268,17 +273,149 @@ export function titanium(tone = "#b3b5b8", rough = 0.36) {
   });
 }
 
-// Champagne gold: the one warm metal, used sparingly (a seal, an inlay,
-// a single collar per artifact)
-export function champagne() {
+// Anodised metal: colour grown into the metal as an oxide film, so it
+// is the film's interference (iridescence) that colours the reflection,
+// over a tinted base: deep and rich face-on, lighter and shifting toward
+// the edges, never a flat painted plastic. Bead-blasted grain keeps the
+// highlights broad
+export function anodized(tone: Color, rough = 0.32, film = 0.55) {
   return new MeshPhysicalMaterial({
-    color: new Color("#d8bf8a"),
+    color: tone.clone().lerp(new Color(1, 1, 1), 0.08),
     metalness: 1,
-    roughness: 0.3,
-    roughnessMap: brushTexture(),
-    clearcoat: 0.3,
-    clearcoatRoughness: 0.2,
-    envMapIntensity: 1.1,
+    roughness: rough,
+    roughnessMap: grainTexture(),
+    iridescence: film,
+    iridescenceIOR: 1.9,
+    iridescenceThicknessMinimum: 260,
+    iridescenceThicknessMaximum: 520,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 1.15,
+  });
+}
+
+// Pigmented glass or resin: clear at its surface, the colour in its
+// volume (attenuation), so thin edges are pale and thick bodies deep.
+// Against black space a transmitted colour has nothing to colour, so the
+// body also scatters a little of its own light (a cheap subsurface:
+// emission through the frost map), and the artifact's inner light does
+// the rest
+// `body`: how much of its colour is in the surface rather than the light
+// through it (0 clear glass, 0.3 a dense resin): over black space a
+// little body is what lets the key light show the colour on its faces
+export function pigmentGlass(opts: { tone: Color; density?: number; rough?: number; thickness?: number; frost?: number; glow?: number; ior?: number; body?: number }) {
+  const rough = opts.rough ?? 0.18;
+  return keepsGlow(new MeshPhysicalMaterial({
+    color: new Color(1, 1, 1).lerp(opts.tone, 0.85),
+    metalness: 0,
+    roughness: rough,
+    roughnessMap: frostTexture(),
+    bumpMap: frostTexture(),
+    bumpScale: 0.12,
+    transmission: (1 - (opts.frost ?? 0.06)) * (1 - (opts.body ?? 0.15)),
+    thickness: opts.thickness ?? 0.5,
+    ior: opts.ior ?? 1.5,
+    attenuationColor: opts.tone.clone(),
+    attenuationDistance: opts.density ?? 0.35,
+    specularIntensity: 1,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.05,
+    dispersion: rough < 0.3 ? 0.18 : 0,
+    envMapIntensity: 1.2,
+    emissive: opts.tone.clone(),
+    emissiveMap: frostTexture(),
+    emissiveIntensity: opts.glow ?? 0.12,
+  }));
+}
+
+// Dichroic glass: a thin-film coating on a coloured glass. The film
+// reflects one band of colour that moves with the angle (iridescence),
+// and the glass passes another: face-on the body is `face`, toward its
+// edges, where the light travels further and at a slant, it turns `edge`.
+// The angular shift is a few lines added to three's own transmission
+// (the attenuation colour mixed by the angle of view), so refraction,
+// thickness and roughness all still apply
+export function dichroicGlass(opts: { face: Color; edge: Color; absorb?: Color; rough?: number; thickness?: number; density?: number; film?: number; glow?: number }) {
+  const m = pigmentGlass({ tone: opts.face, rough: opts.rough ?? 0.08, thickness: opts.thickness ?? 0.6, density: opts.density ?? 0.4, glow: opts.glow ?? 0.1, body: 0.04 });
+  // optical glass: the colour is in the volume and the film, not the face
+  m.color.set(1, 1, 1).lerp(opts.face, 0.4);
+  // what the volume absorbs toward: a violet keeps some red in its depth
+  // only if its absorption does (deep violet glass otherwise goes blue)
+  if (opts.absorb) m.attenuationColor.copy(opts.absorb);
+  m.envMapIntensity = 2.2;
+  m.iridescence = opts.film ?? 1;
+  m.iridescenceIOR = 2.1;
+  m.iridescenceThicknessMinimum = 400;
+  m.iridescenceThicknessMaximum = 960;
+  // the body's own scatter even, not in frost patches (patches of film
+  // colour read as a printed camouflage, not as glass)
+  m.emissiveMap = null;
+  m.dispersion = 0.35;
+  const edge = { value: opts.edge.clone() };
+  m.userData.edge = edge;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uEdge = edge;
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uEdge;")
+      .replace(
+        "material.attenuationColor = attenuationColor;",
+        `float dichroFace = abs(dot(normalize(normal), normalize(vViewPosition)));
+        float dichroEdge = pow(1.0 - dichroFace, 1.6);
+        material.attenuationColor = mix(attenuationColor, uEdge, dichroEdge);`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, uEdge * length(totalEmissiveRadiance) * 0.8, pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.0));`,
+      );
+  };
+  m.customProgramCacheKey = () => "dichroic";
+  return m;
+}
+
+// Light scattered inside glass from a light within it: the glass nearest
+// the light glows softly in its colour, falling off with distance, as
+// frosted or tinted glass does round a lamp. A point light lights
+// surfaces but not the volume between, and an emissive mesh lights
+// nothing; this is the volume's share, a few lines in the glass's own
+// shader. The light's place is read each frame (`at` is world space)
+export function scatterFrom(m: MeshPhysicalMaterial, tone: Color, power: number, reach = 10) {
+  const u = { at: { value: new Vector3() }, tone: { value: tone.clone() }, power: { value: power }, reach: { value: reach } };
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.uniforms.uInAt = u.at;
+    sh.uniforms.uInTone = u.tone;
+    sh.uniforms.uInPower = u.power;
+    sh.uniforms.uInReach = u.reach;
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uInAt; uniform vec3 uInTone; uniform float uInPower; uniform float uInReach;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        float dIn = distance(vWorldPosition, uInAt);
+        totalEmissiveRadiance += uInTone * uInPower / (1.0 + dIn * dIn * uInReach);`,
+      );
+  };
+  const key = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => key + "+scatter";
+  return u;
+}
+
+// Glazed ceramic in a colour: a fired body, satin, the glaze a thin coat
+// that takes the light
+export function glaze(tone: Color, rough = 0.5) {
+  return new MeshPhysicalMaterial({
+    color: tone.clone(),
+    metalness: 0,
+    roughness: rough,
+    roughnessMap: grainTexture(),
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.12,
+    sheen: 0.25,
+    sheenRoughness: 0.6,
+    sheenColor: tone.clone().lerp(new Color(1, 1, 1), 0.5),
+    envMapIntensity: 0.9,
   });
 }
 
@@ -315,7 +452,7 @@ export function graphite() {
   return new MeshPhysicalMaterial({
     // anodised, not black: light enough that its bevels and grain show
     // under the soft boxes, with a thin lacquer that takes the top light
-    color: new Color("#4a4e55"),
+    color: new Color("#3d3f43"),
     metalness: 0.6,
     roughness: 0.46,
     roughnessMap: grainTexture(),
@@ -340,15 +477,48 @@ export function ceramic(tone = "#e4e2dd") {
   });
 }
 
-// Light: an HDR emissive the bloom picks out (values above 1)
-export function coreMaterial(tone = "#dfeaff", intensity = 4) {
-  return new MeshStandardMaterial({
-    color: new Color("#000000"),
-    emissive: new Color(tone),
-    emissiveIntensity: intensity,
-    roughness: 1,
-    metalness: 0,
-  });
+// Light: an HDR emissive, and one of the few things the bloom may touch
+export function coreMaterial(tone: string | Color = "#dfeaff", intensity = 4) {
+  return glowing(
+    new MeshStandardMaterial({
+      color: new Color("#000000"),
+      emissive: new Color(tone),
+      emissiveIntensity: intensity,
+      roughness: 1,
+      metalness: 0,
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- bloom
+
+// Selective bloom (PostFX.ts): the bloom reads a mark in the render's
+// alpha channel, so it only ever touches what is truly luminous (the
+// cores, the lights, the brighter stars) and never a metal's glint or a
+// lit face, however bright. A luminous material writes 2 into alpha
+// instead of 1; everything else writes 1. Additive particles add theirs.
+export function glowing<M extends MeshStandardMaterial>(m: M) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "#include <dithering_fragment>\n\tgl_FragColor.a = 2.0;");
+  };
+  m.customProgramCacheKey = () => "glowing";
+  return m;
+}
+
+// Glass in front of a light must not wipe the light's mark: its alpha
+// keeps the larger of its own 1 and what is behind it, while its colour
+// replaces as any opaque surface's does
+export function keepsGlow<M extends MeshStandardMaterial>(m: M) {
+  m.blending = CustomBlending;
+  m.blendSrc = OneFactor;
+  m.blendDst = ZeroFactor;
+  m.blendEquation = AddEquation;
+  m.blendEquationAlpha = MaxEquation;
+  m.blendSrcAlpha = OneFactor;
+  m.blendDstAlpha = OneFactor;
+  return m;
 }
 
 // --------------------------------------------------------------- geometry
@@ -440,7 +610,12 @@ function flat(g: BufferGeometry) {
 // lights: a large soft key above and to the left of the lens, a long top
 // light, two narrow rim strips behind the subject, a dim floor bounce and
 // a graded room (lighter overhead, darker below) instead of a black box
-export function studioScene() {
+// Each artifact is shot in its own version of the studio (World.ts): the
+// same soft boxes, but its rims tinted by its secondary colour and one
+// narrow kicker of its own colour low behind it, so its reflections carry
+// its identity at the edges while the key stays neutral and the faces
+// keep true colour
+export function studioScene(tint?: { rim: Color; kick: Color }) {
   const scene = new Scene();
   const room = new SphereGeometry(30, 48, 24);
   const pos = room.getAttribute("position");
@@ -448,30 +623,34 @@ export function studioScene() {
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i) / 30;
     // a soft grade: cool and dim overhead, near black underfoot
-    const v = 0.006 + 0.03 * Math.max(0, y) ** 1.5 + 0.008 * (1 - Math.abs(y));
-    col.set([v * 0.92, v * 0.96, v * 1.1], i * 3);
+    // nearly black: the reflections are the soft boxes, not a grey room
+    const v = 0.002 + 0.016 * Math.max(0, y) ** 1.5 + 0.003 * (1 - Math.abs(y));
+    col.set([v, v, v], i * 3);
   }
   room.setAttribute("color", new Float32BufferAttribute(col, 3));
   scene.add(new Mesh(room, new MeshBasicMaterial({ vertexColors: true, side: BackSide })));
   // a soft box: brightest in the middle, falling off to its edges, so
   // reflections show a soft-edged panel rather than a hard rectangle
   const soft = softboxTexture();
-  const panel = (w: number, h: number, intensity: number, tint: string, pos: [number, number, number]) => {
-    const c = new Color(tint).multiplyScalar(intensity);
+  const panel = (w: number, h: number, intensity: number, tone: string | Color, pos: [number, number, number]) => {
+    const c = new Color(tone).multiplyScalar(intensity);
     const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: c, map: soft, side: 2 }));
     m.position.set(...pos);
     m.lookAt(0, 0, 0);
     scene.add(m);
   };
   // key: large, soft, warm-neutral, upper left in front of the subject
-  panel(9, 7, 3.2, "#fff6ea", [-8, 6, 8]);
+  panel(9, 7, 3.2, "#fff9f2", [-8, 6, 8]);
   // fill: broad and faint, right of the lens
-  panel(10, 8, 0.45, "#dfe8ff", [10, 0, 7]);
+  panel(10, 8, 0.45, "#eef2f8", [10, 0, 7]);
   // top light: a long strip, for the line along every top edge
   panel(14, 2.4, 1.6, "#f2f5ff", [0, 13, 1]);
   // rims: two tall cool strips behind, left and right
-  panel(1.8, 14, 2.6, "#cfe0ff", [9, 1, -9]);
-  panel(1.4, 11, 2.0, "#d8e4ff", [-10, 0, -8]);
+  const rim = tint ? new Color(1, 1, 1).lerp(tint.rim, 0.55) : new Color("#e4ebf5");
+  panel(1.8, 14, 2.6, rim, [9, 1, -9]);
+  panel(1.4, 11, 2.0, new Color("#e8ecf2"), [-10, 0, -8]);
+  // the kicker: a narrow strip of the artifact's own colour, low behind
+  if (tint) panel(5, 1.1, 2.2, tint.kick, [-3, -7, -10]);
   // a faint floor bounce
   panel(16, 6, 0.25, "#ffffff", [0, -12, 3]);
   return scene;

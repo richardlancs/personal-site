@@ -8,22 +8,11 @@
 // while the projects themselves leave it as objects of their own
 // (Collection.ts).
 
-import {
-  CanvasTexture,
-  CylinderGeometry,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  Quaternion,
-  SRGBColorSpace,
-  Texture,
-  TextureLoader,
-  Vector3,
-  type WebGLRenderer,
-} from "three";
+import { CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, Quaternion, SRGBColorSpace, Texture, TextureLoader, Vector3, type WebGLRenderer } from "three";
 import { Artifact, damp } from "./Artifact";
-import { block, graphite, machinedRing, smokeGlass, titanium } from "../kit";
+import { anodized, block, coreMaterial, scatterFrom, graphite, machinedRing, pigmentGlass, titanium } from "../kit";
+import { swatch } from "../colour";
+import { IDENTITY } from "../palette";
 
 export type ArchiveCard = { title: string; cover: { src: string; width: number; height: number } | null };
 
@@ -98,6 +87,11 @@ export class Archive extends Artifact {
   private textures: Texture[] = [];
   private loaded = false;
 
+  private lamp: MeshStandardMaterial;
+  private light: PointLight;
+  private resin: MeshPhysicalMaterial;
+  private scatter: ReturnType<typeof scatterFrom>;
+
   constructor(position: Vector3, private readonly entries: ArchiveCard[]) {
     super("projects", position, { bob: 0.08, bobHz: 0.075, yaw: 0, tilt: 0.035, tiltHz: 0.045, phase: 3.3 });
     // its projects are pieces of their own now (the Projects collection),
@@ -106,23 +100,42 @@ export class Archive extends Artifact {
     this.labelAnchor.set(0, 1.05, 0);
     this.pivot.add(this.index);
 
+    // Chromatic Universe: solar-orange resin cards in graphite frames on
+    // a graphite axle, the vivid against the neutral; the discs' rings
+    // anodised orange; a light inside the axle's window lights the cards
+    // from the middle of the index, as a lamp in a card file would
+    const orange = swatch(IDENTITY.projects.dominant);
     const dark = graphite();
     const steel = titanium();
     const axle = new Mesh(new CylinderGeometry(0.05, 0.05, 1.5, 32), dark);
     this.index.add(axle);
     this.hit.push(axle);
+    // three lit grooves cut round the axle, the lamp seen through them
+    this.lamp = coreMaterial(swatch(IDENTITY.projects.core), 1.4);
+    for (const y of [-0.12, 0, 0.12]) {
+      const groove = new Mesh(new CylinderGeometry(0.0515, 0.0515, 0.014, 32, 1, true), this.lamp);
+      groove.position.y = y;
+      this.index.add(groove);
+    }
+    this.light = new PointLight(orange.clone().lerp(new Color(1, 1, 1), 0.35), 0.5, 2.2, 2);
+    this.index.add(this.light);
+    const rim = anodized(orange, 0.3, 0.2);
     for (const y of [-0.72, 0.72]) {
       const disc = new Mesh(new CylinderGeometry(0.2, 0.2, 0.05, 64), steel);
       disc.position.y = y;
-      const ring = new Mesh(machinedRing(0.24, 0.05, 0.06), dark);
+      const ring = new Mesh(machinedRing(0.24, 0.05, 0.06), rim);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = y;
       this.index.add(disc, ring);
       this.hit.push(disc);
     }
 
-    const glassMat = smokeGlass();
-    const frameMat = titanium("#8e9299", 0.4);
+    const glassMat = pigmentGlass({ tone: orange, rough: 0.3, thickness: 0.06, density: 0.06, frost: 0.08, glow: 0.1, body: 0.35 });
+    glassMat.dispersion = 0;
+    this.resin = glassMat;
+    // the lamp's light in the resin, brightest on the inner edges
+    this.scatter = scatterFrom(glassMat, orange.clone().lerp(new Color(1, 1, 1), 0.2), 0.3, 6);
+    const frameMat = graphite();
     entries.forEach((e, i) => {
       const g = new Group();
       const glass = new Mesh(block(CW, CH, 0.03, 0.025, 3), glassMat);
@@ -224,6 +237,11 @@ export class Archive extends Artifact {
       c.screenMat.color.setScalar(c.lit);
       c.caption.opacity = 0.55 + 0.25 * rv + c.hover * 0.2;
     });
+    this.lamp.emissiveIntensity = 1.4 + this.hover * 1.4 + rv * 0.8;
+    this.light.intensity = 0.5 + this.hover * 0.5 + rv * 0.6;
+    this.resin.emissiveIntensity = 0.1 + this.hover * 0.08;
+    this.index.getWorldPosition(this.scatter.at.value);
+    this.scatter.power.value = 0.3 + this.hover * 0.3 + rv * 0.2;
     void t;
   }
 

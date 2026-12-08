@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
     turbopackFileSystemCacheForDev: false,
     turbopackFileSystemCacheForBuild: false,
   },
+  // The material lab (app/lab/page.dev.tsx) is a page only in development:
+  // production builds never see it
+  pageExtensions: process.env.NODE_ENV === "production" ? ["tsx", "ts", "jsx", "js"] : ["dev.tsx", "tsx", "ts", "jsx", "js"],
   cacheComponents: true,
   partialPrefetching: true,
   images: {
