@@ -31,7 +31,7 @@ import {
   Vector3,
 } from "three";
 import { Artifact, damp, smooth } from "./Artifact";
-import { block, brushedMetal, ceramic, graphite, iceMaterial, smokeGlass } from "../kit";
+import { block, brushedMetal, ceramic, graphite, iceMaterial, smokeGlass, titanium } from "../kit";
 
 type Bar = { g: Group; phase: number; amp: number; hz: number };
 type Thing = { g: Group; spin: Group; meshes: Object3D[]; pick: number; hover: number; rate: number; prints: Print[] | null; shownFor: number };
@@ -84,9 +84,10 @@ export class Mobile extends Artifact {
     this.parts = order.length;
     this.labelAnchor.set(0, 0.85, 0);
 
-    const rod = brushedMetal("#c6cbd2", 0.3);
-    const wire = brushedMetal("#6c737c", 0.4);
-    const steel = brushedMetal("#9aa1aa", 0.34);
+    // the frame in the family's satin titanium, the wire darker
+    const rod = titanium("#c2c5ca", 0.32);
+    const wire = titanium("#6f737a", 0.45);
+    const steel = titanium("#a3a7ad", 0.36);
 
     const makeWire = (parent: Object3D, len: number, x: number) => {
       const w = new Mesh(new CylinderGeometry(0.0045, 0.0045, len, 6), wire);

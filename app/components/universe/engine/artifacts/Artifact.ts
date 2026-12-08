@@ -17,10 +17,13 @@ export type Drift = { bob: number; bobHz: number; yaw: number; tilt: number; til
 
 const _q = new Quaternion();
 const _axis = new Vector3();
+const _v2 = new Vector2();
 
 export abstract class Artifact {
   // The camera's position, shared, for artifacts that turn toward the viewer
   static readonly eye = new Vector3();
+  // The pointer, -1 to 1 across the screen, shared, for the hover lean
+  static readonly pointer = new Vector2();
   readonly id: ArtifactId;
   readonly root = new Group(); // its place in the universe
   readonly drift = new Group(); // the idle float
@@ -44,6 +47,8 @@ export abstract class Artifact {
   reduced = false; // still view: no idle motion, transformations cut
 
   protected yawAngle = 0;
+  private lean = new Vector2();
+  private ack = 1;
   private spin = new Vector2(); // drag inertia, radians per second
   private dragging = false;
 
@@ -63,17 +68,30 @@ export abstract class Artifact {
     this.reveal = this.advanceReveal(dt);
 
     // Idle float: slower and smaller while hovered or inspected, so the
-    // object settles when you pay attention to it
-    const calm = 1 - Math.max(this.hover * 0.65, this.focus * 0.9);
+    // object settles when you pay attention to it; nearly still while
+    // another artifact holds the stage, so nothing competes with it
+    const calm = (1 - Math.max(this.hover * 0.65, this.focus * 0.9)) * (1 - 0.8 * this.dim);
     const f = this.float;
     if (!this.reduced) {
       this.yawAngle += dt * f.yaw * calm;
       this.drift.position.y = Math.sin(t * f.bobHz * Math.PI * 2 + f.phase) * f.bob * (0.4 + 0.6 * calm);
+      // hovered, it leans a few degrees toward the pointer, as a held
+      // object turns to the light; the lean follows with weight
+      this.lean.lerp(_v2.copy(Artifact.pointer).multiplyScalar(this.hover * (1 - this.focus)), 1 - Math.exp(-3 * dt));
       this.drift.rotation.set(
-        Math.sin(t * f.tiltHz * Math.PI * 2 + f.phase) * f.tilt * calm,
-        this.yawAngle,
+        Math.sin(t * f.tiltHz * Math.PI * 2 + f.phase) * f.tilt * calm - this.lean.y * 0.07,
+        this.yawAngle + this.lean.x * 0.1,
         Math.cos(t * f.tiltHz * 1.3 * Math.PI * 2 + f.phase * 2) * f.tilt * 0.6 * calm,
       );
+    }
+
+    // Selection's acknowledgement: a short settle (a dip and a breath in)
+    // before the camera arrives, as a picked-up object gives under the hand
+    if (this.ack < 1) {
+      this.ack = Math.min(1, this.ack + dt / 0.55);
+      const p = this.reduced ? 0 : Math.sin(Math.PI * this.ack) * (1 - this.ack);
+      this.drift.scale.setScalar(1 - 0.035 * p);
+      this.drift.position.y -= 0.05 * p;
     }
 
     // Inspection: drag inertia, then a gentle settle
@@ -96,6 +114,10 @@ export abstract class Artifact {
   }
 
   protected abstract animate(dt: number, t: number): void;
+
+  acknowledge() {
+    this.ack = 0;
+  }
 
   setReveal(on: boolean) {
     const t = on ? 1 : 0;

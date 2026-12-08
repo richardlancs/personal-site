@@ -5,11 +5,12 @@
 // store (state changes only) and the label element (moved directly).
 
 import {
-  ACESFilmicToneMapping,
   Color,
   DirectionalLight,
+  Euler,
   FogExp2,
   HemisphereLight,
+  NeutralToneMapping,
   Object3D,
   PMREMGenerator,
   Scene,
@@ -33,6 +34,7 @@ import { StarTrail } from "./StarTrails";
 import { StateMachine } from "./StateMachine";
 import type { Store } from "./store";
 import { studioScene } from "./kit";
+import { Backdrop } from "./Backdrop";
 import { preloadJolt, useJoltWhenReady } from "./physics/ZeroG";
 
 export type WorldText = {
@@ -55,6 +57,11 @@ export type WorldOptions = {
 };
 
 const _v = new Vector3();
+const _r = new Vector3();
+const _f = new Vector3();
+const _e = new Euler();
+const _up5 = new Vector3(0, 5, 0);
+const _up3 = new Vector3(0, 3, 0);
 
 // how long the camera rests at a stop before a further push carries on
 const DWELL = 0.6;
@@ -68,6 +75,10 @@ export class World {
   readonly post: PostFX;
   readonly sm: StateMachine;
   private stars: Starfield;
+  private backdrop = new Backdrop();
+  // 0 in the world, 1 while an artifact holds the stage: the trails, the
+  // stars and the backdrop recede
+  private hush = 0;
   private timer = new Timer();
   private input: Interaction;
   private hovered: Artifact | null = null;
@@ -86,8 +97,10 @@ export class World {
     this.reduced = o.reduced;
     const mobile = matchMedia("(pointer: coarse)").matches || innerWidth < 760;
     this.renderer = new WebGLRenderer({ canvas: o.canvas, antialias: false, powerPreference: "high-performance", alpha: false });
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    // Khronos PBR Neutral: keeps the gold gold and the glass's mid-tones
+    // (ACES darkened them and pushed the gold toward orange)
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.quality = mobile ? 1 : 3;
     this.lockQuality = o.debug && location.search.includes("q=");
     if (this.lockQuality) this.quality = Number(new URLSearchParams(location.search).get("q")) || 0;
@@ -99,22 +112,27 @@ export class World {
     const pmrem = new PMREMGenerator(this.renderer);
     const studio = studioScene();
     this.scene.environment = pmrem.fromScene(studio, 0.03).texture;
-    this.scene.environmentIntensity = 1.35;
+    this.scene.environmentIntensity = 1.25;
     studio.traverse((x) => (x as Object3D & { geometry?: { dispose(): void } }).geometry?.dispose());
     pmrem.dispose();
     this.scene.background = new Color("#020203");
     // far things fall into the dark
     this.scene.fog = new FogExp2("#020203", 0.018);
 
-    // light: almost all of it comes from the studio's soft boxes in the
-    // environment (bounded, so polished metal never throws fireflies); two
-    // faint direct lights keep the shading's direction readable
-    const key = new DirectionalLight("#f1f4ff", 0.35);
-    key.position.set(-5, 7, 6);
-    const rim = new DirectionalLight("#9fbaff", 0.5);
-    rim.position.set(4, 3, -8);
-    const fill = new HemisphereLight("#2a3140", "#050506", 0.35);
-    this.scene.add(key, rim, fill);
+    // the far veil of dust the glass refracts and the silhouettes stand on
+    this.scene.add(this.backdrop.mesh);
+
+    // Light: a product-shot rig that travels with the camera, so every
+    // artifact is lit the same way whichever side of the ring it is on (in
+    // world space, half of them were lit from behind). Most of the light is
+    // still the studio's soft boxes in the reflections, turned with the
+    // camera too; these give the shading its direction: a warm key above
+    // and left of the lens, a cool rim from behind the subject, and a
+    // faint fill from below so no face drops to black
+    const key = new DirectionalLight("#fff3e4", 1.5);
+    const rim = new DirectionalLight("#bcd0ff", 2.2);
+    const fill = new HemisphereLight("#3a4458", "#0b0c10", 0.55);
+    this.scene.add(key, rim, fill, key.target, rim.target);
     this.lights = { key, rim, fill };
 
     this.director = new CameraDirector(innerWidth / innerHeight);
@@ -165,7 +183,7 @@ export class World {
       dragStart: () => this.selected?.beginDrag(),
       dragEnd: () => this.selected?.endDrag(),
       zoom: (f) => this.sm.inspecting && this.director.zoomBy(f),
-      pointer: (x, y) => this.director.setPointer(x, y),
+      pointer: (x, y) => (this.director.setPointer(x, y), Artifact.pointer.set(x, y)),
     });
 
     const onResize = () => this.resize();
@@ -318,6 +336,7 @@ export class World {
     this.selected = a;
     a.focusTarget = 1;
     a.hoverTarget = 0;
+    a.acknowledge();
     for (const o of this.artifacts) o.dimTarget = o === a ? 0 : 1;
     this.trails.forEach((t) => (t.activeTarget = t.trail.from === id || t.trail.to === id ? 1 : 0));
     // the journey moves to this artifact's stop, so Back returns here
@@ -558,6 +577,7 @@ export class World {
     this.director.update(dt);
     Artifact.eye.copy(this.director.camera.position);
     const cam = this.director.camera;
+    this.light(dt);
     const moved = cam.position.distanceToSquared(this.lastCam) > 1e-7;
     this.lastCam.copy(cam.position);
     this.input.update(moved);
@@ -580,6 +600,31 @@ export class World {
     this.placeLabel();
     this.post.render(t);
     this.measure(performance.now() - start, dt);
+  }
+
+  // The rig follows the camera: the studio in the reflections turns with
+  // it, and the key and rim keep their places relative to the lens and
+  // the subject it looks at
+  private light(dt: number) {
+    const cam = this.director.camera;
+    _e.setFromQuaternion(cam.quaternion, "YXZ");
+    this.scene.environmentRotation.set(0, _e.y, 0);
+    const look = this.director.lookPoint;
+    _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    const { key, rim } = this.lights;
+    key.target.position.copy(look);
+    key.position.copy(look).addScaledVector(_r, -5).addScaledVector(_f, -6).add(_up5);
+    rim.target.position.copy(look);
+    rim.position.copy(look).addScaledVector(_r, 3).addScaledVector(_f, 8).add(_up3);
+    // the world recedes while an artifact is open
+    const k = this.reduced ? 60 : 2.2;
+    this.hush += ((this.selected ? 1 : 0) - this.hush) * (1 - Math.exp(-k * dt));
+    const level = 1 - 0.6 * this.hush;
+    this.trails.forEach((t) => t.setLevel(level));
+    this.stars.setFade(1 - 0.45 * this.hush);
+    this.backdrop.setLevel(1 - 0.3 * this.hush);
+    this.backdrop.follow(cam.position.x, cam.position.y, cam.position.z);
   }
 
   private placeLabel() {
@@ -645,6 +690,7 @@ export class World {
     this.artifacts.forEach((a) => a.dispose());
     this.trails.forEach((t) => t.dispose());
     this.stars.dispose();
+    this.backdrop.dispose();
     this.post.dispose();
     this.renderer.dispose();
     this.timer.dispose();

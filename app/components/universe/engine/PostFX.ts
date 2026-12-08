@@ -14,7 +14,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 // of times brighter than white for a pixel or two, and the bloom would
 // smear that across the screen. Cap the luminance before the bloom.
 const Clamp = {
-  uniforms: { tDiffuse: { value: null }, uMax: { value: 7 } },
+  uniforms: { tDiffuse: { value: null }, uMax: { value: 4 } },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -68,7 +68,7 @@ export class PostFX {
     this.composer = new EffectComposer(renderer, target);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(new ShaderPass(Clamp));
-    this.bloom = new UnrealBloomPass(new Vector2(w, h), 0.32, 0.35, 3.4);
+    this.bloom = new UnrealBloomPass(new Vector2(w, h), 0.24, 0.4, 3.0);
     this.composer.addPass(this.bloom);
     this.finish = new ShaderPass(Finish);
     this.composer.addPass(this.finish);

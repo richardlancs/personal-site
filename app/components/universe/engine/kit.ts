@@ -5,9 +5,10 @@
 
 import {
   BackSide,
-  BoxGeometry,
   BufferGeometry,
   CanvasTexture,
+  CylinderGeometry,
+  Float32BufferAttribute,
   Color,
   LatheGeometry,
   LinearSRGBColorSpace,
@@ -18,6 +19,7 @@ import {
   PlaneGeometry,
   RepeatWrapping,
   Scene,
+  SphereGeometry,
   Texture,
   Vector2,
   Vector3,
@@ -107,30 +109,19 @@ function fieldTexture(field: Float32Array, size: number, map: (v: number, i: num
 }
 
 let frostCache: Texture | null = null;
-// Frost: patches of clear and clouded ice, a few scratches. Used as a
-// roughness map (the green channel scales roughness)
+// Frost: patches of clear and clouded ice with a fine crystalline grain,
+// used as a roughness and bump map. No straight scratches: at a distance
+// they read as cracks
 export function frostTexture() {
   if (frostCache) return frostCache;
   const size = 256;
   const f = fbmField(size, 7, 5);
+  const fine = fbmField(size, 19, 3, 1);
   const r = rng(11);
-  const scratches = new Float32Array(size * size);
-  for (let s = 0; s < 40; s++) {
-    let x = r() * size;
-    let y = r() * size;
-    const a = r() * Math.PI;
-    const len = 20 + r() * 90;
-    for (let i = 0; i < len; i++) {
-      x += Math.cos(a);
-      y += Math.sin(a);
-      const ix = ((Math.round(x) % size) + size) % size;
-      const iy = ((Math.round(y) % size) + size) % size;
-      scratches[iy * size + ix] = 1;
-    }
-  }
   frostCache = fieldTexture(f, size, (v, i) => {
-    const cloud = Math.min(1, Math.max(0, (v - 0.38) * 2.6));
-    return 0.18 + 0.82 * Math.max(cloud * cloud, scratches[i] * 0.7);
+    const cloud = Math.min(1, Math.max(0, (v - 0.36) * 2.4));
+    const grain = (fine[(i * 7) % fine.length] - 0.5) * 0.18 + (r() - 0.5) * 0.06;
+    return Math.min(1, Math.max(0, 0.2 + 0.72 * cloud * cloud + grain));
   });
   return frostCache;
 }
@@ -207,7 +198,10 @@ export function engraving(lines: { text: string; size: number; weight: number; y
 // reads as a solid block, frosted in patches so the light catches
 // frost: how much of the light is scattered at the surface rather than
 // let through (0 clear glass, 0.4 hoar-frosted ice)
-export function iceMaterial(opts: { tint?: string; thickness?: number; rough?: number; frost?: number } = {}) {
+// scatter: light caught and scattered inside the frost (a cheap stand-in
+// for subsurface): the frosted patches glow faintly cool, so the ice
+// reads as a luminous solid rather than a black window onto space
+export function iceMaterial(opts: { tint?: string; thickness?: number; rough?: number; frost?: number; scatter?: number } = {}) {
   const m = new MeshPhysicalMaterial({
     color: new Color(opts.tint ?? "#eef3f8"),
     metalness: 0,
@@ -223,8 +217,12 @@ export function iceMaterial(opts: { tint?: string; thickness?: number; rough?: n
     specularIntensity: 1,
     clearcoat: 0.6,
     clearcoatRoughness: 0.08,
-    dispersion: 0.18,
+    // colour splitting only on polished glass; on frost it fringes the edges
+    dispersion: (opts.rough ?? 0.62) < 0.3 ? 0.12 : 0,
     envMapIntensity: 1.15,
+    emissive: new Color("#8fa6c4"),
+    emissiveMap: frostTexture(),
+    emissiveIntensity: opts.scatter ?? 0.07,
   });
   return m;
 }
@@ -257,15 +255,73 @@ export function brushedMetal(tone = "#c9cdd3", rough = 0.3) {
   });
 }
 
+// Satin titanium: the family's structural metal. Bead-blasted rather
+// than polished, so it takes the soft boxes as broad sheens instead of
+// pin-point fireflies; a faint warmth so it sits with the champagne
+export function titanium(tone = "#b3b5b8", rough = 0.36) {
+  return new MeshPhysicalMaterial({
+    color: new Color(tone),
+    metalness: 1,
+    roughness: rough,
+    roughnessMap: grainTexture(),
+    envMapIntensity: 1.05,
+  });
+}
+
+// Champagne gold: the one warm metal, used sparingly (a seal, an inlay,
+// a single collar per artifact)
+export function champagne() {
+  return new MeshPhysicalMaterial({
+    color: new Color("#d8bf8a"),
+    metalness: 1,
+    roughness: 0.3,
+    roughnessMap: brushTexture(),
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.2,
+    envMapIntensity: 1.1,
+  });
+}
+
+// A turned part: a lathe profile given as (radius, height) pairs from the
+// bottom up, revolved; for caps, collars and bases with real chamfers
+export function turned(profile: [number, number][], segments = 64) {
+  return new LatheGeometry(
+    profile.map(([r, y]) => new Vector2(r, y)),
+    segments,
+  );
+}
+
+// A fluted column: a cylinder whose surface is cut into shallow
+// lengthwise grooves, as on a machined spindle
+export function fluted(radius: number, height: number, flutes = 16, depth = 0.12) {
+  const seg = flutes * 6;
+  const g = new CylinderGeometry(radius, radius, height, seg, 1, false);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const z = p.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r < 1e-6) continue;
+    const a = Math.atan2(z, x);
+    const groove = Math.pow(Math.max(0, Math.cos(a * flutes)), 4);
+    const k = 1 - depth * groove;
+    p.setXYZ(i, x * k, p.getY(i), z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function graphite() {
   return new MeshPhysicalMaterial({
-    color: new Color("#2b2e33"),
-    metalness: 0.85,
-    roughness: 0.42,
+    // anodised, not black: light enough that its bevels and grain show
+    // under the soft boxes, with a thin lacquer that takes the top light
+    color: new Color("#4a4e55"),
+    metalness: 0.6,
+    roughness: 0.46,
     roughnessMap: grainTexture(),
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.3,
-    envMapIntensity: 0.9,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 1.0,
   });
 }
 
@@ -377,28 +433,59 @@ function flat(g: BufferGeometry) {
 
 // ------------------------------------------------------------ environment
 
-// A product-photography studio, used only for reflections: a black room
-// with a few long soft boxes, so metal and glass pick up clean highlight
-// lines instead of a grey room
+// A product-photography studio, used only for reflections. It is built
+// in the camera's own frame (the subject at the origin, the camera on +Z
+// looking down -Z) and the world turns it with the camera
+// (scene.environmentRotation), so every stop is shot under the same
+// lights: a large soft key above and to the left of the lens, a long top
+// light, two narrow rim strips behind the subject, a dim floor bounce and
+// a graded room (lighter overhead, darker below) instead of a black box
 export function studioScene() {
   const scene = new Scene();
-  const room = new Mesh(new BoxGeometry(30, 30, 30), new MeshBasicMaterial({ color: new Color(0.004, 0.004, 0.005), side: BackSide }));
-  scene.add(room);
-  const panel = (w: number, h: number, intensity: number, tint: string, pos: [number, number, number], look: [number, number, number]) => {
+  const room = new SphereGeometry(30, 48, 24);
+  const pos = room.getAttribute("position");
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 30;
+    // a soft grade: cool and dim overhead, near black underfoot
+    const v = 0.006 + 0.03 * Math.max(0, y) ** 1.5 + 0.008 * (1 - Math.abs(y));
+    col.set([v * 0.92, v * 0.96, v * 1.1], i * 3);
+  }
+  room.setAttribute("color", new Float32BufferAttribute(col, 3));
+  scene.add(new Mesh(room, new MeshBasicMaterial({ vertexColors: true, side: BackSide })));
+  // a soft box: brightest in the middle, falling off to its edges, so
+  // reflections show a soft-edged panel rather than a hard rectangle
+  const soft = softboxTexture();
+  const panel = (w: number, h: number, intensity: number, tint: string, pos: [number, number, number]) => {
     const c = new Color(tint).multiplyScalar(intensity);
-    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: c, side: 2 }));
+    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: c, map: soft, side: 2 }));
     m.position.set(...pos);
-    m.lookAt(...look);
+    m.lookAt(0, 0, 0);
     scene.add(m);
   };
-  // key: a tall strip, upper left front
-  panel(3, 12, 2.0, "#ffffff", [-9, 3, 6], [0, 0, 0]);
-  // a long top light
-  panel(16, 2.2, 1.4, "#f4f6ff", [0, 12, -1], [0, 0, 0]);
-  // cool rim strips behind
-  panel(1.6, 14, 2.2, "#c9dcff", [9, 0, -8], [0, 0, 0]);
-  panel(1.2, 10, 1.6, "#d6e2ff", [-10, -1, -9], [0, 0, 0]);
+  // key: large, soft, warm-neutral, upper left in front of the subject
+  panel(9, 7, 3.2, "#fff6ea", [-8, 6, 8]);
+  // fill: broad and faint, right of the lens
+  panel(10, 8, 0.45, "#dfe8ff", [10, 0, 7]);
+  // top light: a long strip, for the line along every top edge
+  panel(14, 2.4, 1.6, "#f2f5ff", [0, 13, 1]);
+  // rims: two tall cool strips behind, left and right
+  panel(1.8, 14, 2.6, "#cfe0ff", [9, 1, -9]);
+  panel(1.4, 11, 2.0, "#d8e4ff", [-10, 0, -8]);
   // a faint floor bounce
-  panel(14, 6, 0.35, "#ffffff", [0, -12, 2], [0, 0, 0]);
+  panel(16, 6, 0.25, "#ffffff", [0, -12, 3]);
   return scene;
+}
+
+function softboxTexture() {
+  const [c, g] = canvas(128, 128);
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+  grad.addColorStop(0, "#fff");
+  grad.addColorStop(0.55, "#d9d9d9");
+  grad.addColorStop(1, "#000");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const t = new CanvasTexture(c);
+  t.colorSpace = LinearSRGBColorSpace;
+  return t;
 }
