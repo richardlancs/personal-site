@@ -26,6 +26,13 @@ export default function Home() {
   const content: UniverseContent = {
     name: profile.name,
     programme: education ? `${education.role}, ${education.organization}` : "",
+    // the opening's identity card: who, where, and a line in Richard's own
+    // words from the About page (nothing new written for it)
+    intro: {
+      role: education?.role ?? "",
+      school: education?.organization ?? "",
+      lines: [about[0]?.points[1], about[1]?.points.at(-1)].filter((x): x is string => !!x),
+    },
     plinthLine: education ? `Computer Science · ${education.organization}` : "",
     links: {
       resume: profile.resumeUrl,

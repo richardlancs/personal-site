@@ -129,3 +129,15 @@ export const FAMILY: Record<ArtifactId, readonly [string, string, string, string
   // forest dark, deep green, green, ion lime, pale lime
   contact: ["#031405", "#0d4a14", "#3fa312", "#b8ff00", "#efffc4"],
 };
+
+// The crystal swallow (8 December 2026): its own family, belonging to no
+// stop, so it reads as itself wherever it flies. Sapphire in the depth of
+// the crystal, ultraviolet and electric cyan in the body of the vanes,
+// lavender and ice where the crystal thins at the tips. The tail's
+// streamers carry its one accent, a magenta at their ends
+export const COMPANION = {
+  wing: ["#040b3a", "#1a2fb8", "#5b3cf0", "#3fd2ff", "#e6f4ff"],
+  tail: ["#06093a", "#2a1fb0", "#7b3cf2", "#ff4fd8", "#ffe3fb"],
+  heart: "#9fefff",
+  eye: "#efe6ff",
+} as const;

@@ -22,6 +22,7 @@ const LOOPS = 3;
 export type UniverseContent = {
   name: string;
   programme: string;
+  intro: { role: string; school: string; lines: string[] };
   plinthLine: string;
   links: { resume: string; github: string; linkedin: string; email: string; emails: { label: string; address: string }[] };
   background: { role: string; organization: string; dates: string; location: string; }[];
@@ -45,7 +46,7 @@ const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
   { id: "about", title: "About", kind: "Folio" },
   { id: "projects", title: "Projects", kind: "Forge" },
   { id: "background", title: "Background", kind: "Lattice" },
-  { id: "interests", title: "Interests", kind: "Mobile" },
+  { id: "interests", title: "Interests", kind: "Curiosity System" },
   { id: "contact", title: "Contact", kind: "Signal" },
 ];
 
@@ -85,6 +86,28 @@ function supportsWebGL2() {
   }
 }
 
+// The companion (the crystal swallow) may be switched off; the choice is
+// remembered on this device
+const COMPANION_KEY = "uv-companion";
+const companionListeners = new Set<() => void>();
+const readCompanion = () => {
+  try {
+    return localStorage.getItem(COMPANION_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+const subscribeCompanion = (cb: () => void) => {
+  companionListeners.add(cb);
+  return () => void companionListeners.delete(cb);
+};
+const writeCompanion = (on: boolean) => {
+  try {
+    localStorage.setItem(COMPANION_KEY, on ? "on" : "off");
+  } catch {}
+  companionListeners.forEach((l) => l());
+};
+
 // screens of scroll from one stop to the next
 const STEP = 150;
 
@@ -106,6 +129,8 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   // display's own answer, kept up to date if the window changes screen
   const wide = useSyncExternalStore(subscribeGamut, readGamut, () => false);
   const [indexOpen, setIndexOpen] = useState(false);
+  const companion = useSyncExternalStore(subscribeCompanion, readCompanion, () => true);
+  useEffect(() => world.current?.setCompanion(companion), [companion, snap.mode]);
   const constellation = useRef<HTMLOListElement>(null);
   // the open project's chosen screenshot, and the full-size view
   // (each kept with the project it belongs to, so a new project opens on
@@ -144,6 +169,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
               projectMedia: Object.fromEntries(content.projects.map((p) => [p.slug, p.shots.map((s) => ({ src: s.texture, width: s.width, height: s.height }))])),
             },
             reduced: reduced.matches,
+            companion: readCompanion(),
             debug,
           });
           world.current = w;
@@ -331,11 +357,52 @@ export default function UniverseShell({ content }: { content: UniverseContent })
           <a className="uv-link" href={content.links.resume} target="_blank" rel="noreferrer">
             Résumé
           </a>
+          <button className="uv-link" hidden={!running} aria-pressed={companion} onClick={() => writeCompanion(!companion)} title="The crystal swallow that travels with you">
+            Companion
+          </button>
           <button ref={indexKey} className="uv-link" aria-expanded={indexOpen} aria-controls="uv-index" onClick={() => setIndexOpen((o) => !o)}>
             Index
           </button>
         </nav>
       </header>
+
+      {/* The opening: who this is, readable from the first paint (it needs
+          no WebGL and no engine), then giving way as the journey begins
+          (the world sets --intro and data-intro on .uv) */}
+      <section className="uv-intro" aria-labelledby="uv-intro-name">
+        <p className="uv-intro-plate" aria-hidden="true">
+          <span>Fig. 01</span> Origin, the seed every artifact here grows from
+        </p>
+        <p className="uv-intro-eyebrow">
+          {content.intro.role} <span aria-hidden="true">·</span> {content.intro.school}
+        </p>
+        <h1 id="uv-intro-name" className="uv-intro-name">
+          {content.name}
+        </h1>
+        {content.intro.lines.map((l) => (
+          <p key={l} className="uv-intro-line">
+            {l}
+          </p>
+        ))}
+        <div className="uv-intro-go">
+          <button className="uv-intro-begin" onClick={() => world.current?.travel(1)}>
+            <span className="uv-intro-rule" aria-hidden="true" />
+            Scroll to begin the journey
+          </button>
+          <button className="uv-link" onClick={(e) => select("projects", e.currentTarget)}>
+            Projects
+          </button>
+          <a className="uv-link" href={content.links.github} target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+          <a className="uv-link" href={content.links.linkedin} target="_blank" rel="noreferrer">
+            LinkedIn
+          </a>
+          <a className="uv-link" href={`mailto:${content.links.email}`}>
+            Email
+          </a>
+        </div>
+      </section>
 
       <ol id="uv-index" className="uv-index" hidden={!indexOpen}>
         {ARTIFACTS.map((a, i) => (
@@ -403,7 +470,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
         <span className="uv-mail-label">email me</span>
       </a>
 
-      <p className="uv-hint" hidden={!running || !!snap.selected}>
+      <p className="uv-hint" hidden={!running || !!snap.selected} aria-hidden="true">
         Scroll to travel. Select an artifact to open it.
       </p>
 
@@ -603,7 +670,7 @@ function IdentityWords({ c }: { c: UniverseContent }) {
   return (
     <div className="uv-words">
       <Eyebrow id="identity" />
-      <h1 className="uv-title">{c.name}</h1>
+      <h2 className="uv-title">{c.name}</h2>
       <p className="uv-lede">{c.programme}</p>
       <Links c={c} />
     </div>

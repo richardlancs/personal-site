@@ -37,7 +37,7 @@ import { Origin, ORIGIN_VARIANTS, type OriginParams } from "../engine/artifacts/
 import { Folio } from "../engine/artifacts/Folio";
 import { Archive } from "../engine/artifacts/Archive";
 import { Lattice } from "../engine/artifacts/Lattice";
-import { Mobile } from "../engine/artifacts/Mobile";
+import { CuriositySystem } from "../engine/artifacts/Curiosity";
 import { Signal } from "../engine/artifacts/Signal";
 import { PostFX } from "../engine/PostFX";
 import { studioScene } from "../engine/kit";
@@ -135,7 +135,7 @@ export class Lab {
       about: () => new Folio(p, this.text.about),
       projects: () => new Archive(p, this.text.projects.map((title) => ({ title, cover: null }))),
       background: () => new Lattice(p),
-      interests: () => new Mobile(p, ["basketball", "badminton", "chess", "poker", "fragrance"], [[], [], [], [], []]),
+      interests: () => new CuriositySystem(p, ["basketball", "badminton", "chess", "poker", "fragrance"], [[], [], [], [], []]),
       contact: () => new Signal(p),
     };
     this.id = id;
