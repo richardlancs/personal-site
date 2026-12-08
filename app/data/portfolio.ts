@@ -271,7 +271,7 @@ export const projects: Project[] = [
     summary: "A LeetCode-style site where every puzzle is set inside a real open-source repository.",
     role: "Lead developer, building it with one other developer.",
     features: [
-      "100 puzzles across 15 TypeScript and Python repositories, including FastAPI, Flask, Zod and Hono, each pinned to a commit.",
+      "136 puzzles across 21 TypeScript and Python repositories, including FastAPI, Flask, Zod and Hono, each pinned to a commit.",
       "Read the code in a browser IDE and answer by clicking on symbols, files or lines.",
       "The server grades every answer by exact ID.",
       "A Python pipeline indexes each repository with SCIP, building the code index the puzzles and the grader rely on.",
