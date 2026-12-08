@@ -398,8 +398,8 @@ Living artifacts, Jolt no longer fetched (8 December 2026): `homeInitialJs`
 193,757, `totalJs` 189,787, `totalCss` 17,505, `universeJs` 215,011.
 The companion, the opening card, smooth travel and the Curiosity System
 (8 December 2026): `homeInitialJs` 194,250, `totalJs` 189,787, `totalCss`
-17,505, `universeJs` 226,495, `universeCss` 5,567 (over its 5,100 limit
-until I say otherwise).
+17,505, `universeJs` 226,495, `universeCss` 5,567 (its limit raised to
+5,600 at my word).
 
 ### Standing rules
 

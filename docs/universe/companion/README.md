@@ -197,8 +197,8 @@ so they are separate meshes) and 36k triangles. The frame's JavaScript,
 rendering skipped, is 0.12 to 0.14 ms either way.
 
 Bundles (gzip, `budget.mjs`): `universeJs` 215,011 → 226,495 (limit
-1,250,000); `universeCss` 5,082 → 5,567, over its 5,100 limit by the
-opening card's rules: raising it needs Richard's word. `/`'s other
+1,250,000); `universeCss` 5,082 → 5,567, the opening card's rules (limit raised
+from 5,100 to 5,600 at Richard's word). `/`'s other
 budgets unchanged.
 
 What could not be measured: frame rates on a real GPU or a phone.
