@@ -385,16 +385,6 @@ export const experience: Experience[] = [
     ],
   },
   {
-    role: "Autonomous Programming Lead",
-    organization: "Drive Gears #20261, FIRST Tech Challenge",
-    startDate: "2024",
-    highlights: [
-      "Developed the robot's autonomous programs in Java with Android Studio, so it could run its routines without driver input.",
-      "Structured the control logic as a sequence of actions, tuning movement order and timing to coordinate the robot.",
-      "Tested on the physical robot and debugged iteratively, adjusting the code to match how it actually behaved.",
-    ],
-  },
-  {
     role: "Honours Computer Science (Co-op)",
     organization: "University of Waterloo",
     location: "Waterloo, ON",

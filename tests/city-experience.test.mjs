@@ -20,10 +20,10 @@ test("sortNewestFirst puts the real data in date order", () => {
   const sorted = sortNewestFirst(experience);
   assert.deepEqual(
     sorted.map((e) => e.organization),
-    ["FlyRank AI", "University of Waterloo", "Drive Gears #20261, FIRST Tech Challenge"],
+    ["FlyRank AI", "University of Waterloo"],
   );
   const { work, education } = groupByKind(sorted);
-  assert.deepEqual(work.map((e) => e.organization), ["FlyRank AI", "Drive Gears #20261, FIRST Tech Challenge"]);
+  assert.deepEqual(work.map((e) => e.organization), ["FlyRank AI"]);
   assert.deepEqual(education.map((e) => e.organization), ["University of Waterloo"]);
 });
 
