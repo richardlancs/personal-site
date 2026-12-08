@@ -359,9 +359,9 @@ Not Igloo's ~90. The gap is now mostly in the objects' surfaces.
 - The Claude desktop app's built-in browser on Richard's Mac, to view
   igloo.inc (scrolled to its crystal and dragged) and the live
   richardlan.com, and to read the live site's `renderer.info` on its GPU.
-- The project's three.js skills' guidance (materials, lighting,
-  post-processing) and the three.js r187 source in `node_modules` (to
-  confirm `scene.environmentRotation` and `NeutralToneMapping`).
+- The three.js r187 source in `node_modules` (to confirm
+  `scene.environmentRotation` and `NeutralToneMapping`). The three.js
+  skills listed in this session were not opened.
 - The 17-shot Igloo study from the first redesign.
 - Not used: Chrome DevTools MCP, Context7, Blender MCP, the awwwards-3d
   and threejs-scenes skills, GSAP, postprocessing: none were connected in
