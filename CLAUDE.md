@@ -390,6 +390,8 @@ Close up as the same board (4 December 2026): `homeInitialJs` 208,339,
 Unhurried camera moves, thicker string (4 December 2026, JS raised to
 208,700 and 214,350 at my word): `homeInitialJs` 208,560, `totalJs`
 214,195, `totalCss` 17,488.
+The Projects collection (8 December 2026, the universe's CSS raised to
+5,100 at my word): `universeCss` 5,084, `universeJs` 1,232,089.
 
 ### Standing rules
 
