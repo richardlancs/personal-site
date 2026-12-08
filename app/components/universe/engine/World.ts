@@ -25,8 +25,10 @@ import { Lattice } from "./artifacts/Lattice";
 import { Signal } from "./artifacts/Signal";
 import { Folio } from "./artifacts/Folio";
 import { Archive, type ArchiveCard } from "./artifacts/Archive";
-import { Mobile, type MobileThing } from "./artifacts/Mobile";
+import { CuriositySystem, type InterestKind } from "./artifacts/Curiosity";
 import { CameraDirector } from "./CameraDirector";
+import { ScrollJourney } from "./Journey";
+import { Companion, type CompanionInput, type Obstacle } from "./companion/Companion";
 import { Interaction } from "./Interaction";
 import { LOOPS, RING_CENTRE, STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
 import { PostFX } from "./PostFX";
@@ -47,13 +49,14 @@ export type WorldText = {
   line: string; // under the name on the plinth
   about: string[]; // the folio's slides: the about page's headings
   projects: ArchiveCard[]; // the archive's cards
-  interests: MobileThing[]; // the mobile's objects, in order
+  interests: InterestKind[]; // the interests, in order
   interestPhotos: string[][]; // each interest's photos, hung from its object
   // each project's screenshots, by slug, for the screens on its object
   projectMedia: Record<string, SpecimenMedia[]>;
 };
 
 export type WorldOptions = {
+  companion: boolean; // the crystal swallow shown (the visitor may switch it off)
   canvas: HTMLCanvasElement;
   store: Store;
   label: HTMLElement; // the hover label, positioned by the world
@@ -75,8 +78,6 @@ const _up3 = new Vector3(0, 3, 0);
 const _white = new Color(1, 1, 1);
 const smoothstep01 = (x: number) => x * x * (3 - 2 * x);
 
-// how long the camera rests at a stop before a further push carries on
-const DWELL = 0.6;
 
 export class World {
   readonly renderer: WebGLRenderer;
@@ -109,6 +110,12 @@ export class World {
   private cleanup: (() => void)[] = [];
   private savedScroll = 0;
   readonly collection: Collection;
+  // the scroll's intent, kept apart from the camera's smoothing
+  readonly journey = new ScrollJourney();
+  // the crystal swallow that travels with the visitor (companion/)
+  readonly companion: Companion;
+  private companionIn!: CompanionInput;
+  private lastActive = performance.now(); // when the visitor last did anything (ms)
   private itemLabels: HTMLElement[] = [];
   reduced: boolean;
   running = true;
@@ -187,7 +194,7 @@ export class World {
       about: (p) => new Folio(p, o.text.about),
       projects: (p) => new Archive(p, o.text.projects),
       background: (p) => new Lattice(p),
-      interests: (p) => new Mobile(p, o.text.interests, o.text.interestPhotos),
+      interests: (p) => new CuriositySystem(p, o.text.interests, o.text.interestPhotos),
       contact: (p) => new Signal(p),
     };
     for (const s of STOPS) {
@@ -227,6 +234,27 @@ export class World {
     for (const sp of this.collection.specimens) this.useStudio(sp.root, studios[stopIndex(PROJECTS.parent)]);
     this.collection.reduced = this.reduced;
     this.collection.setLayout(this.isTall());
+    this.artifacts.forEach((a) => a instanceof CuriositySystem && a.fit(this.isTall()));
+
+    this.companion = new Companion(pr, innerHeight);
+    this.companion.reduced = this.reduced;
+    this.companion.enabled = o.companion;
+    this.scene.add(this.companion.bird.root, this.companion.dust.points);
+    const obstacles: Obstacle[] = this.artifacts.map((a) => ({ centre: a.worldCentre(new Vector3()), radius: clearance(a) }));
+    this.companionIn = {
+      camera: this.director.camera,
+      speed: 0,
+      settled: true,
+      inspecting: null,
+      stop: { ...obstacles[0], id: STOPS[0].id },
+      obstacles,
+      intro: 1,
+      idle: 0,
+      tall: this.isTall(),
+      tint: new Color(),
+      tintAmount: 0,
+      path: null,
+    };
 
     this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
     this.post.setSize(innerWidth, innerHeight, pr);
@@ -244,7 +272,7 @@ export class World {
       dragStart: () => this.turning()?.beginDrag(),
       dragEnd: () => this.turning()?.endDrag(),
       zoom: (f) => this.sm.inspecting && this.director.zoomBy(f),
-      pointer: (x, y) => (this.director.setPointer(x, y), Artifact.pointer.set(x, y)),
+      pointer: (x, y) => (this.director.setPointer(x, y), Artifact.pointer.set(x, y), (this.lastActive = performance.now())),
     });
 
     const onResize = () => this.resize();
@@ -252,17 +280,15 @@ export class World {
     addEventListener("resize", onResize);
     addEventListener("scroll", onScroll, { passive: true });
     this.cleanup.push(() => removeEventListener("resize", onResize), () => removeEventListener("scroll", onScroll));
-    // any input of the visitor's own lets go of a settling glide at once
-    // (passive: nothing here ever holds the scroll back)
-    const onInput = () => this.letGo();
-    const onPush = () => (this.letGo(), this.pushed());
+    // A fresh push (a wheel notch, a harder stroke than the one before, a
+    // touch, a key) may carry the journey on through a stop it is held at
+    // (Journey.ts); the glide of momentum never does. Passive throughout:
+    // nothing here holds the scroll back
+    const onPush = () => (this.journey.push(), (this.lastActive = performance.now()));
     const onWheel = (e: WheelEvent) => {
-      this.letGo();
-      // a fresh push of the wheel or trackpad, not the glide of momentum
-      // (momentum only ever eases off): a mouse wheel's steady notches, or
-      // a stroke harder than the one before
+      this.lastActive = performance.now();
       const m = Math.abs(e.deltaY);
-      if (m > this.lastDelta * 1.25 + 4 || (m === this.lastDelta && m >= 50)) this.pushed();
+      if (m > this.lastDelta * 1.25 + 4 || (m === this.lastDelta && m >= 50)) this.journey.push();
       this.lastDelta = m;
     };
     addEventListener("wheel", onWheel, { passive: true });
@@ -271,8 +297,6 @@ export class World {
       addEventListener(type, onPush, { passive: true });
       this.cleanup.push(() => removeEventListener(type, onPush));
     }
-    addEventListener("pointerdown", onInput, { passive: true });
-    this.cleanup.push(() => removeEventListener("pointerdown", onInput));
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
       else this.loop();
@@ -283,8 +307,9 @@ export class World {
 
     // start in the middle turn of the loop, so there is room both ways
     if (scrollY - this.runwayTop() < STOPS.length * this.stepPx() * 0.5) scrollTo({ top: this.scrollForStop(STOPS.length), behavior: "instant" });
-    this.readScroll();
-    this.director.progress = this.director.target;
+    this.journey.reduced = this.reduced;
+    this.journey.reset(this.rawScroll(), performance.now());
+    this.director.setJourney(this.journey.target, true);
 
     // compile every material before the first frame, so nothing stalls
     // the first time it comes into view
@@ -333,12 +358,15 @@ export class World {
     this.stars.setPixelRatio(pr);
     this.trails.forEach((t) => t.setPixelRatio(pr, innerHeight));
     this.collection?.setPixelRatio(pr);
+    this.companion?.setQuality(this.quality);
+    this.companion?.dust.setPixelRatio(pr, innerHeight);
   }
 
   private targets() {
-    // inside a collection only its pieces answer the pointer
-    if (this.collection.live) return this.collection.targets();
-    const list: Object3D[] = [];
+    // inside a collection only its pieces answer the pointer (and the bird)
+    const bird = this.companion.enabled && this.companion.bird.root.visible ? [this.companion.bird.hit] : [];
+    if (this.collection.live) return [...bird, ...this.collection.targets()];
+    const list: Object3D[] = [...bird];
     for (const a of this.artifacts) list.push(...a.hit);
     return list;
   }
@@ -351,6 +379,15 @@ export class World {
   // ----------------------------------------------------------------- input
 
   private hoverAt(hit: Object3D | null) {
+    // the bird answers on its own and takes nothing from the artifacts
+    if (hit && hit === this.companion.bird.hit) {
+      this.companion.noticed();
+      if (this.hovered) this.hovered.hoverTarget = 0;
+      this.hovered = null;
+      this.o.store.set({ hovered: null });
+      this.o.canvas.style.cursor = "pointer";
+      return;
+    }
     if (this.collection.live) {
       const i = this.collection.ownerOf(hit);
       this.collection.hover(i);
@@ -385,6 +422,10 @@ export class World {
   }
 
   private clickAt(hit: Object3D | null) {
+    if (hit && hit === this.companion.bird.hit) {
+      this.companion.greet(this.timer.getElapsed());
+      return;
+    }
     if (this.collection.live) {
       const i = this.collection.ownerOf(hit);
       if (i !== null && i !== this.collection.current) this.openItem(i);
@@ -430,8 +471,7 @@ export class World {
     // the journey moves to this artifact's stop, so Back returns here
     const i = stopIndex(id);
     const here = this.nearestTurn(i);
-    this.letGo();
-    this.caught = null;
+    this.journey.goTo(here, this.rawScroll());
     this.savedScroll = this.scrollForStop(here);
     this.director.setJourney(here, true);
     this.lockScroll(true);
@@ -570,11 +610,17 @@ export class World {
     if (this.sm.inspecting) this.director.zoomBy(f);
   }
 
-  // Travel to a stop along the journey (the progress ticks): the nearest
-  // way round the loop, with the same glide as settling
+  // Travel to a stop along the journey (the progress ticks, the name):
+  // the nearest way round the loop. The target goes there at once and the
+  // spring carries the camera; the page is put on that stop under it,
+  // which nothing on the screen shows (the camera follows the target, not
+  // the page)
   travel(i: number) {
     if (!this.sm.inWorld) return;
-    this.glideTo(this.nearestTurn(i));
+    const k = this.nearestTurn(i);
+    this.journey.goTo(k, this.rawScroll());
+    this.putPage(k);
+    this.director.glideTo(this.journey.target);
   }
 
   // The copy of stop i nearest where the journey is, round the loop
@@ -588,7 +634,9 @@ export class World {
     this.scrollLocked = on;
     const html = document.documentElement;
     html.style.overflow = on ? "hidden" : "";
+    this.wrote = this.savedScroll;
     scrollTo({ top: this.savedScroll, behavior: "instant" });
+    if (!on) this.journey.resynced(this.rawScroll());
   }
 
   // The runway is a screen tall plus a step per stop for LOOPS turns of
@@ -605,120 +653,56 @@ export class World {
     return this.runwayTop() + k * this.stepPx();
   }
 
-  private lastScroll = 0;
+  // The page's scroll, in stops along the runway
+  private rawScroll() {
+    return (scrollY - this.runwayTop()) / this.stepPx();
+  }
+
+  // Our own writes to the page (the loop's jump, a settled gesture put
+  // back on its stop): remembered, so reading them back is not mistaken
+  // for the visitor scrolling
+  private wrote = -1;
+  private lastY = -1;
+  private lastDelta = 0;
+  private putPage(stop: number) {
+    this.wrote = this.scrollForStop(stop);
+    scrollTo({ top: this.wrote, behavior: "instant" });
+    this.journey.resynced(this.rawScroll());
+  }
+
   private readScroll() {
     if (this.scrollLocked) return;
     const n = STOPS.length;
-    const step = this.stepPx();
-    const raw = (scrollY - this.runwayTop()) / step;
+    const raw = this.rawScroll();
     // the loop: kept within the middle of the runway by jumping a whole
     // turn, which looks the same, so the scroll never meets an end
     if (raw < n * 0.5 || raw > n * (LOOPS - 0.5)) {
       const turns = raw < n * 0.5 ? 1 : -1;
       this.director.shift(turns * n);
-      if (this.glide) {
-        this.glide.from += turns * n * step;
-        this.glide.to += turns * n * step;
-      }
-      this.prevRaw += turns * n;
-      if (this.caught !== null) this.caught += turns * n;
-      if (this.released !== null) this.released += turns * n;
-      this.wrote = scrollY + turns * n * step;
+      this.journey.shift(turns * n);
+      this.wrote = scrollY + turns * n * this.stepPx();
       scrollTo({ top: this.wrote, behavior: "instant" });
+      this.journey.resynced(this.rawScroll());
       return;
     }
-    const prev = this.prevRaw;
-    this.prevRaw = raw;
-    // our own glide's writes are not the visitor scrolling
-    if (Math.abs(scrollY - this.wrote) > 1.5) {
-      const now = performance.now();
-      this.lastScroll = now;
-      // A stop the scroll has just reached or passed catches the journey:
-      // the camera comes to rest there, however hard the flick
-      if (this.caught === null) {
-        const forward = raw > prev;
-        const k = forward ? Math.floor(raw + 1e-6) : Math.ceil(raw - 1e-6);
-        const crossed = forward ? k > prev + 1e-3 : k < prev - 1e-3;
-        if (crossed && k !== this.released && !this.reduced) {
-          this.caught = k;
-          this.caughtSince = now;
-          this.wantRelease = false;
-        }
-      }
-    }
-    this.director.setJourney(this.caught ?? raw);
+    // only a change of the page's place is the visitor scrolling: our own
+    // writes, and repeats of the place already read, are not
+    if (Math.abs(scrollY - this.wrote) <= 1.5 || scrollY === this.lastY) return;
+    this.lastY = scrollY;
+    this.wrote = -1;
+    this.journey.input(raw, performance.now());
+    this.director.setJourney(this.journey.target);
   }
 
-  // The stops' catch. A stop the scroll reaches holds the camera; it lets
-  // go only when the visitor pushes again after a short pause there (so
-  // scrolling on visits every stop in turn, briefly), and when the gesture
-  // ends the page glides back to it (so a flick can't fly past)
-  private caught: number | null = null;
-  private caughtSince = 0;
-  private released: number | null = null;
-  private wantRelease = false;
-  private prevRaw = 0;
-  private lastDelta = 0;
-  private pushed() {
-    if (this.caught !== null) this.wantRelease = true;
-  }
-
-  private holdCatch() {
-    if (this.caught === null) return;
-    if (this.wantRelease && performance.now() - this.caughtSince > DWELL * 1000) {
-      this.released = this.caught;
-      this.caught = null;
-      this.wantRelease = false;
-      this.director.setJourney(this.prevRaw);
-    }
-  }
-
-  // Settling, like gravity: once the visitor stops scrolling between two
-  // stops, the page glides on to the nearer one, slow to start and slow to
-  // land; any scroll, touch, key or click of theirs lets go at once
-  private glide: { from: number; to: number; t: number; dur: number } | null = null;
-  private wrote = -1;
-  private letGo() {
-    this.glide = null;
-    this.lastScroll = performance.now();
-  }
-
-  private glideTo(k: number) {
-    const to = this.scrollForStop(k);
-    const dist = Math.abs(to - scrollY) / this.stepPx();
-    if (dist < 0.002) return;
-    this.glide = { from: scrollY, to, t: 0, dur: this.reduced ? 0 : Math.min(2.4, Math.max(0.7, 0.6 + dist * 1.1)) };
-  }
-
-  private settle(dt: number) {
+  // Once a frame: when a gesture is over, the journey settles on its
+  // nearest stop (the spring takes the camera there) and the page is put
+  // on that stop under it
+  private settle() {
     if (this.scrollLocked || !this.sm.inWorld) return;
-    this.holdCatch();
-    if (!this.glide) {
-      if (performance.now() - this.lastScroll < 260) return;
-      // the gesture is over: back to the stop that caught it, or else on
-      // to the nearer stop
-      const raw = (scrollY - this.runwayTop()) / this.stepPx();
-      const home = this.caught ?? Math.round(raw);
-      this.caught = null;
-      this.released = null;
-      this.wantRelease = false;
-      this.lastDelta = 0;
-      if (Math.abs(raw - home) > 0.004) this.glideTo(home);
-      else this.director.setJourney(raw);
-      if (!this.glide) {
-        this.lastScroll = Infinity;
-        return;
-      }
-    }
-    const g = this.glide;
-    g.t = g.dur === 0 ? 1 : Math.min(1, g.t + dt / g.dur);
-    const e = 0.5 - Math.cos(Math.PI * g.t) / 2;
-    this.wrote = g.from + (g.to - g.from) * e;
-    scrollTo({ top: this.wrote, behavior: "instant" });
-    if (g.t >= 1) {
-      this.glide = null;
-      this.lastScroll = Infinity; // settled: nothing to do until they scroll
-    }
+    const stop = this.journey.settle(performance.now());
+    if (stop === null) return;
+    this.director.glideTo(stop);
+    this.putPage(stop);
   }
 
   private resize() {
@@ -729,12 +713,19 @@ export class World {
     this.applyQuality();
     // the collection lays itself out again, and the shot is recomposed
     this.collection.setLayout(this.isTall());
+    this.artifacts.forEach((a) => a instanceof CuriositySystem && a.fit(this.isTall()));
     this.collection.reframe(this.director.camera);
     this.readScroll();
   }
 
+  setCompanion(on: boolean) {
+    this.companion.enabled = on;
+  }
+
   setReduced(on: boolean) {
     this.reduced = on;
+    this.companion.reduced = on;
+    this.journey.reduced = on;
     this.director.reduced = on;
     this.artifacts.forEach((a) => (a.reduced = on));
     this.collection.reduced = on;
@@ -751,9 +742,30 @@ export class World {
     this.frame(dt, t);
   };
 
+  // The opening's presence: 1 at Home (the first stop, or any turn of the
+  // loop back to it), easing to 0 as the journey leaves; the camera's
+  // composition and the identity card both follow it
+  private introShown = -1;
+  private introPresence() {
+    const n = STOPS.length;
+    const p = this.director.progress;
+    const d = Math.abs(p - n * Math.round(p / n));
+    const x = Math.min(1, Math.max(0, (d - 0.04) / 0.4));
+    return 1 - x * x * (3 - 2 * x);
+  }
+
   frame(dt: number, t: number) {
     const start = performance.now();
-    this.settle(dt);
+    this.settle();
+    const intro = this.introPresence();
+    this.director.introWeight = intro;
+    if (Math.abs(intro - this.introShown) > 0.002) {
+      this.introShown = intro;
+      const host = this.o.canvas.parentElement;
+      host?.style.setProperty("--intro", intro.toFixed(3));
+      if (intro < 0.03) host?.setAttribute("data-intro", "off");
+      else host?.removeAttribute("data-intro");
+    }
     this.director.update(dt);
     Artifact.eye.copy(this.director.camera.position);
     const cam = this.director.camera;
@@ -770,6 +782,7 @@ export class World {
     for (const a of this.artifacts) a.update(dt, t);
     for (const tr of this.trails) tr.update(dt, t);
     this.collection.update(dt, t);
+    this.fly(dt, t);
     this.stars.update(t);
 
     if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
@@ -782,6 +795,44 @@ export class World {
     this.placeItemLabels();
     this.post.render(t);
     this.measure(performance.now() - start, dt);
+  }
+
+  // The companion's view of the world this frame
+  private fly(dt: number, t: number) {
+    const c = this.companionIn;
+    const d = this.director;
+    c.speed = d.mode === "journey" ? d.speed : 0;
+    c.settled = Math.abs(d.speed) < 0.03 && Math.abs(d.progress - Math.round(d.progress)) < 0.02;
+    const sel = this.selected;
+    if (sel && !this.sm.inWorld) {
+      c.inspecting = c.inspecting ?? { centre: new Vector3(), radius: 1 };
+      sel.worldCentre(c.inspecting.centre);
+      c.inspecting.radius = sel.radius;
+    } else c.inspecting = null;
+    const i = d.nearestStop;
+    const a = this.artifacts[i];
+    c.stop.id = a.id;
+    a.worldCentre(c.stop.centre);
+    c.stop.radius = clearance(a);
+    c.obstacles.forEach((o, k) => this.artifacts[k].worldCentre(o.centre));
+    c.intro = this.introShown < 0 ? 1 : this.introShown;
+    c.idle = (performance.now() - this.lastActive) / 1000;
+    c.tall = this.isTall();
+    // the nearest artifact's colour on the crystal, more the nearer it is
+    const bird = this.companion.pos;
+    let best = 0;
+    let near = Infinity;
+    this.artifacts.forEach((x, k) => {
+      const dist = bird.distanceTo(c.obstacles[k].centre) / clearance(x);
+      if (dist < near) {
+        near = dist;
+        best = k;
+      }
+    });
+    c.tint.copy(this.tones[best].dominant);
+    c.tintAmount = 1 - smoothstep01(Math.min(1, Math.max(0, (near - 1.2) / 3)));
+    c.path = (a as Artifact & { orbitPath?: CompanionInput["path"] }).orbitPath ?? null;
+    this.companion.update(dt, t, c);
   }
 
   // The collection's labels hang under their pieces: shown in the
@@ -891,6 +942,7 @@ export class World {
       for (const a of this.artifacts) a.update(step, t);
       for (const tr of this.trails) tr.update(step, t);
       this.collection.update(step, t);
+      this.fly(step, t);
       if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
         this.sm.send({ type: "REVEALED" });
         this.o.store.set({ revealed: true });
@@ -908,6 +960,7 @@ export class World {
     this.cleanup.forEach((c) => c());
     this.input.dispose();
     this.collection.dispose();
+    this.companion.dispose();
     this.artifacts.forEach((a) => a.dispose());
     this.trails.forEach((t) => t.dispose());
     this.stars.dispose();
@@ -917,4 +970,10 @@ export class World {
     this.timer.dispose();
     document.documentElement.style.overflow = "";
   }
+}
+
+/** How far the companion keeps from an artifact: its own clearance where it
+ *  is an open structure (the orrery's orbits are flown through), else its radius. */
+function clearance(a: Artifact): number {
+  return (a as Artifact & { obstacle?: number }).obstacle ?? a.radius;
 }

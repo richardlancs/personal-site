@@ -873,3 +873,49 @@ body:has(.uv-doc)::after {
 @media (max-aspect-ratio: 1/1), (max-width: 759px) {
   .uv-overview .uv-title { display: none; }
 }
+
+/* The opening identity card (8 December 2026): type on the dark, no box.
+   --intro (0 to 1) is written by the world as the journey leaves Home;
+   each line leaves in turn (--d), the name last */
+.uv-intro {
+  position: fixed;
+  z-index: 7;
+  left: max(24px, 6vw);
+  bottom: max(92px, 13vh);
+  width: min(37rem, 46vw);
+  pointer-events: none;
+}
+.uv-intro::before {
+  content: "";
+  position: absolute;
+  inset: -22% -30% -26% -40%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0));
+}
+.uv-intro > * {
+  --d: 0.3;
+  margin: 0;
+  opacity: clamp(0, calc((var(--intro, 1) - var(--d)) / (1 - var(--d))), 1);
+  transform: translateY(calc((1 - var(--intro, 1)) * -28px));
+  animation: uv-intro-in 820ms var(--uv-ease) calc(var(--d) * 600ms) both;
+}
+.uv-intro-plate { --d: 0.45; font: 500 11px/1.5 var(--uv-mono); letter-spacing: 0.04em; color: var(--uv-dim); }
+.uv-intro-plate span, .uv-intro-eyebrow span { color: var(--uv-live); }
+.uv-intro-eyebrow { --d: 0.2; margin-top: 22px; font: 500 12px/1.5 var(--uv-mono); letter-spacing: 0.06em; color: var(--uv-muted); }
+.uv-intro .uv-intro-name { --d: 0; margin: 6px 0 18px -0.05em; font: 600 clamp(52px, 7.2vw, 120px)/0.92 var(--uv-sans); letter-spacing: -0.04em; white-space: nowrap; }
+.uv-intro-line { max-width: 30rem; font: 400 17px/1.5 var(--uv-sans); color: #c2c8d0; }
+.uv-intro-go { --d: 0.5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; margin-top: 22px; pointer-events: auto; }
+.uv-intro-go .uv-link { color: var(--uv-muted); }
+.uv-intro-begin { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-right: 14px; padding: 0; border: 0; background: none; color: var(--uv-ink); font: 500 13px/1 var(--uv-mono); letter-spacing: 0.04em; cursor: pointer; }
+.uv-intro-rule { width: 34px; height: 1px; background: var(--uv-live); transition: width 280ms var(--uv-ease); }
+@media (hover: hover) { .uv-intro-begin:hover .uv-intro-rule { width: 52px; } }
+.uv[data-intro="off"] .uv-intro, .uv[data-selected] .uv-intro { visibility: hidden; }
+.uv:not([data-intro="off"]) .uv-hint { opacity: 0; }
+@keyframes uv-intro-in { from { filter: opacity(0); translate: 0 14px; } }
+@media (max-aspect-ratio: 1/1), (max-width: 759px) {
+  .uv-intro { left: max(20px, env(safe-area-inset-left)); right: 60px; width: auto; bottom: max(78px, 10vh); }
+  .uv-intro-line { font-size: 16px; }
+  .uv-intro-plate { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .uv-intro > * { animation: none; } }
+.uv-link[aria-pressed="false"] { color: var(--uv-dim); }

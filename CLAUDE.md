@@ -396,6 +396,10 @@ Chromatic Universe (8 December 2026): `universeCss` 5,082, `universeJs`
 1,236,051.
 Living artifacts, Jolt no longer fetched (8 December 2026): `homeInitialJs`
 193,757, `totalJs` 189,787, `totalCss` 17,505, `universeJs` 215,011.
+The companion, the opening card, smooth travel and the Curiosity System
+(8 December 2026): `homeInitialJs` 194,250, `totalJs` 189,787, `totalCss`
+17,505, `universeJs` 226,495, `universeCss` 5,567 (its limit raised to
+5,600 at my word).
 
 ### Standing rules
 
@@ -527,6 +531,25 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   for the site's stated relations only (`places.ts: RELATIONS`). Jolt is
   no longer fetched. Audit and tests: `OBJECT_DESIGN_AUDIT.md`,
   `docs/universe/living/`.
+- Smooth travel, the opening card, the companion and the Curiosity
+  System (8 December 2026, the brief "CELESTIAL COMPANION, SMOOTH SPACE
+  TRAVEL AND IMMERSIVE INTRODUCTION"; on a branch until my yes). The
+  scroll is input only: `engine/Journey.ts` keeps one target (a gesture
+  moves at most one stop, a soft limit past it, a fresh push after
+  `DWELL` carries on, settling by a minimum-jerk tween), the camera
+  follows it on an exact critically damped spring (`FOLLOW` 2.8, the same
+  at any frame rate) along an arc-length path, lingering only near its
+  destination (this replaces the gravity glide, `HOLD` and the catch
+  above). The opening card (`.uv-intro`): the name, role and school, two
+  lines from About, "Scroll to begin the journey" and quiet links, in the
+  HTML, fading as the journey leaves Home (`--intro`). The companion
+  (`engine/companion/`): a crystal swallow drawn in code, flying in the
+  world on a steering controller, clear of the middle, the bar, the
+  ticks, the envelope, the card and the open words; states, stardust and
+  the "Companion" toggle in the bar; lab at `/lab/bird` (`next dev`
+  only). Interests is the Curiosity System (`artifacts/Curiosity.ts`):
+  the five interests on Kepler orbits round a nucleus; the Mobile is
+  retired. Details and measurements: `docs/universe/companion/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

@@ -8,12 +8,10 @@
 
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
 import { RING_CENTRE, STOPS } from "./places";
+import { ArcTable, FOLLOW, holdFor, lingered, springStep } from "./Journey";
 
 // how much the journey lingers at each stop (0 none; below 1 it never stops)
 const HOLD = 0.82;
-// the spring's natural frequency: lower gathers speed more gently and
-// carries it longer, like a mass; higher follows the scroll more tightly
-const FOLLOW = 2.1;
 
 // smootherstep: no jolt at either end (its acceleration starts and ends at 0)
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -21,6 +19,7 @@ const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const _a = new Vector3();
 const _b = new Vector3();
 const _up = new Vector3(0, 1, 0);
+const _c = new Vector3();
 
 type Flight = { fromEye: Vector3; fromLook: Vector3; t: number; dur: number; done: () => void };
 
@@ -33,6 +32,19 @@ export class CameraDirector {
 
   private eyeCurve = new CatmullRomCurve3([new Vector3(), new Vector3(0, 0, -1)]);
   private lookCurve = new CatmullRomCurve3([new Vector3(), new Vector3(0, 0, -1)]);
+  // each stop-to-stop segment of the eye's curve by distance, so equal
+  // progress is equal travel (the curve's own parameter bunches up on
+  // tight bends and stretches on long straights)
+  private arcs: ArcTable[] = [];
+  // the stop being settled toward, and how much the pose lingers at stops
+  // (Journey.ts: holdFor); damped, so it never steps
+  destination = 0;
+  private hold = HOLD;
+  // the opening's composition (the identity card beside the artifact):
+  // 0 none, 1 full; World sets it from where the journey is
+  introWeight = 0;
+  private introAside = 0; // the sideways shift at full weight, in world units
+  private introDrop = 0; // the downward shift (tall screens: the card below)
   // the journey's place follows the scroll as a critically damped spring,
   // so its speed changes smoothly however the scroll arrives (wheel
   // notches, trackpad, a dragged scrollbar)
@@ -95,29 +107,56 @@ export class CameraDirector {
     }
     this.eyeCurve = new CatmullRomCurve3(eyePts, true, "centripetal");
     this.lookCurve = new CatmullRomCurve3(lookPts, true, "centripetal");
+    const p = new Vector3();
+    this.arcs = STOPS.map((_, i) => new ArcTable(i / n, (i + 1) / n, (u) => (this.eyeCurve.getPoint(u % 1, p), [p.x, p.y, p.z])));
+    // the opening: on a wide screen the camera steps left so the artifact
+    // sits right of the card; on a tall one it drops so the card sits below
+    this.introAside = (1 - tall) * 1.85;
+    this.introDrop = 0.3 + tall * 0.8;
   }
 
   // The pose at a place along the journey (any number: the loop repeats
   // every STOPS.length). The place is eased so the camera gathers speed
   // slowly out of a stop and slows into the next, like falling from one
   // well of gravity into another, without ever stopping dead
-  journeyPose(x: number, eye: Vector3, look: Vector3) {
+  journeyPose(x: number, eye: Vector3, look: Vector3, hold = this.hold) {
     const n = STOPS.length;
     const c = ((x % n) + n) % n;
-    const i = Math.floor(c);
-    const f = c - i;
-    const shaped = i + f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * HOLD;
-    // stop i sits at point 2i of 2n, round the closed curve
-    const u = (((shaped / n) % 1) + 1) % 1;
+    const shaped = lingered(c, hold);
+    // stop i sits at point 2i of 2n, round the closed curve; within the
+    // segment, the place is a fraction of its length, not of its parameter
+    const i = Math.min(n - 1, Math.floor(shaped));
+    const u = this.arcs.length ? this.arcs[i].at(shaped - i) % 1 : (((shaped / n) % 1) + 1) % 1;
     this.eyeCurve.getPoint(u, eye);
     this.lookCurve.getPoint(u, look);
+  }
+
+  // The journey's pose with the opening's composition on it
+  private journeyView(x: number, eye: Vector3, look: Vector3) {
+    this.journeyPose(x, eye, look);
+    const w = this.introWeight;
+    if (w <= 0) return;
+    _c.copy(look).sub(eye).cross(_up).normalize();
+    eye.addScaledVector(_c, -this.introAside * w);
+    look.addScaledVector(_c, -this.introAside * w);
+    eye.y -= this.introDrop * w;
+    look.y -= this.introDrop * w;
+  }
+
+  get speed() {
+    return this.velocity;
   }
 
   // The loop: move the journey's place by whole turns without the camera
   // moving (the scroll wraps by the same amount)
   shift(stops: number) {
+    if (this.tween) {
+      this.tween.from += stops;
+      this.tween.to += stops;
+    }
     this.target += stops;
     this.progress += stops;
+    this.destination += stops;
   }
 
   get nearestStop() {
@@ -175,7 +214,7 @@ export class CameraDirector {
   }
 
   returnToJourney(done: () => void) {
-    this.journeyPose(this.progress, _b, _a);
+    this.journeyView(this.progress, _b, _a);
     const eye = _b.clone();
     const look = _a.clone();
     this.mode = "return";
@@ -195,11 +234,25 @@ export class CameraDirector {
 
   // Jump the journey to a stop at once (direct navigation keeps the scroll
   // in step, so the world stays consistent when you return)
+  // An unhurried move of the target itself (settling on a stop, travelling
+  // to one): a minimum-jerk curve over a time set by the distance, which
+  // the spring then follows; the visitor's own scrolling sets the target
+  // directly and cancels it
+  private tween: { from: number; to: number; t: number; dur: number } | null = null;
+  glideTo(x: number) {
+    const d = Math.abs(x - this.target);
+    if (this.reduced || d < 1e-4) return this.setJourney(x, this.reduced);
+    this.tween = { from: this.target, to: x, t: 0, dur: Math.min(2.6, 0.7 + 0.55 * d) };
+  }
+
   setJourney(x: number, instant = false) {
+    this.tween = null;
     this.target = x;
     if (instant) {
       this.progress = x;
       this.velocity = 0;
+      this.destination = Math.round(x);
+      this.hold = HOLD;
     }
   }
 
@@ -223,20 +276,24 @@ export class CameraDirector {
         f.done();
       }
     } else if (this.mode === "journey") {
+      if (this.tween) {
+        const tw = this.tween;
+        tw.t = Math.min(1, tw.t + dt / tw.dur);
+        this.target = tw.from + (tw.to - tw.from) * ease(tw.t);
+        if (tw.t >= 1) this.tween = null;
+      }
       if (this.reduced) {
         this.progress = this.target;
         this.velocity = 0;
       } else {
-        // a few sub-steps keep the spring stable when frames run long
-        const steps = Math.ceil(dt / (1 / 120));
-        const h = dt / steps;
-        for (let s = 0; s < steps; s++) {
-          const a = FOLLOW * FOLLOW * (this.target - this.progress) - 2 * FOLLOW * this.velocity;
-          this.velocity += a * h;
-          this.progress += this.velocity * h;
-        }
+        // the exact critically damped step: no sub-steps, no frame-rate
+        // dependence (Journey.ts)
+        [this.progress, this.velocity] = springStep(this.progress, this.velocity, this.target, FOLLOW, dt);
       }
-      this.journeyPose(this.progress, this.eye, this.look);
+      this.destination = Math.round(this.tween ? this.tween.to : this.target);
+      const want = holdFor(this.progress, this.destination, HOLD);
+      this.hold = this.reduced ? want : MathUtils.damp(this.hold, want, 4, dt);
+      this.journeyView(this.progress, this.eye, this.look);
       if (this.intro > 0) {
         this.intro = Math.max(0, this.intro - dt / 2.4);
         const i = this.reduced ? 0 : ease(this.intro);

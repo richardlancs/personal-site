@@ -1,0 +1,9 @@
+{ "trackpad@60": {  "final": 0.002,  "peak": 0.429,  "maxSpeed": 5.23,  "maxAccel": 16.9,  "stalledWhileInput": 0.1,  "settleTime": 3.88 },
+ "wheel@60": {  "final": 0,  "peak": 0.268,  "maxSpeed": 2.53,  "maxAccel": 11.6,  "stalledWhileInput": 0,  "settleTime": 2.97 },
+ "reverse@60": {  "final": 0,  "peak": 0.151,  "maxSpeed": 1,  "maxAccel": 5.4,  "stalledWhileInput": 0.07,  "settleTime": 3.5 },
+ "flick@60": {  "final": 1,  "peak": 1.101,  "maxSpeed": 17.27,  "maxAccel": 50,  "stalledWhileInput": 0.72,  "settleTime": 3.55 },
+ "trackpad@120": {  "final": 0,  "peak": 0.425,  "maxSpeed": 5.22,  "maxAccel": 17.1,  "stalledWhileInput": 0.12,  "settleTime": 3.89 },
+ "wheel@120": {  "final": 0,  "peak": 0.237,  "maxSpeed": 1.96,  "maxAccel": 9.4,  "stalledWhileInput": 0.01,  "settleTime": 2.92 },
+ "reverse@120": {  "final": 0,  "peak": 0.142,  "maxSpeed": 0.91,  "maxAccel": 5.3,  "stalledWhileInput": 0.09,  "settleTime": 3.41 },
+ "flick@120": {  "final": 1,  "peak": 1.101,  "maxSpeed": 17.28,  "maxAccel": 50.3,  "stalledWhileInput": 0.73,  "settleTime": 3.57 },
+ "trackpad 60vs120": 0.0775, "wheel 60vs120": 0.3028, "reverse 60vs120": 0.102, "flick 60vs120": 0.2591}
