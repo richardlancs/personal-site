@@ -436,34 +436,10 @@ body:has(.uv-doc)::after {
 }
 
 /* Phase 3: the folio, the archive and the mobile */
-.uv-sub {
-  margin: 18px 0 10px;
-  font: 500 12px/1.2 var(--uv-mono);
-  letter-spacing: 0.04em;
-  color: var(--uv-muted);
-}
-.uv-note { margin: -8px 0 16px; font: 400 14px/1.5 var(--uv-sans); color: var(--uv-muted); }
 .uv-stack { margin: 0 0 14px; font: 400 13px/1.6 var(--uv-mono); color: var(--uv-muted); }
 .uv-skills { margin: 0 0 8px; display: grid; gap: 12px; }
 .uv-skills dt { font: 500 12px/1.2 var(--uv-mono); color: var(--uv-muted); margin-bottom: 4px; }
 .uv-skills dd { margin: 0; font: 400 15px/1.5 var(--uv-sans); }
-.uv-photos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
-}
-.uv-photos img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border: 1px solid var(--uv-line);
-}
-.uv-stepper { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; }
-.uv-stepper .uv-key:first-child { margin-right: auto; }
 .uv-count { font: 500 12px/1 var(--uv-mono); color: var(--uv-muted); padding: 0 6px; }
 .uv-sr {
   position: absolute;
@@ -915,8 +891,24 @@ body:has(.uv-doc)::after {
 @keyframes uv-intro-in { from { filter: opacity(0); translate: 0 14px; } }
 @media (max-aspect-ratio: 1/1), (max-width: 759px) {
   .uv-intro { left: max(20px, env(safe-area-inset-left)); right: 60px; width: auto; bottom: max(78px, 10vh); }
+  .uv-sign .uv-sign-title { font-size: clamp(34px, 9vw, 52px); }
   .uv-intro-line { font-size: 16px; }
   .uv-intro-plate { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .uv-intro > * { animation: none; } }
 .uv-link[aria-pressed="false"] { color: var(--uv-dim); }
+
+/* The section indicators (9 December 2026): each stop's brief title as the
+   journey arrives there. It is the opening card (class uv-intro: its place,
+   shade, eyebrow, rule, line, plate and entrance, the title first and its
+   details after), held fully present (--intro 1), at a smaller title and a
+   quicker entrance (450 ms); out over 560 ms (signs.ts: SIGN; the world
+   sets data-phase) */
+.uv-sign { --intro: 1; transition: opacity 560ms var(--uv-ease); }
+.uv[data-intro] .uv-sign { visibility: visible; }
+.uv-sign > * { animation-duration: 450ms; }
+.uv-sign .uv-intro-eyebrow { display: flex; gap: 12px; align-items: center; margin: 0; }
+.uv-sign-title { --d: 0; margin: 8px 0 12px -0.04em; font: 600 clamp(40px, 4.4vw, 72px)/0.95 var(--uv-sans); letter-spacing: -0.04em; white-space: nowrap; }
+.uv-sign .uv-intro-line { font-size: 15px; text-wrap: balance; }
+.uv-sign .uv-intro-plate { margin-top: 16px; }
+.uv-sign[data-phase="out"] { opacity: 0; }

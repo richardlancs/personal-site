@@ -1,0 +1,13 @@
+{
+ "method": "lab screenshots, rig level 0 vs 1, same frozen frame, bloom off",
+ "probe_sphere": {
+  "changedPx": 0,
+  "px": 20000,
+  "maxChannelDelta": 0
+ },
+ "bird": {
+  "changedPx": 13849,
+  "px": 45100,
+  "maxChannelDelta": 218
+ }
+}

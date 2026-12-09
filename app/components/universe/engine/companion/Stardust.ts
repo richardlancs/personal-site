@@ -11,9 +11,10 @@
 // twinkle are worked out on the GPU from its birth time, so nothing is
 // allocated and nothing is updated per mote per frame.
 
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, Vector3 } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, Vector3, type Object3D } from "three";
 import { COMPANION } from "../palette";
-import type { CrystalBird } from "./Bird";
+// what it is shed from: the bird's heart and its emitters (wingtips, tail)
+type Source = { heart: Object3D; emitters: Object3D[] };
 
 const _p = new Vector3();
 
@@ -118,7 +119,7 @@ export class Stardust {
   }
 
   // rate: motes a second (the companion sets it from the bird's speed)
-  update(dt: number, t: number, bird: CrystalBird, rate: number) {
+  update(dt: number, t: number, bird: Source, rate: number) {
     this.mat.uniforms.uTime.value = t;
     this.mat.uniforms.uLevel.value = this.level;
     if (this.level <= 0 || dt <= 0) return;
@@ -134,7 +135,7 @@ export class Stardust {
   }
 
   // a small release of motes all at once (a greeting)
-  burst(bird: CrystalBird, t: number, count = 26) {
+  burst(bird: Source, t: number, count = 26) {
     for (let k = 0; k < count; k++) {
       const src = k % 3 === 0 ? bird.heart : bird.emitters[k % bird.emitters.length];
       src.getWorldPosition(_p);

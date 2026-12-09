@@ -5,6 +5,7 @@
 import type { ArtifactId } from "./places";
 import type { WorldState } from "./StateMachine";
 import type { CollectionPhase } from "./collections";
+import type { SignState } from "./signs";
 
 export type UniverseSnapshot = {
   mode: "loading" | "running" | "fallback";
@@ -21,6 +22,8 @@ export type UniverseSnapshot = {
   item: number | null;
   itemHovered: number | null;
   itemReady: boolean;
+  // the section indicator showing, if any (signs.ts)
+  sign: SignState;
 };
 
 type Listener = () => void;
