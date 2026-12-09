@@ -147,9 +147,9 @@ const GLSL_BODY = /* glsl */ `
   float cr = 0.5 + 0.5 * cos(uRibs * T);
   float rib = cr * cr * cr;
   float drib = -1.5 * uRibs * cr * cr * sin(uRibs * T);
-  float th2 = lb.x * (1.0 + uRidge * rib) * (1.0 + 0.9 * hot);
+  float th2 = lb.x * (1.0 + uRidge * rib) * (1.0 + 1.4 * hot);
   float ca = cos(aRib.y), sa = sin(aRib.y);
-  vec3 hopfPos = P + ww * (ca * hw) + nn * (sa * th2 + hot * 0.03);
+  vec3 hopfPos = P + ww * (ca * hw) + nn * (sa * th2 + hot * 0.05);
   hopfPos = hopfPos * lb.z + vec3(0.0, lb.y, 0.0);
   vec3 hopfN = normalize(ww * (ca * th2) + nn * (sa * hw));
   float slope = sa * lb.x * uRidge * drib / max(length(Pt), 1e-4);
@@ -434,7 +434,7 @@ export class Manifold extends Artifact {
     this.hotAmt = damp(this.hotAmt, touching ? 1 : 0, still ? 60 : 7, dt);
     this.u.hot.value.x = this.hotId;
     this.u.hot.value.y = this.hotAmt;
-    this.shared.touchAmt.value = 0.9 * this.hotAmt;
+    this.shared.touchAmt.value = 1.3 * this.hotAmt;
 
     // the light inside: the heart of the core circle
     const pulse = still ? 0 : Math.sin(t * 1.1) * 0.5 + 0.5;

@@ -14,7 +14,7 @@
    "finalProgress": 7.3,
    "travelAfterInputStops": 0.9364,
    "travelAfterInputWorld": 7.274,
-   "msMovingAfterInput": 3733
+   "msMovingAfterInput": 3750
   },
   {
    "inputStops": -0.6,
@@ -22,7 +22,7 @@
    "finalProgress": 6.7,
    "travelAfterInputStops": -0.5619,
    "travelAfterInputWorld": 3.683,
-   "msMovingAfterInput": 3533
+   "msMovingAfterInput": 3550
   }
  ],
  "reverse": {
@@ -39,8 +39,26 @@
   "maxOverMin": 2.72
  },
  "nav": {
-  "jumpOnInterrupt": 0.0459,
+  "cameraMoveOnInterruptFrame": 0.0459,
+  "worldPerStepOfThatSize": 0.4526,
   "maxStepAfter": 0.3621,
   "restsAtScroll": 0.26149
+ },
+ "birdManual": {
+  "0.5 stops/s": {
+   "framesScrolling": 240,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  },
+  "1 stops/s": {
+   "framesScrolling": 120,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  },
+  "2 stops/s": {
+   "framesScrolling": 60,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  }
  }
 }

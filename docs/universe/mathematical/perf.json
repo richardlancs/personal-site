@@ -1,0 +1,58 @@
+{
+ "before": {
+  "identity": {
+   "scene": {
+    "calls": 148,
+    "triangles": 159906
+   },
+   "swiftshaderMsPerFrame": 1066.6,
+   "alone": {
+    "calls": 128,
+    "triangles": 151970,
+    "swiftshaderMs": 749.3
+   },
+   "artifactUpdateMs": 0.058
+  },
+  "contact": {
+   "scene": {
+    "calls": 163,
+    "triangles": 204786
+   },
+   "swiftshaderMsPerFrame": 591.2,
+   "alone": {
+    "calls": 135,
+    "triangles": 88146,
+    "swiftshaderMs": 388.2
+   },
+   "artifactUpdateMs": 0.002
+  }
+ },
+ "after": {
+  "identity": {
+   "scene": {
+    "calls": 104,
+    "triangles": 213632
+   },
+   "swiftshaderMsPerFrame": 966.1,
+   "alone": {
+    "calls": 82,
+    "triangles": 199936,
+    "swiftshaderMs": 674.2
+   },
+   "artifactUpdateMs": 0.005
+  },
+  "contact": {
+   "scene": {
+    "calls": 126,
+    "triangles": 361560
+   },
+   "swiftshaderMsPerFrame": 724.1,
+   "alone": {
+    "calls": 100,
+    "triangles": 184664,
+    "swiftshaderMs": 448.6
+   },
+   "artifactUpdateMs": 0.014
+  }
+ }
+}
