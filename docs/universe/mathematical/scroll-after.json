@@ -1,0 +1,47 @@
+{
+ "gesture": [
+  {
+   "inputStops": 0.3,
+   "progressAtInputEnd": 6.3015,
+   "finalProgress": 6.3015,
+   "travelAfterInputStops": 0,
+   "travelAfterInputWorld": 0,
+   "msMovingAfterInput": 0
+  },
+  {
+   "inputStops": 1,
+   "progressAtInputEnd": 7.2888,
+   "finalProgress": 7.2888,
+   "travelAfterInputStops": 0,
+   "travelAfterInputWorld": 0,
+   "msMovingAfterInput": 0
+  },
+  {
+   "inputStops": -0.6,
+   "progressAtInputEnd": 6.7034,
+   "finalProgress": 6.7034,
+   "travelAfterInputStops": 0,
+   "travelAfterInputWorld": 0,
+   "msMovingAfterInput": 0
+  }
+ ],
+ "reverse": {
+  "framesUntilReversal": 1
+ },
+ "steadyLagStops": 0,
+ "uniform": {
+  "meanWorldPerStep": 0.4529,
+  "min": 0.4479,
+  "max": 0.4535,
+  "p10": 0.4519,
+  "p90": 0.4534,
+  "spread": 0.003,
+  "maxOverMin": 1.01
+ },
+ "nav": {
+  "cameraMoveOnInterruptFrame": 0.4533,
+  "worldPerStepOfThatSize": 0.4529,
+  "maxStepAfter": 0,
+  "restsAtScroll": 0
+ }
+}

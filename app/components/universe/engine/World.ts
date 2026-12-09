@@ -314,7 +314,7 @@ export class World {
     // start in the middle turn of the loop, so there is room both ways
     if (scrollY - this.runwayTop() < STOPS.length * this.stepPx() * 0.5) scrollTo({ top: this.scrollForStop(STOPS.length), behavior: "instant" });
     this.journey.reset(this.rawScroll());
-    this.director.setJourney(this.journey.target, true);
+    this.director.setJourney(this.director.stopsAt(this.journey.target), true);
 
     // compile every material before the first frame, so nothing stalls
     // the first time it comes into view
@@ -476,7 +476,7 @@ export class World {
     // the journey moves to this artifact's stop, so Back returns here
     const i = stopIndex(id);
     const here = this.nearestTurn(i);
-    this.journey.goTo(here, this.rawScroll());
+    this.journey.goTo(this.director.units(here), this.rawScroll());
     this.savedScroll = this.scrollForStop(here);
     this.director.setJourney(here, true);
     this.lockScroll(true);
@@ -616,16 +616,17 @@ export class World {
   }
 
   // Travel to a stop along the journey (the progress ticks, the name):
-  // the nearest way round the loop. The target goes there at once and the
-  // spring carries the camera; the page is put on that stop under it,
-  // which nothing on the screen shows (the camera follows the target, not
-  // the page)
+  // the nearest way round the loop, an explicit journey with its own
+  // deliberate ease. The page is put on that stop under it at once, which
+  // nothing on the screen shows (the camera follows the journey's tween,
+  // not the page); a scroll of the visitor's own takes over from wherever
+  // the tween has reached
   travel(i: number) {
     if (!this.sm.inWorld) return;
     const k = this.nearestTurn(i);
-    this.journey.goTo(k, this.rawScroll());
+    this.journey.goTo(this.director.units(k), this.rawScroll());
     this.putPage(k);
-    this.director.glideTo(this.journey.target);
+    this.director.glideTo(k);
   }
 
   // The copy of stop i nearest where the journey is, round the loop
@@ -654,11 +655,13 @@ export class World {
     return this.o.runway.getBoundingClientRect().top + scrollY;
   }
 
+  // stop k's place on the page: the runway is measured by distance along
+  // the path (CameraDirector.units), not one equal share per stop
   private scrollForStop(k: number) {
-    return this.runwayTop() + k * this.stepPx();
+    return this.runwayTop() + this.director.units(k) * this.stepPx();
   }
 
-  // The page's scroll, in stops along the runway
+  // The page's scroll, in units of distance along the runway's path
   private rawScroll() {
     return (scrollY - this.runwayTop()) / this.stepPx();
   }
@@ -678,8 +681,25 @@ export class World {
     if (this.scrollLocked) return;
     const n = STOPS.length;
     const raw = this.rawScroll();
+    // only a change of the page's place is the visitor scrolling: our own
+    // writes, and repeats of the place already read, are not
+    if (Math.abs(scrollY - this.wrote) > 1.5 && scrollY !== this.lastY) {
+      // the visitor's own scroll during an explicit journey takes over from
+      // wherever that journey has reached: nothing is forced to finish, and
+      // the camera doesn't lurch back toward where the scroll had been
+      if (this.director.tweening) {
+        const before = this.wrote >= 0 ? this.wrote : this.lastY >= 0 ? this.lastY : scrollY;
+        this.journey.anchor(this.director.units(this.director.target), (before - this.runwayTop()) / this.stepPx());
+      }
+      this.lastY = scrollY;
+      this.wrote = -1;
+      this.journey.input(raw);
+      this.director.setJourney(this.director.stopsAt(this.journey.target));
+    }
     // the loop: kept within the middle of the runway by jumping a whole
-    // turn, which looks the same, so the scroll never meets an end
+    // turn, which looks the same, so the scroll never meets an end. The
+    // scroll that crossed the edge has been taken in full above, so the
+    // jump loses none of it
     if (raw < n * 0.5 || raw > n * (LOOPS - 0.5)) {
       const turns = raw < n * 0.5 ? 1 : -1;
       this.director.shift(turns * n);
@@ -687,22 +707,7 @@ export class World {
       this.wrote = scrollY + turns * n * this.stepPx();
       scrollTo({ top: this.wrote, behavior: "instant" });
       this.journey.resynced(this.rawScroll());
-      return;
     }
-    // only a change of the page's place is the visitor scrolling: our own
-    // writes, and repeats of the place already read, are not
-    if (Math.abs(scrollY - this.wrote) <= 1.5 || scrollY === this.lastY) return;
-    // the visitor's own scroll during an explicit journey takes over from
-    // wherever that journey has reached: nothing is forced to finish, and
-    // the camera doesn't lurch back toward where the scroll had been
-    if (this.director.tweening) {
-      const before = this.wrote >= 0 ? this.wrote : this.lastY >= 0 ? this.lastY : scrollY;
-      this.journey.anchor(this.director.target, (before - this.runwayTop()) / this.stepPx());
-    }
-    this.lastY = scrollY;
-    this.wrote = -1;
-    this.journey.input(raw);
-    this.director.setJourney(this.journey.target);
   }
 
   private resize() {
@@ -710,13 +715,21 @@ export class World {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.director.camera.aspect = innerWidth / innerHeight;
     this.director.camera.updateProjectionMatrix();
+    // a new screen recomposes the path, and so its measure: the journey
+    // keeps its place, and the page is put where that place now is
+    const keep = this.director.progress;
     this.director.compose(innerWidth / innerHeight);
     this.applyQuality();
     // the collection lays itself out again, and the shot is recomposed
     this.collection.setLayout(this.isTall());
     this.artifacts.forEach((a) => a instanceof CuriositySystem && a.fit(this.isTall()));
     this.collection.reframe(this.director.camera);
-    this.readScroll();
+    if (!this.scrollLocked && !this.director.tweening && this.director.mode === "journey") {
+      this.wrote = this.scrollForStop(keep);
+      scrollTo({ top: this.wrote, behavior: "instant" });
+      this.journey.reset(this.rawScroll());
+      this.director.setJourney(this.director.stopsAt(this.journey.target), true);
+    } else this.readScroll();
   }
 
   setCompanion(on: boolean) {
@@ -747,17 +760,15 @@ export class World {
   // composition and the identity card both follow it
   private introShown = -1;
   private introPresence() {
-    const n = STOPS.length;
-    const p = this.director.progress;
-    const d = Math.abs(p - n * Math.round(p / n));
-    const x = Math.min(1, Math.max(0, (d - 0.04) / 0.4));
-    return 1 - x * x * (3 - 2 * x);
+    // where the journey is this frame: the scroll's place (the camera goes
+    // straight there), so the card never trails it by a frame
+    const dr = this.director;
+    return dr.introAt(dr.mode === "journey" && !dr.tweening ? dr.target : dr.progress);
   }
 
   frame(dt: number, t: number) {
     const start = performance.now();
     const intro = this.introPresence();
-    this.director.introWeight = intro;
     if (Math.abs(intro - this.introShown) > 0.002) {
       this.introShown = intro;
       const host = this.o.canvas.parentElement;

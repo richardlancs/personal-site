@@ -1,70 +1,42 @@
 // The journey's motion (app/components/universe/engine/Journey.ts): the
-// spring is frame-rate independent, the scroll's intent never jumps, and
-// the journey rests exactly where the scroll rests: no stop is ever
-// preferred to any other place (9 December 2026: no snapping).
+// scroll's intent never jumps, the journey is exactly where the scroll is
+// (9 December 2026: no snapping; then no spring, no momentum, no easing
+// into stops), and equal scroll is equal distance along the path.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ArcTable, ScrollJourney, lingered, springStep } from "../app/components/universe/engine/Journey.ts";
+import { ArcTable, PathMeasure, ScrollJourney } from "../app/components/universe/engine/Journey.ts";
+import * as J from "../app/components/universe/engine/Journey.ts";
 
-const run = (hz, seconds, to = 1, omega = 2.8) => {
-  let x = 0, v = 0;
-  const out = [];
-  for (let i = 0; i < hz * seconds; i++) {
-    [x, v] = springStep(x, v, to, omega, 1 / hz);
-    out.push(x);
-  }
-  return out;
-};
-
-test("the spring moves identically at 30, 60, 120 and 144 Hz", () => {
-  const a = run(60, 2), b = run(120, 2), c = run(30, 2), d = run(144, 2);
-  for (let i = 0; i < a.length; i++) {
-    assert.ok(Math.abs(a[i] - b[2 * i + 1]) < 1e-9, `60 vs 120 at frame ${i}`);
-    if (i % 2 === 1) assert.ok(Math.abs(a[i] - c[(i - 1) / 2]) < 1e-9, `60 vs 30 at frame ${i}`);
-  }
-  // 144 Hz: compare at whole seconds
-  assert.ok(Math.abs(a[59] - d[143]) < 1e-9);
-});
-
-test("the spring never overshoots (critically damped)", () => {
-  for (const x of run(120, 6)) assert.ok(x <= 1 + 1e-12);
-});
-
-// a gesture: raw moves by `by` over n events, then nothing; the camera's
-// spring runs for `rest` seconds after it. Returns [target, progress]
-const gesture = (start, by, hz = 60, rest = 6) => {
+// a gesture: raw moves by `by` over n events, then nothing
+const gesture = (start, by) => {
   const j = new ScrollJourney();
   j.reset(start);
-  let x = start, v = 0, raw = start;
+  let raw = start;
   const n = 20;
-  for (let i = 0; i < hz * (1 + rest); i++) {
-    if (i < n) j.input((raw += by / n));
-    [x, v] = springStep(x, v, j.target, 2.8, 1 / hz);
-  }
-  return [j.target, x];
+  for (let i = 0; i < n; i++) j.input((raw += by / n));
+  return [j.target];
 };
 
-test("the journey rests exactly where the scroll stops: 12%, 27%, 46%, 63%, 89%", () => {
+test("no spring, momentum or response curve is left to carry the camera", () => {
+  for (const name of ["springStep", "FOLLOW", "lingered"]) assert.equal(J[name], undefined, `${name} is gone`);
+});
+
+test("the journey is exactly where the scroll stops: 12%, 27%, 46%, 63%, 89%", () => {
   for (const f of [0.12, 0.27, 0.46, 0.63, 0.89]) {
     for (const dir of [1, -1]) {
-      const [target, x] = gesture(6, dir * f);
-      assert.ok(Math.abs(target - (6 + dir * f)) < 1e-9, `target ${target} for ${dir * f}`);
-      assert.ok(Math.abs(x - (6 + dir * f)) < 1e-4, `camera rests at ${x}, asked ${6 + dir * f}`);
+      const [atEnd] = gesture(6, dir * f);
+      assert.ok(Math.abs(atEnd - (6 + dir * f)) < 1e-9, `target ${atEnd} for ${dir * f}`);
     }
   }
 });
 
-test("random places along the journey, forward and back, at 60 and 120 Hz", () => {
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let k = 0; k < 40; k++) {
-    const start = 6 + rnd() * 6;
-    const by = (rnd() - 0.5) * 5;
-    for (const hz of [60, 120]) {
-      const [, x] = gesture(start, by, hz);
-      assert.ok(Math.abs(x - (start + by)) < 1e-4, `${start} + ${by} rested at ${x}`);
-    }
-  }
+test("reversing the scroll reverses the journey on the very next event", () => {
+  const j = new ScrollJourney();
+  j.reset(6);
+  j.input(6.2);
+  j.input(6.3);
+  j.input(6.29);
+  assert.ok(Math.abs(j.target - 6.29) < 1e-12);
 });
 
 test("a long flick goes as far as the scroll goes, with no limit at a stop", () => {
@@ -93,21 +65,34 @@ test("our own writes to the page never move the target", () => {
   assert.ok(Math.abs(j.target - 3.5) < 1e-9);
 });
 
-test("the path's shape keeps stops at whole numbers and never turns back", () => {
-  for (const s of [0, 1, 5]) assert.ok(Math.abs(lingered(s, 0.3) - s) < 1e-12);
-  let prev = -1;
-  for (let x = 0; x <= 6; x += 0.001) {
-    const y = lingered(x, 0.3);
-    assert.ok(y > prev, `not monotonic at ${x}`);
-    prev = y;
-  }
-});
-
 test("arc-length tables give equal distance for equal fractions", () => {
   // a curve whose parameter bunches up: x = u^3
   const t = new ArcTable(0, 1, (u) => [u * u * u, 0, 0], 400);
   for (const f of [0.25, 0.5, 0.75]) {
     const u = t.at(f);
     assert.ok(Math.abs(u * u * u - f) < 0.01, `at ${f}: ${u ** 3}`);
+  }
+});
+
+test("the whole loop by distance: equal units are equal length, stops land where their distance puts them", () => {
+  const lengths = [10, 6, 8, 12, 9, 15];
+  const m = new PathMeasure(lengths);
+  const total = lengths.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(m.units(3) - (6 * (10 + 6 + 8)) / total) < 1e-12);
+  // a unit is the same length of path in every stretch
+  const lenAt = (u) => {
+    const i = Math.floor(m.progress(u)) % 6;
+    return lengths[i] / (m.at[i + 1] - m.at[i]);
+  };
+  for (const u of [0.1, 1.4, 2.9, 3.3, 4.8, 5.9]) assert.ok(Math.abs(lenAt(u) - total / 6) < 1e-9);
+  // round trips, across turns and below zero
+  for (const p of [-7.3, -0.01, 0, 0.5, 2.25, 5.999, 6, 13.7]) assert.ok(Math.abs(m.progress(m.units(p)) - p) < 1e-9, `${p}`);
+  // whole turns line up in both measures, so the loop's jump is exact
+  for (const p of [0.3, 4.1]) assert.ok(Math.abs(m.units(p + 6) - m.units(p) - 6) < 1e-12);
+  let prev = -Infinity;
+  for (let u = -6; u <= 12; u += 0.01) {
+    const p = m.progress(u);
+    assert.ok(p > prev);
+    prev = p;
   }
 });
