@@ -39,7 +39,7 @@
 //                 an occasional stretch or a turn of the head
 
 import { Color, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
-import { CrystalBird, type FlightPose } from "./Bird";
+import { BIRD_REACH, CrystalBird, type FlightPose } from "./OrigamiBird";
 import { Stardust } from "./Stardust";
 
 export type CompanionState = "arrival" | "hovering" | "guiding" | "gliding" | "investigating" | "inspecting" | "returning" | "resting";
@@ -63,6 +63,8 @@ export type CompanionInput = {
   // the identity card's box on the screen, in NDC (x0, y0 bottom-left,
   // x1, y1 top-right), measured from the page; null when it isn't shown
   card: { x0: number; y0: number; x1: number; y1: number } | null;
+  // a section indicator's words while one shows (World: signBoxNow)
+  sign: { x0: number; y0: number; x1: number; y1: number } | null;
   idle: number; // seconds since the visitor last did anything
   tall: boolean; // a portrait or narrow screen
   // the colour of the nearest artifact, and how near it is (0..1)
@@ -107,7 +109,7 @@ const C_NAV = 7.1;
 const A_NAV = 110;
 // the bird's reach round its centre, in its own units (the wingtips and
 // the tail streamers), for keeping all of it in frame, not just its middle
-const REACH = 1.05;
+const REACH = BIRD_REACH;
 // where the composition likes it on an explicit journey, in NDC: 15% to
 // 85% across, 15% to 75% down
 const COMFORT = { x0: -0.7, x1: 0.7, y0: -0.5, y1: 0.7 };
@@ -242,6 +244,13 @@ export class Companion {
     } else if (inp.intro > 0.2 && !k) {
       if (!inp.tall && x < 0.05 && y < 0.25) x = 0.05;
       if (inp.tall && y < 0) y = 0;
+    }
+    // a section indicator's words, while one shows: out over its top
+    const sg = inp.sign;
+    if (sg && x + rx > sg.x0 - 0.03 && x - rx < sg.x1 + 0.03 && y + ry > sg.y0 - 0.03 && y - ry < sg.y1 + 0.04) {
+      const above = sg.y1 + 0.05 + ry;
+      if (above < 0.78 - ry) y = above;
+      else x = sg.x1 + 0.03 + rx;
     }
     // the open words: the right side (wide), the lower half (tall)
     if (inp.inspecting && !inp.tall && x > 0.1) x = -0.7;
@@ -590,9 +599,10 @@ export class Companion {
       p.hover = 0;
       p.tailSpread = 0.15 + 0.4 * Math.abs(this.bankNow);
     } else if (st === "guiding" || st === "returning" || (st === "arrival" && this.stateT > 0.6)) {
+      // the origami bird: long held glides between slow strokes
       p.freq = 4.6;
-      p.flap = 0.85 + 0.15 * effort;
-      p.glide = 0.1;
+      p.flap = 0.7 + 0.25 * effort;
+      p.glide = 0.3 * (1 - effort);
       p.hover = 0.25 * (1 - flying);
       p.tailSpread = 0.35 + 0.4 * Math.abs(this.bankNow);
     } else if (st === "resting") {

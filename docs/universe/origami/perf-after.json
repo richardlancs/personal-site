@@ -1,0 +1,55 @@
+{
+ "0": {
+  "with": {
+   "calls": 74,
+   "triangles": 97936,
+   "ms": 473.4
+  },
+  "without": {
+   "calls": 50,
+   "triangles": 97280,
+   "ms": 430.5
+  }
+ },
+ "2": {
+  "with": {
+   "calls": 152,
+   "triangles": 223536,
+   "ms": 544.1
+  },
+  "without": {
+   "calls": 110,
+   "triangles": 222256,
+   "ms": 540.7
+  }
+ },
+ "0.5": {
+  "with": {
+   "calls": 68,
+   "triangles": 92000,
+   "ms": 308.1
+  },
+  "without": {
+   "calls": 44,
+   "triangles": 91344,
+   "ms": 296
+  }
+ },
+ "3.5": {
+  "with": {
+   "calls": 68,
+   "triangles": 92000,
+   "ms": 316
+  },
+  "without": {
+   "calls": 44,
+   "triangles": 91344,
+   "ms": 256.5
+  }
+ },
+ "birdCpuMs": 0.0029,
+ "bird": {
+  "meshes": 13,
+  "triangles": 656
+ }
+}

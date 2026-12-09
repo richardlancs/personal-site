@@ -402,6 +402,8 @@ The companion, the opening card, smooth travel and the Curiosity System
 5,600 at my word).
 The Manifold, the Convergence and direct scroll (9 December 2026):
 `homeInitialJs` 194,518, `universeJs` 230,566, `universeCss` 5,577.
+The origami bird and the section indicators (9 December 2026):
+`homeInitialJs` 195,045, `universeJs` 248,618, `universeCss` 5,587.
 
 ### Standing rules
 
@@ -598,6 +600,22 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   (`cosmos/Events.ts`, none in still view); the bird leans toward the
   constellation in view when still between stops. Never moves the camera.
   Details and measurements: `docs/universe/cosmos/`.
+- Celestial origami and section identity (9 December 2026, the brief
+  "Celestial origami and section identity refinement"; on a branch until
+  my yes): the first stop is titled Richard (`UniverseShell.tsx:
+  ARTIFACTS`; its engine id stays `identity`, written `#richard`,
+  `#identity` still read). The companion is an origami bird
+  (`companion/origami.ts`, `OrigamiBird.ts`): a crane's bird base read as
+  rigid crystal plates with bevels in satin silver, flat normals, the
+  crane's neck and reverse-folded head, the swallow's three-segment pleated
+  wings and forked tail, each joint a rotation about a fold line; no
+  transmission, no emissive part; lit by the same rig and studio. Studies
+  (crane, swallow, swan, the hybrid) at `/lab/bird`. Every stop but the
+  first gets a brief indicator as the journey arrives (`engine/signs.ts`:
+  zones with hysteresis, once per visit, the destination only on an
+  explicit journey, never between stops, never moving the camera), drawn
+  as the opening card itself (`.uv-intro.uv-sign`). Details and
+  measurements: `docs/universe/origami/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

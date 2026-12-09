@@ -1,11 +1,14 @@
 // The bird lab's scene: the world's own light rig, pure black, the bird at
 // the origin with its own light tent. window.__bird: pose(name),
 // view(az, el, d), look(mode: "crystal" | "clay" | "silhouette"),
-// bloom(on), freeze(t), variant(name: a key of BIRD_LOOKS), light(mode:
-// "neutral" | "warm" | "blue" | "magenta" | "minimal")
-import { Color, DirectionalLight, HemisphereLight, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Timer, Vector3, WebGLRenderer } from "three";
+// bloom(on), freeze(t), variant(name: a key of BIRD_FORMS: "crane",
+// "swallow", "swan", "celestial"; the crystal swallow they replaced is in
+// git history before 9 December 2026), light(mode:
+// "neutral" | "warm" | "blue" | "magenta" | "minimal"), rig(level), probe(on)
+import { Color, DirectionalLight, HemisphereLight, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, SphereGeometry, PerspectiveCamera, PMREMGenerator, Scene, Timer, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { BIRD_LOOKS, CrystalBird, type FlightPose } from "../engine/companion/Bird";
+import { CrystalBird, type FlightPose } from "../engine/companion/OrigamiBird";
+import { BIRD_FORMS } from "../engine/companion/origami";
 import { Stardust } from "../engine/companion/Stardust";
 import { PostFX } from "../engine/PostFX";
 import { jewelStudio, studioScene } from "../engine/kit";
@@ -14,6 +17,7 @@ import { detectWide, setGamut, setOutput } from "../engine/colour";
 export const POSES: Record<string, FlightPose> = {
   hover: { freq: 5.2, flap: 0.8, glide: 0, hover: 1, tailSpread: 1, tailYaw: 0, tailPitch: 0.1, lookYaw: 0, lookPitch: 0, bank: 0 },
   guide: { freq: 4.2, flap: 1, glide: 0.1, hover: 0.15, tailSpread: 0.35, tailYaw: 0, tailPitch: 0, lookYaw: 0, lookPitch: 0, bank: 0 },
+  still: { freq: 0, flap: 0, glide: 0.6, hover: 0, tailSpread: 0.4, tailYaw: 0, tailPitch: 0, lookYaw: 0, lookPitch: 0, bank: 0 },
   glide: { freq: 3, flap: 0.04, glide: 1, hover: 0, tailSpread: 0.15, tailYaw: 0, tailPitch: -0.05, lookYaw: 0, lookPitch: 0, bank: 0 },
   rest: { freq: 3.2, flap: 0.45, glide: 0.2, hover: 0.8, tailSpread: 0.7, tailYaw: 0, tailPitch: 0.1, lookYaw: 0.4, lookPitch: 0.1, bank: 0 },
 };
@@ -40,8 +44,13 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
   lamp.position.set(3, 1, 2);
   scene.add(key, rim, hemi, lamp);
   const tent = pmrem.fromScene(jewelStudio(), 0.04).texture;
+  const probe = new Mesh(new SphereGeometry(0.35, 48, 24), new MeshStandardMaterial({ color: "#808080", roughness: 0.35 }));
+  probe.position.set(1.4, 0, 0);
+  probe.visible = false;
+  scene.add(probe);
   const camera = new PerspectiveCamera(34, innerWidth / innerHeight, 0.02, 100);
-  let bird = new CrystalBird(1);
+  const make = (name: string) => new CrystalBird(1, BIRD_FORMS[name] ?? BIRD_FORMS.celestial);
+  let bird = make("celestial");
   bird.setEnvironment(tent);
   scene.add(bird.root);
   const dust = new Stardust(220, Math.min(devicePixelRatio, 2), innerHeight);
@@ -104,19 +113,18 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
       return bird;
     },
     variant: (name: string) => {
-      const look = BIRD_LOOKS[name];
-      if (!look) return Object.keys(BIRD_LOOKS);
+      if (!BIRD_FORMS[name]) return Object.keys(BIRD_FORMS);
       const q = bird.root.position.clone();
       scene.remove(bird.root);
       bird.dispose();
       originals.clear();
-      bird = new CrystalBird(1, look);
+      bird = make(name);
       bird.setEnvironment(tent);
       bird.root.position.copy(q);
       bird.crystalsLevel(tentLevel);
       scene.add(bird.root);
       if (frozen !== null) api.freeze(frozen);
-      return look.name;
+      return name;
     },
     light: (mode: string) => {
       const [c, l, k, e] = LIGHTS[mode] ?? LIGHTS.neutral;
@@ -129,6 +137,13 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
       bird.crystalsLevel(e);
     },
     pose: (name: string) => (pose = POSES[name] ?? pose),
+    // the bird's own rig, 0 off (its isolation: the probe beside it must
+    // not change when it is turned up or down)
+    rig: (level: number) => (bird.rig.level = level),
+    // a neutral grey sphere beside the bird, lit by the scene only
+    probe: (on: boolean) => {
+      probe.visible = on;
+    },
     view,
     look,
     bloom: (on: boolean) => (post.bloom.strength = on ? 0.42 : 0),

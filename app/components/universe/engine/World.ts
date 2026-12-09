@@ -29,6 +29,7 @@ import { Archive, type ArchiveCard } from "./artifacts/Archive";
 import { CuriositySystem, type InterestKind } from "./artifacts/Curiosity";
 import { CameraDirector } from "./CameraDirector";
 import { ALIGN, Alignment, ScrollJourney } from "./Journey";
+import { SectionSigns } from "./signs";
 import { Companion, type CompanionInput, type Obstacle } from "./companion/Companion";
 import { Interaction } from "./Interaction";
 import { LOOPS, RING_CENTRE, STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
@@ -124,6 +125,9 @@ export class World {
   // the crystal swallow that travels with the visitor (companion/)
   readonly companion: Companion;
   private companionIn!: CompanionInput;
+  // the section indicators: when each stop's sign shows (signs.ts). They
+  // read the journey and never move it
+  private signs = new SectionSigns(STOPS.length);
   private lastActive = performance.now(); // when the visitor last did anything (ms)
   private itemLabels: HTMLElement[] = [];
   reduced: boolean;
@@ -279,6 +283,7 @@ export class World {
       obstacles,
       intro: 1,
       card: null,
+      sign: null,
       idle: 0,
       tall: this.isTall(),
       tint: new Color(),
@@ -746,6 +751,7 @@ export class World {
     if (raw < n * 0.5 || raw > n * (LOOPS - 0.5)) {
       const turns = raw < n * 0.5 ? 1 : -1;
       this.director.shift(turns * n);
+      this.signs.shift(turns * n);
       this.journey.shift(turns * n);
       this.align.shift(turns * n, this.director.measure);
       this.wrote = scrollY + turns * n * this.stepPx();
@@ -756,6 +762,7 @@ export class World {
 
   private resize() {
     this.card = undefined;
+    this.signBox = undefined;
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.director.camera.aspect = innerWidth / innerHeight;
     this.director.camera.updateProjectionMatrix();
@@ -829,6 +836,7 @@ export class World {
     }
     this.director.update(dt);
     this.alignTick();
+    this.signTick();
     Artifact.eye.copy(this.director.camera.position);
     const cam = this.director.camera;
     this.light(dt);
@@ -895,6 +903,17 @@ export class World {
     d.settle(z.stop, Alignment.duration(z));
   }
 
+  // The section indicators: arrivals only (signs.ts). Independent of the
+  // alignment above: neither reads the other
+  private signTick() {
+    const d = this.director;
+    const allowed = this.sm.inWorld && !this.selected && !this.collection.isOpen;
+    if (this.signs.update({ progress: d.progress, now: performance.now(), allowed, destination: d.destination })) {
+      this.signBox = undefined;
+      this.o.store.set({ sign: this.signs.state });
+    }
+  }
+
   get aligning() {
     return this.director.settling;
   }
@@ -918,6 +937,17 @@ export class World {
     }
     if (!isFinite(l)) return (this.card = null);
     return (this.card = { x0: (l / innerWidth) * 2 - 1, x1: (r / innerWidth) * 2 - 1, y0: 1 - (b / innerHeight) * 2, y1: 1 - (t / innerHeight) * 2 });
+  }
+
+  // The section indicator's words on the screen, in NDC (measured once it
+  // has laid out): the bird keeps off them as it does the opening card
+  private signBox: { x0: number; y0: number; x1: number; y1: number } | null | undefined;
+  private signBoxNow() {
+    if (this.signBox) return this.signBox;
+    const el = this.o.canvas.parentElement?.querySelector<HTMLElement>(".uv-sign");
+    const q = el?.getBoundingClientRect();
+    if (!q || !q.width) return null;
+    return (this.signBox = { x0: (q.left / innerWidth) * 2 - 1, x1: (q.right / innerWidth) * 2 - 1, y0: 1 - (q.bottom / innerHeight) * 2, y1: 1 - (q.top / innerHeight) * 2 });
   }
 
   // The companion's view of the world this frame
@@ -951,6 +981,7 @@ export class World {
     c.obstacles.forEach((o, k) => this.artifacts[k].worldCentre(o.centre));
     c.intro = this.introShown < 0 ? 1 : this.introShown;
     c.card = c.intro > 0.2 ? this.cardBox() : null;
+    c.sign = this.signs.state && this.signs.state.phase !== "out" ? this.signBoxNow() : null;
     c.idle = (performance.now() - this.lastActive) / 1000;
     c.tall = this.isTall();
     // the nearest artifact's colour on the crystal, more the nearer it is
@@ -1090,6 +1121,7 @@ export class World {
     for (let s = 0; s < seconds; s += step) {
       t += step;
       this.director.update(step);
+      this.signTick();
       Artifact.eye.copy(this.director.camera.position);
       for (const a of this.artifacts) a.update(step, t);
       for (const tr of this.trails) tr.update(step, t);

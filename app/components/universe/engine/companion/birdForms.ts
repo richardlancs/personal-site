@@ -1,16 +1,10 @@
-// The crystal swallow's geometry (CrystalBirdGeometry), drawn in code.
+// A crystal feather, drawn in code. It was the crystal swallow's (the
+// companion until 9 December 2026, now the origami bird: origami.ts); the
+// Curiosity System still grows one (Curiosity.ts).
 //
-// Why a swallow: of the small graceful birds it is the one whose outline
-// says travel. Its long pointed wings, its sickle glide and its forked tail
-// read at a glance, in silhouette alone, at the size it flies here (a
-// hummingbird's outline is a blur of wings, and hovering is what it does,
-// not journeying). Swallows are also the old sailors' sign of a journey
-// made and a way home, which is what this one is for.
-//
-// Every piece is a solid with real thickness, faceted so it reads as cut
-// crystal: the body a cut teardrop with a head and a fine beak; each
-// feather its own vane with a raised shaft, its length, width, sweep,
-// camber, twist, thickness and tip all its own, so no two are alike.
+// A solid with real thickness, faceted so it reads as cut crystal: its
+// own vane with a raised shaft, its length, width, sweep, camber, twist,
+// thickness and tip all its own.
 //
 // Each vertex carries where it sits in its colour family (aTone: x the
 // tone, y how thin the crystal is there) and how far along its feather
@@ -158,91 +152,3 @@ const smooth01 = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
 };
-
-// The body: one continuous sculpted form from the tail's root (-Z) to the
-// crown (+Z): a slender torso, the breast full and low, a waist at the
-// nape, a round head. Cut as a jeweller cuts a long stone: the rings line
-// up, so each side is one long polished facet running the body's length
-// (smooth along it, a crisp line between sides), with a narrow table along
-// the back. Lies along +Z (the bird's forward)
-export function crystalBody(length = 0.62, sides = 12) {
-  // [z along the body 0..1, half-width, half-height, centre lift]
-  const prof: [number, number, number, number][] = [
-    [0.0, 0.03, 0.026, 0.012],
-    [0.1, 0.052, 0.046, 0.004],
-    [0.24, 0.085, 0.08, -0.006],
-    [0.4, 0.108, 0.104, -0.012],
-    [0.52, 0.112, 0.108, -0.01], // the breast
-    [0.62, 0.1, 0.094, 0.0],
-    [0.7, 0.074, 0.072, 0.016], // the nape
-    [0.76, 0.074, 0.074, 0.026],
-    [0.84, 0.082, 0.078, 0.032], // the head
-    [0.92, 0.07, 0.064, 0.032],
-    [0.97, 0.044, 0.04, 0.028],
-    [1.0, 0.016, 0.016, 0.026],
-  ];
-  const k = length * 2.2;
-  const S = new Strips();
-  const rail = (i: number) =>
-    prof.map(([z, hw, hh, lift]) => {
-      const a = (i / sides) * Math.PI * 2;
-      // the back flatter than the belly
-      const c = Math.cos(a);
-      const y = c > 0 ? c * hh * 0.82 : c * hh;
-      return new Vector3(Math.sin(a) * hw * k, (y + lift) * k, (z - 0.5) * length);
-    });
-  const g = prof.map(([z]) => z);
-  for (let i = 0; i < sides; i++) {
-    const a = rail(i);
-    const b = rail(i + 1);
-    const tone = (side: number) => prof.map(([z]) => [0.08 + 0.3 * Math.abs(z - 0.5) + 0.22 * side, 0.25 + 0.4 * side] as [number, number]);
-    // the belly (sides facing down) a step deeper than the back
-    const down = Math.max(0, -Math.cos(((i + 0.5) / sides) * Math.PI * 2));
-    S.strip(a, b, tone(1 - down), tone(1 - down), g, false);
-  }
-  // close the tail's end: a small cone
-  const tail = rail(0).length;
-  void tail;
-  for (let i = 0; i < sides; i++) {
-    const a = rail(i)[0];
-    const b = rail(i + 1)[0];
-    const c = new Vector3(0, prof[0][3] * k, -0.5 * length - 0.006);
-    S.strip([a, c], [b, c], [[0.2, 0.2], [0.2, 0.2]], [[0.2, 0.2], [0.2, 0.2]], [0, 0], true);
-  }
-  return S.build();
-}
-
-// The beak: short and fine, a swallow's, four-sided, from its base at the
-// origin forward along +Z
-export function beak(len = 0.07, w = 0.022) {
-  const tip = new Vector3(0, -0.006, len);
-  const base = [new Vector3(0, w * 0.55, 0), new Vector3(w * 0.5, 0, 0), new Vector3(0, -w * 0.45, 0), new Vector3(-w * 0.5, 0, 0)];
-  const pos: number[] = [];
-  for (let i = 0; i < 4; i++) {
-    const a = base[i];
-    const b = base[(i + 1) % 4];
-    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, tip.x, tip.y, tip.z);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-// A small cut gem (the heart inside the breast, the eyes): an elongated
-// octahedron with a girdle
-export function gem(r: number, stretch = 1.4) {
-  const pts = [new Vector3(0, 0, r * stretch), new Vector3(0, 0, -r * stretch)];
-  const ring = Array.from({ length: 6 }, (_, i) => new Vector3(Math.cos((i / 6) * Math.PI * 2) * r, Math.sin((i / 6) * Math.PI * 2) * r, 0));
-  const pos: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    const a = ring[i];
-    const b = ring[(i + 1) % 6];
-    pos.push(pts[0].x, pts[0].y, pts[0].z, a.x, a.y, a.z, b.x, b.y, b.z);
-    pos.push(pts[1].x, pts[1].y, pts[1].z, b.x, b.y, b.z, a.x, a.y, a.z);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}

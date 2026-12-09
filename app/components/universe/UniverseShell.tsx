@@ -41,13 +41,16 @@ const subscribeGamut = (cb: () => void) => {
 };
 const readGamut = () => CSS.supports("color", "color(display-p3 1 0 0)") && matchMedia(P3).matches;
 
-const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
-  { id: "identity", title: "Identity", kind: "Manifold" },
-  { id: "about", title: "About", kind: "Folio" },
-  { id: "projects", title: "Projects", kind: "Forge" },
-  { id: "background", title: "Background", kind: "Lattice" },
-  { id: "interests", title: "Interests", kind: "Curiosity System" },
-  { id: "contact", title: "Contact", kind: "Convergence" },
+// The first stop is Richard's own (9 December 2026: "Rename the Identity
+// section to Richard"); its id stays "identity" inside the engine, and
+// the old address #identity still leads there (ALIASES)
+const ARTIFACTS: { id: ArtifactId; title: string; kind: string; figure: string }[] = [
+  { id: "identity", title: "Richard", kind: "Manifold", figure: "Manifold, circles of the Hopf fibration, each linked with every other" },
+  { id: "about", title: "About", kind: "Folio", figure: "Folio, three aces of blue glass" },
+  { id: "projects", title: "Projects", kind: "Forge", figure: "Forge, a card index of smoked glass, one card per project" },
+  { id: "background", title: "Background", kind: "Lattice", figure: "Lattice, two Goldberg shells, a degree and what grows from it" },
+  { id: "interests", title: "Interests", kind: "Curiosity System", figure: "Curiosity System, five interests on Kepler orbits" },
+  { id: "contact", title: "Contact", kind: "Convergence", figure: "Convergence, a hyperbolic tree, one branch per way to reach me" },
 ];
 
 const initial: UniverseSnapshot = {
@@ -62,18 +65,23 @@ const initial: UniverseSnapshot = {
   item: null,
   itemHovered: null,
   itemReady: false,
+  sign: null,
 };
 
 // The address of a place in the universe: "" the universe, "#about" an
 // artifact, "#projects/marketlab" a piece of a collection
 type Route = { id: ArtifactId | null; slug: string | null };
 const IDS = new Set<string>(["identity", "about", "projects", "background", "interests", "contact"]);
+// the address a stop is written at, where it isn't its id; the id is read too
+const ALIASES: Partial<Record<ArtifactId, string>> = { identity: "richard" };
+const FROM_ALIAS = new Map(Object.entries(ALIASES).map(([id, a]) => [a, id]));
 function parseHash(hash: string): Route {
-  const [id, slug] = hash.replace(/^#\/?/, "").split("/");
+  const [raw, slug] = hash.replace(/^#\/?/, "").split("/");
+  const id = FROM_ALIAS.get(raw) ?? raw;
   if (!IDS.has(id)) return { id: null, slug: null };
   return { id: id as ArtifactId, slug: id === PROJECTS.parent && slug ? slug : null };
 }
-const hashOf = (r: Route) => (r.id ? `#${r.id}${r.slug ? `/${r.slug}` : ""}` : "");
+const hashOf = (r: Route) => (r.id ? `#${ALIASES[r.id] ?? r.id}${r.slug ? `/${r.slug}` : ""}` : "");
 const depthOf = (r: Route) => (r.id ? (r.slug ? 2 : 1) : 0);
 const parentOf = (r: Route): Route => (r.slug ? { id: r.id, slug: null } : { id: null, slug: null });
 
@@ -86,7 +94,7 @@ function supportsWebGL2() {
   }
 }
 
-// The companion (the crystal swallow) may be switched off; the choice is
+// The companion (the origami bird) may be switched off; the choice is
 // remembered on this device
 const COMPANION_KEY = "uv-companion";
 const companionListeners = new Set<() => void>();
@@ -360,7 +368,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
           <a className="uv-link" href={content.links.resume} target="_blank" rel="noreferrer">
             Résumé
           </a>
-          <button className="uv-link" hidden={!running} aria-pressed={companion} onClick={() => writeCompanion(!companion)} title="The crystal swallow that travels with you">
+          <button className="uv-link" hidden={!running} aria-pressed={companion} onClick={() => writeCompanion(!companion)} title="The origami bird that travels with you">
             Companion
           </button>
           <button ref={indexKey} className="uv-link" aria-expanded={indexOpen} aria-controls="uv-index" onClick={() => setIndexOpen((o) => !o)}>
@@ -374,7 +382,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
           (the world sets --intro and data-intro on .uv) */}
       <section className="uv-intro" aria-labelledby="uv-intro-name">
         <p className="uv-intro-plate" aria-hidden="true">
-          <span>Fig. 01</span> Manifold, circles of the Hopf fibration, each linked with every other
+          <span>Fig. 01</span> {ARTIFACTS[0].figure}
         </p>
         <p className="uv-intro-eyebrow">
           {content.intro.role} <span aria-hidden="true">·</span> {content.intro.school}
@@ -406,6 +414,17 @@ export default function UniverseShell({ content }: { content: UniverseContent })
           </a>
         </div>
       </section>
+
+      {/* The section indicator: each stop's brief title as the journey
+          arrives there, in the opening card's language (signs.ts decides
+          when; the stop 0 sign is the opening card itself) */}
+      {snap.sign && (
+        <SectionSign key={snap.sign.seq} i={snap.sign.stop} phase={snap.sign.phase} subtitle={subtitleOf(ARTIFACTS[snap.sign.stop].id, content)} />
+      )}
+      {/* read aloud once on arrival (the drawn sign comes and goes) */}
+      <p className="uv-sr" role="status">
+        {snap.sign && snap.sign.phase !== "out" ? `${num(snap.sign.stop)} ${ARTIFACTS[snap.sign.stop].title}: ${subtitleOf(ARTIFACTS[snap.sign.stop].id, content)}` : ""}
+      </p>
 
       <ol id="uv-index" className="uv-index" hidden={!indexOpen}>
         {ARTIFACTS.map((a, i) => (
@@ -591,6 +610,34 @@ function Links({ c, only }: { c: UniverseContent; only?: ("resume" | "github" | 
         </li>
       )}
     </ul>
+  );
+}
+
+// One short line under a stop's title, from the stop's own content
+function subtitleOf(id: ArtifactId, c: UniverseContent) {
+  const dot = " · ";
+  if (id === "about") return c.about.map((a) => a.heading).join(dot);
+  if (id === "projects") return `${c.projects.length} projects${dot}Skills`;
+  if (id === "background") return [...new Set(c.background.map((b) => b.organization))].join(dot);
+  if (id === "interests") return c.interests.map((x) => x.name).join(dot);
+  if (id === "contact") return ["Email", "GitHub", "LinkedIn", "Résumé"].join(dot);
+  return c.intro.role;
+}
+
+function SectionSign({ i, phase, subtitle }: { i: number; phase: "in" | "hold" | "out"; subtitle: string }) {
+  const a = ARTIFACTS[i];
+  return (
+    <div className="uv-intro uv-sign" data-phase={phase} aria-hidden="true">
+      <p className="uv-intro-eyebrow">
+        <span className="uv-intro-rule" />
+        <span>{num(i)}</span> / {num(ARTIFACTS.length - 1)}
+      </p>
+      <p className="uv-sign-title">{a.title}</p>
+      <p className="uv-intro-line">{subtitle}</p>
+      <p className="uv-intro-plate">
+        <span>Fig. {num(i)}</span> {a.figure}
+      </p>
+    </div>
   );
 }
 
