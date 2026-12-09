@@ -108,8 +108,11 @@ const writeCompanion = (on: boolean) => {
   companionListeners.forEach((l) => l());
 };
 
-// screens of scroll from one stop to the next
-const STEP = 150;
+// screens of scroll from one stop to the next (an average stretch of the
+// path: the runway is measured by distance). 200 since 9 December 2026,
+// was 150: 75% of the sensitivity, the slower, more deliberate journey
+// (docs/universe/polish/)
+const STEP = 200;
 
 const num = (i: number) => String(i + 1).padStart(2, "0");
 

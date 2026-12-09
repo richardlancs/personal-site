@@ -81,6 +81,7 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
     bird.update(frozen !== null ? 0 : dt, t, pose, false);
     camera.getWorldDirection(p);
     bird.face(Math.atan2(-p.x, -p.z));
+    bird.light(camera.quaternion, dt, false);
     if (fly) {
       bird.root.position.set(Math.sin(t * 0.8) * 1.4, Math.sin(t * 1.3) * 0.2, Math.cos(t * 0.8) * 0.6 - 0.4);
       bird.root.lookAt(p.set(Math.sin((t + 0.05) * 0.8) * 1.4, Math.sin((t + 0.05) * 1.3) * 0.2, Math.cos((t + 0.05) * 0.8) * 0.6 - 0.4));

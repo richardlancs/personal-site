@@ -169,3 +169,118 @@ export class PathMeasure {
     return turn * n + i + (c - this.at[i]) / span;
   }
 }
+
+// ---------------------------------------------------------------------
+// Premium navigation (9 December 2026, the brief "Permanent companion
+// lighting and premium navigation polish"; docs/universe/polish/).
+//
+// Steadiness. The camera's place is the scroll's place passed through one
+// first-order, frame-rate-independent low-pass (an exponential approach,
+// rate STEADY per second): a wheel's 100px notch or an uneven run of
+// trackpad events no longer lands in one frame as a jolt, and the camera
+// has covered 95% of a wheel notch in 133 ms and is fully at rest in
+// 267 ms. It holds no
+// velocity, so nothing can carry on, overshoot or accelerate: it can only
+// ever close the gap to where the scroll is, and reverses the moment the
+// scroll does. Browsers' own wheel smoothing and the OS's trackpad inertia
+// arrive as scroll positions and pass through it unchanged in kind.
+export const STEADY = 24;
+
+// One step of the low-pass: from `shown` toward `target` over dt seconds
+export function steady(shown: number, target: number, dt: number, rate = STEADY) {
+  if (rate <= 0) return target;
+  const d = target - shown;
+  // the last two ten-thousandths of a unit (about a pixel of travel at a
+  // stop's distance): arrived, so the camera comes fully to rest
+  if (Math.abs(d) < 2e-4) return target;
+  return shown + d * (1 - Math.exp(-rate * dt));
+}
+
+// Proximity alignment. After the visitor has done nothing for IDLE_MS and
+// the journey rests within a small capture zone round a stop's ideal view,
+// the camera settles onto it, once. Everywhere else the journey stays
+// exactly where it was left, for ever: being nearest a stop is not enough.
+export const ALIGN = {
+  idleMs: 5000,
+  // the zone each side of a stop: this share of the stretch of path on
+  // that side (so an irregular loop gets its own size on each side; two
+  // zones on one stretch can never meet)
+  zone: 0.1,
+  // after an attempt (done or interrupted) the stop is disarmed until the
+  // journey has gone this many zone-widths away from it
+  rearm: 1.3,
+  // the settle's duration: minMs for a tiny correction up to maxMs at the
+  // zone's edge
+  minMs: 600,
+  maxMs: 900,
+  // stops per second under which the journey counts as at rest
+  still: 0.02,
+};
+
+export type Capture = { stop: number; units: number; dist: number; radius: number };
+
+// The capture zone the place `u` (units) is in, if any: stop is the
+// journey's place of that stop counting round the loop (in stops), units
+// its place in units, dist the distance to it along the path, radius the
+// zone on that side
+export function captureAt(m: PathMeasure, u: number, zone = ALIGN.zone): Capture | null {
+  const n = m.n;
+  const turn = Math.floor(u / n);
+  const c = u - turn * n;
+  let i = 0;
+  while (i < n - 1 && m.at[i + 1] <= c) i++;
+  const len = m.at[i + 1] - m.at[i];
+  const radius = zone * len;
+  const fromStart = c - m.at[i];
+  const toEnd = m.at[i + 1] - c;
+  if (fromStart <= radius) return { stop: turn * n + i, units: turn * n + m.at[i], dist: fromStart, radius };
+  if (toEnd <= radius) return { stop: turn * n + i + 1, units: turn * n + m.at[i + 1], dist: toEnd, radius };
+  return null;
+}
+
+// The alignment's own state: when the visitor last did anything that
+// navigates, and which stop has had its one attempt. Pure: World feeds it
+// the clock, the place and whether everything else allows it
+export class Alignment {
+  lastInput = 0;
+  // the stop (counting round the loop) already tried, until the journey
+  // has gone well away from it
+  private tried: { stop: number; units: number; radius: number } | null = null;
+
+  // anything the visitor does to navigate or interact
+  input(now: number) {
+    this.lastInput = now;
+  }
+
+  // the loop moved by whole turns: the tried stop moves with it
+  shift(stops: number, m: PathMeasure) {
+    if (this.tried) {
+      this.tried.stop += stops;
+      this.tried.units = m.units(this.tried.stop);
+    }
+  }
+
+  // Should the camera settle now, and onto what? `ok` is everything else
+  // (in the world, nothing open, hovered or travelling, at rest, motion
+  // allowed): checked by the caller this same frame, so the decision is
+  // made on the state as it is, never on a stale timer
+  check(now: number, u: number, m: PathMeasure, ok: boolean): Capture | null {
+    if (this.tried && Math.abs(u - this.tried.units) > this.tried.radius * ALIGN.rearm) this.tried = null;
+    if (!ok || now - this.lastInput < ALIGN.idleMs) return null;
+    const z = captureAt(m, u);
+    if (!z || z.dist < 1e-4) return null;
+    if (this.tried && this.tried.stop === z.stop) return null;
+    return z;
+  }
+
+  // an attempt has begun: one per stop until the journey leaves it
+  began(z: Capture) {
+    this.tried = { stop: z.stop, units: z.units, radius: z.radius };
+  }
+
+  // the settle's duration for a capture, in seconds
+  static duration(z: Capture) {
+    const f = Math.min(1, z.dist / Math.max(1e-6, z.radius));
+    return (ALIGN.minMs + (ALIGN.maxMs - ALIGN.minMs) * f) / 1000;
+  }
+}

@@ -96,3 +96,83 @@ test("the whole loop by distance: equal units are equal length, stops land where
     prev = p;
   }
 });
+
+// ---- Premium navigation (9 December 2026, docs/universe/polish/)
+const { ALIGN, Alignment, STEADY, captureAt, steady } = J;
+
+test("the steadying low-pass only closes the gap: no overshoot, no carry, reverses at once", () => {
+  // one wheel notch is about 0.055 units at 2 screens a stop
+  const N = 0.055;
+  let x = 0;
+  const xs = [];
+  for (let f = 0; f < 30; f++) xs.push((x = steady(x, N, 1 / 60)));
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] >= xs[i - 1] && xs[i] <= N, "monotone, never past the target");
+  assert.ok(xs[7] >= 0.95 * N, "95% within an eighth of a second");
+  assert.ok(xs[15] === N, `${xs[15]} after 267 ms: at rest`);
+  // the same at any frame rate: 6 frames at 30 Hz = 12 at 60 Hz
+  let a = 0, b = 0;
+  for (let f = 0; f < 6; f++) a = steady(a, 1, 1 / 30);
+  for (let f = 0; f < 12; f++) b = steady(b, 1, 1 / 60);
+  assert.ok(Math.abs(a - b) < 1e-9);
+  // the target turns back: the very next step moves back
+  const y = steady(0.8, 0.5, 1 / 60);
+  assert.ok(y < 0.8);
+  assert.ok(STEADY >= 15, "short: a fifth of a second, not a spring");
+});
+
+const lengths = [10, 6, 8, 12, 9, 15];
+const m = new PathMeasure(lengths);
+
+test("capture zones are a tenth of the stretch on each side, by distance, and never overlap", () => {
+  for (let i = 0; i < 6; i++) {
+    const prev = m.at[i] - (i === 0 ? m.at[6] - m.at[5] : m.at[i] - m.at[i - 1]);
+    const next = m.at[i + 1];
+    const before = (m.at[i] - prev) * ALIGN.zone, after = (next - m.at[i]) * ALIGN.zone;
+    const z1 = captureAt(m, m.at[i] + after * 0.95);
+    assert.equal(z1?.stop, i);
+    assert.equal(captureAt(m, m.at[i] + after * 1.05), null, "just outside after");
+    const z2 = captureAt(m, 6 + m.at[i] - before * 0.95);
+    assert.equal(z2?.stop, 6 + i, "before, counting round the loop");
+    assert.equal(captureAt(m, 6 + m.at[i] - before * 1.05), null, "just outside before");
+  }
+  // halfway between two stops: nothing, wherever the nearest stop is
+  for (let i = 0; i < 6; i++) assert.equal(captureAt(m, (m.at[i] + m.at[i + 1]) / 2), null);
+});
+
+const place = (i, f) => m.at[i] + f * (m.at[i + 1] - m.at[i]); // fraction f along stretch i
+
+test("alignment: only after five idle seconds, only inside a zone, once", () => {
+  const al = new Alignment();
+  al.input(0);
+  const u = place(2, 0.04); // just past stop 2, inside its zone
+  assert.equal(al.check(4000, u, m, true), null, "4 s: no");
+  const z = al.check(5100, u, m, true);
+  assert.equal(z?.stop, 2, "5.1 s: settles onto stop 2");
+  al.began(z);
+  // interrupted, then left near the same stop: not again
+  al.input(6000);
+  assert.equal(al.check(20000, place(2, 0.05), m, true), null, "no second attempt near the same stop");
+  // gone well away and back: armed again
+  al.check(21000, place(2, 0.5), m, true);
+  al.input(21000);
+  assert.equal(al.check(27000, place(2, 0.05), m, true)?.stop, 2);
+});
+
+test("alignment: never between stops, however long; never when anything else is going on", () => {
+  const al = new Alignment();
+  al.input(0);
+  for (const f of [0.11, 0.3, 0.5, 0.7, 0.89]) for (const t of [5000, 10000, 30000, 60000, 3600000]) assert.equal(al.check(t, place(1, f), m, true), null, `${f} at ${t}`);
+  assert.equal(al.check(60000, place(1, 0.03), m, false), null, "inspecting, hovering, travelling: no");
+  // an input just before the threshold restarts the clock
+  al.input(4900);
+  assert.equal(al.check(6000, place(1, 0.03), m, true), null);
+  assert.ok(al.check(9950, place(1, 0.03), m, true));
+});
+
+test("alignment backwards: approaching a stop from after it", () => {
+  const al = new Alignment();
+  al.input(0);
+  const z = al.check(6000, place(3, 0.96), m, true);
+  assert.equal(z?.stop, 4);
+  assert.ok(Alignment.duration(z) >= 0.6 && Alignment.duration(z) <= 0.9);
+});
