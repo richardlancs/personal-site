@@ -577,6 +577,16 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   pulses along its real edges; jade to pale crystal). Shared maths in
   `engine/mathforms.ts`. Details and measurements:
   `docs/universe/mathematical/`.
+- Permanent bird lighting and premium navigation (9 December 2026, the
+  brief "Permanent companion lighting and premium navigation polish"; on
+  a branch until my yes): the bird has its own four-light rig in its
+  materials only (`companion/lightRig.ts`: key, fill, rim, accent in the
+  camera's frame; the world's light on it held to 40%, half grey); the
+  scroll is 75% as sensitive (`STEP` 200) through one short low-pass
+  (`Journey.ts: steady`, no velocity); after 5 s idle within 10% of a
+  stretch of a stop, the camera settles onto it once (`Alignment`),
+  never between stops, cancelled by any input. Details and measurements:
+  `docs/universe/polish/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

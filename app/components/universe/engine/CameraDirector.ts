@@ -4,11 +4,15 @@
 //   focus:   an eased flight to a composed view of one artifact, then held
 //            there (zoom by wheel or pinch) while the visitor inspects it
 //   return:  an eased flight back to wherever the journey was
+// Within the journey, one thing at a time moves its target: the scroll
+// (direct), an explicit journey (the index, the name: glideTo) or the
+// gentle alignment onto a stop the visitor rested near (settle); the
+// visitor's scroll cancels either tween at once
 // The pointer adds a small parallax in every mode.
 
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
 import { RING_CENTRE, STOPS } from "./places";
-import { ArcTable, PathMeasure } from "./Journey";
+import { ArcTable, PathMeasure, steady } from "./Journey";
 
 // smootherstep: no jolt at either end (its acceleration starts and ends at 0)
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -36,6 +40,9 @@ export class CameraDirector {
   private views: ArcTable[] = [];
   // the whole loop by distance: the scroll's units to stops and back
   measure = new PathMeasure([1, 1, 1, 1, 1, 1]);
+  // the camera's place in units, a short low-pass behind the target
+  // (Journey.ts: steady): no velocity, so it can only close the gap
+  private shownU = 0;
   // an explicit destination (the index, the name, a link), while the
   // camera is travelling to it; null in ordinary scrolling
   destination: number | null = null;
@@ -118,6 +125,7 @@ export class CameraDirector {
     this.views = [];
     this.views = STOPS.map((_, i) => new ArcTable(0, 1, (g) => (this.viewAt(i, g, p, q), [p.x, p.y, p.z]), 96));
     this.measure = new PathMeasure(this.views.map((a) => a.length));
+    this.shownU = this.measure.units(this.progress);
   }
 
   // The opening's composition at a place: 1 at Identity, easing to 0 by
@@ -170,6 +178,7 @@ export class CameraDirector {
     }
     this.target += stops;
     this.progress += stops;
+    this.shownU += stops;
     if (this.destination !== null) this.destination += stops;
   }
 
@@ -250,12 +259,32 @@ export class CameraDirector {
   // moves on a minimum-jerk curve over a time set by the distance, and the
   // camera is where it is; the visitor's own scrolling sets the target
   // directly and cancels it
-  private tween: { from: number; to: number; t: number; dur: number } | null = null;
+  private tween: { from: number; to: number; t: number; dur: number; settle: boolean } | null = null;
   glideTo(x: number) {
     this.destination = x;
     const d = Math.abs(x - this.target);
     if (this.reduced || d < 1e-4) return this.setJourney(x, this.reduced);
-    this.tween = { from: this.target, to: x, t: 0, dur: Math.min(2.6, 0.7 + 0.55 * d) };
+    this.tween = { from: this.target, to: x, t: 0, dur: Math.min(2.6, 0.7 + 0.55 * d), settle: false };
+  }
+
+  // The gentle alignment (Journey.ts: Alignment): a short smootherstep of
+  // the target over the little way left to a stop's composed view. Not a
+  // destination: the companion keeps its place in the frame rather than
+  // setting off on a journey; and the visitor's scroll cancels it as it
+  // does any tween
+  settle(x: number, dur: number) {
+    this.destination = null;
+    if (this.reduced) return;
+    this.tween = { from: this.target, to: x, t: 0, dur, settle: true };
+  }
+
+  get settling() {
+    return this.tween?.settle ?? false;
+  }
+
+  // the camera has caught up with the target (nothing left to close)
+  get caughtUp() {
+    return this.shownU === this.measure.units(this.target);
   }
 
   setJourney(x: number, instant = false) {
@@ -264,6 +293,7 @@ export class CameraDirector {
     this.target = x;
     if (instant) {
       this.progress = x;
+      this.shownU = this.measure.units(x);
       this.velocity = 0;
     }
   }
@@ -295,9 +325,12 @@ export class CameraDirector {
         if (tw.t >= 1) this.tween = null;
       }
       // direct: the camera is where the scroll (or the explicit journey)
-      // puts it. The speed is read off the frames, lightly averaged
+      // puts it, through the short low-pass alone, in units so it is
+      // even along the path. The speed is read off the frames
       const was = this.progress;
-      this.progress = this.target;
+      const want = this.measure.units(this.target);
+      this.shownU = this.reduced ? want : steady(this.shownU, want, dt);
+      this.progress = this.measure.progress(this.shownU);
       const v = dt > 0 ? (this.progress - was) / dt : 0;
       this.velocity += (v - this.velocity) * (1 - Math.exp(-12 * dt));
       if (Math.abs(this.velocity) < 1e-4) this.velocity = 0;

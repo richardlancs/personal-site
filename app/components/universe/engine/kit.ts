@@ -664,7 +664,9 @@ export function studioScene(tint?: { rim: Color; kick: Color }) {
 //   a narrow opal strip overhead, the fine line along every top edge
 //   a cool cyan strip at one side: the aquamarine's own reflection
 //   a small, faint warm card low at the other (the champagne note)
-//   a pale rim behind, so the outline holds against black
+//   a pale rim behind, so the outline holds against black, and two narrow
+//     strips behind either side for the edges of the wings and tail
+//   a faint lilac card low in front, the opal's second note of fire
 // The bird turns this with the camera (Bird.ts: face), so the light stays
 // composed from the viewer's side wherever it flies, as in a product shot.
 export function jewelStudio() {
@@ -682,6 +684,13 @@ export function jewelStudio() {
   panel(1.6, 12, 1.6, "#49e8ff", [11, 1, 4]);
   panel(4, 1.4, 0.7, "#ffe2a8", [-10, -4, 5]);
   panel(10, 3, 1.1, "#bdeeff", [2, 3, -12]);
+  // (Permanent lighting, 9 December 2026) two narrow strips behind, left
+  // and right, for crisp edge lines along the wings and tail, and a small
+  // faint lilac card low in front: the one spectral note besides the
+  // champagne, so the opal shows two colours of fire, never a rainbow
+  panel(0.9, 13, 1.5, "#f2f7ff", [-9, 2, -8]);
+  panel(0.7, 10, 1.2, "#e6fbff", [8, -1, -9]);
+  panel(3, 1.2, 0.45, "#d9c8ff", [5, -6, 8]);
   return scene;
 }
 

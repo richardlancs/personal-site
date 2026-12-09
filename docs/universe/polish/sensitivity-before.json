@@ -1,0 +1,17 @@
+{
+ "screensPerStop": 1.5,
+ "worldPerNotch": {
+  "mean": 0.6654,
+  "p10": 0.6629,
+  "p90": 0.6667,
+  "maxOverMin": 1.026
+ },
+ "notchesPerStop": 13.5,
+ "msUntilRestAfterNotch": {
+  "median": 17,
+  "max": 17
+ },
+ "firstFrameShareOfNotch": 1,
+ "reversesOnNextFrame": true,
+ "backWhereItWas": 0
+}

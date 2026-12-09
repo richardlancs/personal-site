@@ -32,11 +32,12 @@
 // this with three other treatments (BIRD_LOOKS); the bird reads with the
 // bloom off. Low quality drops the transmission; the outline never changes.
 
-import { Color, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, SphereGeometry, type BufferGeometry, type Material, type Texture } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, SphereGeometry, type BufferGeometry, type Material, type Quaternion, type Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { coreMaterial } from "../kit";
 import { familyOf, living, livingUniforms, type Family } from "../living";
 import { COMPANION } from "../palette";
+import { LightRig } from "./lightRig";
 import { beak, crystalBody, feather, gem, type FeatherSpec } from "./birdForms";
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -107,6 +108,8 @@ export class CrystalBird {
   readonly emitters: Object3D[] = [];
   readonly heart = new Object3D();
   readonly shared = livingUniforms();
+  // its own lights, in its materials only (lightRig.ts)
+  readonly rig = new LightRig();
   private wings: Wing[] = [];
   private tail = new Group();
   private rectrices: { g: Group; yaw: number; i: number }[] = [];
@@ -236,6 +239,10 @@ export class CrystalBird {
     }
     for (const w of this.wings) this.emitters.push(w.tip);
 
+    // its own lighting rig, in every crystal and the beak (not the heart
+    // and eyes, which are their own light)
+    this.crystals.forEach((m) => this.rig.attach(m, m === metal ? "bird-metal" : "living-bird"));
+
     // the pointer's target: a little larger than the bird, invisible
     const proxyMat = new MeshBasicMaterial();
     proxyMat.visible = false;
@@ -264,6 +271,11 @@ export class CrystalBird {
   // viewer's side wherever the bird flies
   face(yaw: number) {
     for (const m of this.crystals) m.envMapRotation.set(0, yaw, 0);
+  }
+
+  // The rig follows the camera's orientation (lightRig.ts), once a frame
+  light(camQuat: Quaternion, dt: number, reduced: boolean) {
+    this.rig.update(camQuat, dt, reduced);
   }
 
   private buildWing(s: number, wingMat: Material, covertMat: Material): Wing {

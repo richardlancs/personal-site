@@ -28,7 +28,7 @@ import { Folio } from "./artifacts/Folio";
 import { Archive, type ArchiveCard } from "./artifacts/Archive";
 import { CuriositySystem, type InterestKind } from "./artifacts/Curiosity";
 import { CameraDirector } from "./CameraDirector";
-import { ScrollJourney } from "./Journey";
+import { ALIGN, Alignment, ScrollJourney } from "./Journey";
 import { Companion, type CompanionInput, type Obstacle } from "./companion/Companion";
 import { Interaction } from "./Interaction";
 import { LOOPS, RING_CENTRE, STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
@@ -113,6 +113,9 @@ export class World {
   readonly collection: Collection;
   // the scroll's intent, kept apart from the camera's smoothing
   readonly journey = new ScrollJourney();
+  // the gentle alignment onto a stop after five idle seconds near it
+  // (Journey.ts: Alignment): only its clock and its one attempt live here
+  readonly align = new Alignment();
   // the crystal swallow that travels with the visitor (companion/)
   readonly companion: Companion;
   private companionIn!: CompanionInput;
@@ -286,7 +289,13 @@ export class World {
       dragStart: () => this.turning()?.beginDrag(),
       dragEnd: () => this.turning()?.endDrag(),
       zoom: (f) => this.sm.inspecting && this.director.zoomBy(f),
-      pointer: (x, y) => (this.director.setPointer(x, y), Artifact.pointer.set(x, y), (this.lastActive = performance.now())),
+      pointer: (x, y) => {
+        this.director.setPointer(x, y);
+        Artifact.pointer.set(x, y);
+        this.lastActive = performance.now();
+        // pointing at an artifact is attention: no alignment under it
+        if (this.hovered) this.align.input(this.lastActive);
+      },
     });
 
     const onResize = () => this.resize();
@@ -302,6 +311,19 @@ export class World {
       addEventListener(type, onActive, { passive: true });
       this.cleanup.push(() => removeEventListener(type, onActive));
     }
+    // The alignment's idle clock: only what the visitor does to navigate
+    // or to read and use the page restarts it (never the scene's own
+    // motion, the bird's flight or a frame). The pointer moving over the
+    // interface (the card, the index, words, links) counts; over the
+    // empty canvas it doesn't, unless it is on an artifact (above)
+    const onNav = () => this.align.input(performance.now());
+    const onPointer = (e: PointerEvent) => e.target !== o.canvas && this.align.input(performance.now());
+    for (const type of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"] as const) {
+      addEventListener(type, onNav, { passive: true });
+      this.cleanup.push(() => removeEventListener(type, onNav));
+    }
+    addEventListener("pointermove", onPointer, { passive: true });
+    this.cleanup.push(() => removeEventListener("pointermove", onPointer));
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
       else this.loop();
@@ -457,6 +479,7 @@ export class World {
     const a = this.artifacts.find((x) => x.id === id);
     if (!a || (a === this.selected && this.sm.state !== "RETURNING_TO_WORLD")) return;
     if (!this.sm.send({ type: "SELECT" })) return;
+    this.align.input(performance.now());
     const prev = this.selected;
     if (prev && prev !== a && this.collection.isOpen) this.collection.leave();
     if (prev && prev !== a) {
@@ -622,6 +645,7 @@ export class World {
   // the tween has reached
   travel(i: number) {
     if (!this.sm.inWorld) return;
+    this.align.input(performance.now());
     const k = this.nearestTurn(i);
     this.journey.goTo(this.director.units(k), this.rawScroll());
     this.putPage(k);
@@ -692,6 +716,7 @@ export class World {
       }
       this.lastY = scrollY;
       this.wrote = -1;
+      this.align.input(performance.now());
       this.journey.input(raw);
       this.director.setJourney(this.director.stopsAt(this.journey.target));
     }
@@ -703,6 +728,7 @@ export class World {
       const turns = raw < n * 0.5 ? 1 : -1;
       this.director.shift(turns * n);
       this.journey.shift(turns * n);
+      this.align.shift(turns * n, this.director.measure);
       this.wrote = scrollY + turns * n * this.stepPx();
       scrollTo({ top: this.wrote, behavior: "instant" });
       this.journey.resynced(this.rawScroll());
@@ -718,6 +744,7 @@ export class World {
     // keeps its place, and the page is put where that place now is
     const keep = this.director.progress;
     this.director.compose(innerWidth / innerHeight);
+    this.align.shift(0, this.director.measure);
     this.applyQuality();
     // the collection lays itself out again, and the shot is recomposed
     this.collection.setLayout(this.isTall());
@@ -762,7 +789,7 @@ export class World {
     // where the journey is this frame: the scroll's place (the camera goes
     // straight there), so the card never trails it by a frame
     const dr = this.director;
-    return dr.introAt(dr.mode === "journey" && !dr.tweening ? dr.target : dr.progress);
+    return dr.introAt(dr.progress);
   }
 
   frame(dt: number, t: number) {
@@ -776,6 +803,7 @@ export class World {
       else host?.removeAttribute("data-intro");
     }
     this.director.update(dt);
+    this.alignTick();
     Artifact.eye.copy(this.director.camera.position);
     const cam = this.director.camera;
     this.light(dt);
@@ -804,6 +832,40 @@ export class World {
     this.placeItemLabels();
     this.post.render(t);
     this.measure(performance.now() - start, dt);
+  }
+
+  // The gentle alignment: every condition is checked here, this frame,
+  // immediately before an attempt could begin (Journey.ts: Alignment). It
+  // moves only the journey's target, by a short tween the visitor's own
+  // scroll cancels (readScroll: an interrupted tween is taken up from
+  // where it had reached); the page is put on the stop under it at once,
+  // which nothing on the screen shows, so a completed settle leaves the
+  // scroll exactly at the stop
+  private alignTick() {
+    const d = this.director;
+    const ok =
+      !this.reduced &&
+      !document.hidden &&
+      this.sm.inWorld &&
+      !this.selected &&
+      !this.hovered &&
+      !this.collection.isOpen &&
+      !this.scrollLocked &&
+      d.mode === "journey" &&
+      !d.flying &&
+      !d.tweening &&
+      d.caughtUp &&
+      Math.abs(d.speed) < ALIGN.still;
+    const z = this.align.check(performance.now(), d.units(d.target), d.measure, ok);
+    if (!z) return;
+    this.align.began(z);
+    this.journey.goTo(z.units, this.rawScroll());
+    this.putPage(z.stop);
+    d.settle(z.stop, Alignment.duration(z));
+  }
+
+  get aligning() {
+    return this.director.settling;
   }
 
   // The identity card's box on the screen, in NDC, measured once per

@@ -524,6 +524,7 @@ export class Companion {
     // its light tent turns with the camera: lit from the viewer's side
     _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
     bird.face(Math.atan2(-_f.x, -_f.z));
+    bird.light(cam.quaternion, dt, this.reduced);
 
     // the arrival: it grows out of a burst of light
     if (this.born < 1) {
