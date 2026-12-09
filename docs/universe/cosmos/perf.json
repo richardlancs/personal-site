@@ -1,0 +1,115 @@
+{
+ "0": {
+  "with": {
+   "calls": 109,
+   "points": 64433,
+   "lines": 211,
+   "ms": 948.3
+  },
+  "without": {
+   "calls": 104,
+   "points": 25780,
+   "lines": 0,
+   "ms": 932.2
+  }
+ },
+ "3": {
+  "with": {
+   "calls": 164,
+   "points": 64433,
+   "lines": 211,
+   "ms": 673.1
+  },
+  "without": {
+   "calls": 159,
+   "points": 25780,
+   "lines": 0,
+   "ms": 581.5
+  }
+ },
+ "0.5": {
+  "with": {
+   "calls": 97,
+   "points": 64433,
+   "lines": 211,
+   "ms": 522.5
+  },
+  "without": {
+   "calls": 92,
+   "points": 25780,
+   "lines": 0,
+   "ms": 517.4
+  }
+ },
+ "1.5": {
+  "with": {
+   "calls": 97,
+   "points": 64433,
+   "lines": 211,
+   "ms": 544.9
+  },
+  "without": {
+   "calls": 92,
+   "points": 25780,
+   "lines": 0,
+   "ms": 563
+  }
+ },
+ "2.5": {
+  "with": {
+   "calls": 97,
+   "points": 64433,
+   "lines": 211,
+   "ms": 553.8
+  },
+  "without": {
+   "calls": 92,
+   "points": 25780,
+   "lines": 0,
+   "ms": 532.1
+  }
+ },
+ "3.5": {
+  "with": {
+   "calls": 97,
+   "points": 64433,
+   "lines": 211,
+   "ms": 572.2
+  },
+  "without": {
+   "calls": 92,
+   "points": 25780,
+   "lines": 0,
+   "ms": 535
+  }
+ },
+ "4.5": {
+  "with": {
+   "calls": 97,
+   "points": 64433,
+   "lines": 211,
+   "ms": 520.3
+  },
+  "without": {
+   "calls": 92,
+   "points": 25780,
+   "lines": 0,
+   "ms": 534.4
+  }
+ },
+ "5.5": {
+  "with": {
+   "calls": 97,
+   "points": 64433,
+   "lines": 211,
+   "ms": 509.7
+  },
+  "without": {
+   "calls": 92,
+   "points": 25780,
+   "lines": 0,
+   "ms": 508.9
+  }
+ },
+ "cpuPerFrameMs": 0.0011
+}

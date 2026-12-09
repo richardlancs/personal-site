@@ -145,6 +145,16 @@ export class Stardust {
     }
   }
 
+  // a little of the surrounding region's colour in its motes (the Living
+  // Cosmos), never more than a third: they stay its own
+  private baseA = new Color(COMPANION.families.aquamarine[3]);
+  private baseB = new Color(COMPANION.families.aquamarine[4]);
+  tint(c: Color, k: number) {
+    const a = Math.min(1, Math.max(0, k)) * 0.35;
+    this.mat.uniforms.uA.value.copy(this.baseA).lerp(c, a);
+    this.mat.uniforms.uB.value.copy(this.baseB).lerp(c, a * 0.5);
+  }
+
   setPixelRatio(p: number, viewportHeight: number) {
     this.mat.uniforms.uPixel.value = p;
     this.mat.uniforms.uScale.value = viewportHeight * 0.9;

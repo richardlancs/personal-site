@@ -71,6 +71,13 @@ export type CompanionInput = {
   // a path to follow when investigating this stop, if it has one (the
   // Curiosity System's orbits): fills `out` at phase u (0..1)
   path: ((u: number, out: Vector3) => Vector3) | null;
+  // The Living Cosmos: a constellation or cluster in view between stops,
+  // and how much it matters now (0 at a stop or on a journey, up to 1
+  // half way between two artifacts); and the colour of the region
+  beacon: Vector3 | null;
+  beaconWeight: number;
+  regionTone: Color;
+  regionAmount: number;
 };
 
 const _v = new Vector3();
@@ -171,6 +178,22 @@ export class Companion {
       y -= 0.06;
       d += 0.3;
     }
+    // between stops, with the visitor still: it drifts toward the side of
+    // the picture where the constellation is, and every half minute or so
+    // goes a little way out toward it for a look, then comes back. Never
+    // far: the framing below and keepClear hold it in the picture
+    if (inp.beacon && inp.beaconWeight > 0 && (this.state === "hovering" || this.state === "resting") && inp.intro < 0.2 && !this.reduced) {
+      const b = this.beaconAt.copy(inp.beacon).project(inp.camera);
+      if (b.z < 1) {
+        const ph = (this.stillFor - 8) % 30;
+        const visit = this.stillFor > 8 ? smooth(0, 3.5, ph) * (1 - smooth(9, 13, ph)) : 0;
+        const k = inp.beaconWeight * (0.2 + 0.35 * visit);
+        x += (Math.max(-0.72, Math.min(0.72, b.x)) - x) * k;
+        y += (Math.max(-0.35, Math.min(0.62, b.y)) - y) * k;
+        d += 0.8 * visit * inp.beaconWeight;
+        this.visiting = visit * inp.beaconWeight;
+      }
+    } else this.visiting = 0;
     // its own slow wandering: sums of slow sines (smooth, never random
     // jumps), smaller when it rests
     const k = this.reduced ? 0 : this.state === "resting" ? 0.6 : 1;
@@ -335,8 +358,13 @@ export class Companion {
     _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
     this.lookAt.copy(cam.position).addScaledVector(_f, 8).addScaledVector(this.camVel, 0.6);
     if (this.state === "inspecting" && inp.inspecting) this.lookAt.copy(inp.inspecting.centre);
+    // still between stops: it turns its head toward the constellation
+    else if (inp.beacon && inp.beaconWeight > 0 && (this.state === "hovering" || this.state === "resting"))
+      this.lookAt.lerp(inp.beacon, inp.beaconWeight * (0.3 + 0.4 * this.visiting));
   }
 
+  private beaconAt = new Vector3();
+  private visiting = 0;
   private navWeight = 0;
   private ahead = new Vector3();
   private spot = new Vector3(); // the place in the picture (x, y, distance)
@@ -541,6 +569,8 @@ export class Companion {
     // its stardust: more as it flies faster, little while it hovers
     const rate = this.reduced || !this.enabled ? 0 : this.state === "inspecting" ? 0.6 : 1.5 + Math.min(40, speed * 9 + this.vel.length() * 2.5) * (this.state === "resting" ? 0.3 : 1);
     this.dust.level = this.reduced ? 0 : this.fade;
+    // its stardust takes a little of the region's colour
+    this.dust.tint(inp.regionTone, inp.regionAmount);
     this.dust.update(dt, t, bird, rate);
     if (this.delight > 0) this.delight = Math.max(0, this.delight - dt);
   }

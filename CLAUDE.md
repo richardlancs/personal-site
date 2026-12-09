@@ -587,6 +587,17 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   stretch of a stop, the camera settles onto it once (`Alignment`),
   never between stops, cancelled by any input. Details and measurements:
   `docs/universe/polish/`.
+- The Living Cosmos (9 December 2026, the brief "THE LIVING COSMOS:
+  INTERMEDIATE SPACE ENRICHMENT"; on a branch until my yes): the space
+  between the artifacts is six regions, one per gap (`engine/cosmos/
+  regions.ts`), each its own colours, a mathematical constellation
+  (golden spiral, a tesseract turning in 4D, a Delaunay graph searched
+  breadth-first, a rose, a branching tree, a trefoil) and a
+  density-coloured formation; the far stars clustered with voids
+  (`Starfield.ts`); the trails braided; rare seeded events
+  (`cosmos/Events.ts`, none in still view); the bird leans toward the
+  constellation in view when still between stops. Never moves the camera.
+  Details and measurements: `docs/universe/cosmos/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 
