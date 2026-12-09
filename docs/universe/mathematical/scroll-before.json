@@ -1,0 +1,64 @@
+{
+ "gesture": [
+  {
+   "inputStops": 0.3,
+   "progressAtInputEnd": 6.0191,
+   "finalProgress": 6.3,
+   "travelAfterInputStops": 0.2809,
+   "travelAfterInputWorld": 1.941,
+   "msMovingAfterInput": 3267
+  },
+  {
+   "inputStops": 1,
+   "progressAtInputEnd": 6.3635,
+   "finalProgress": 7.3,
+   "travelAfterInputStops": 0.9364,
+   "travelAfterInputWorld": 7.274,
+   "msMovingAfterInput": 3750
+  },
+  {
+   "inputStops": -0.6,
+   "progressAtInputEnd": 7.2619,
+   "finalProgress": 6.7,
+   "travelAfterInputStops": -0.5619,
+   "travelAfterInputWorld": 3.683,
+   "msMovingAfterInput": 3550
+  }
+ ],
+ "reverse": {
+  "framesUntilReversal": 17
+ },
+ "steadyLagStops": 0.3403,
+ "uniform": {
+  "meanWorldPerStep": 0.4526,
+  "min": 0.2889,
+  "max": 0.7868,
+  "p10": 0.32,
+  "p90": 0.5973,
+  "spread": 0.613,
+  "maxOverMin": 2.72
+ },
+ "nav": {
+  "cameraMoveOnInterruptFrame": 0.0459,
+  "worldPerStepOfThatSize": 0.4526,
+  "maxStepAfter": 0.3621,
+  "restsAtScroll": 0.26149
+ },
+ "birdManual": {
+  "0.5 stops/s": {
+   "framesScrolling": 240,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  },
+  "1 stops/s": {
+   "framesScrolling": 120,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  },
+  "2 stops/s": {
+   "framesScrolling": 60,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  }
+ }
+}

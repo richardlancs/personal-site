@@ -5,7 +5,7 @@
 // restrained secondary for its rim light and small accents, and nothing
 // else saturated. The six run round the ring so neighbours contrast:
 // ultraviolet, electric blue, solar orange, plasma cyan, hyper magenta,
-// ion lime, and back to ultraviolet.
+// emerald (the Convergence), and back to the opening.
 //
 // Every colour is given twice, art-directed for each gamut:
 //   srgb  the baseline every display shows (hex, as the brief's palette)
@@ -78,13 +78,14 @@ export const IDENTITY: Record<ArtifactId, Identity> = {
     core: s("#ff9cc8", [1.0, 0.63, 0.79]),
     ui: s("#ff5aa6", [1.0, 0.4, 0.66]),
   },
-  // a lime signal inside clear crystal, cyan on the rim
+  // the Convergence (9 December 2026): deep jade structure, emerald
+  // channels, aquamarine junctions, pale crystal pulses
   contact: {
-    name: "Ion lime",
-    dominant: s("#b8ff00", [0.75, 1.0, 0.2]),
-    secondary: s("#00e5ff", [0.2, 0.9, 1.0]),
-    core: s("#e2ff9a", [0.9, 1.0, 0.64]),
-    ui: s("#c4ff3d", [0.8, 1.0, 0.36]),
+    name: "Emerald and aquamarine",
+    dominant: s("#00d5ae", [0.2, 0.83, 0.69]),
+    secondary: s("#55ffe0", [0.45, 1.0, 0.88]),
+    core: s("#d9fff1", [0.86, 1.0, 0.95]),
+    ui: s("#3cf2cc", [0.36, 0.94, 0.8]),
   },
 };
 
@@ -118,7 +119,7 @@ export function accentCss(id: ArtifactId, p3: boolean) {
 export const FAMILY: Record<ArtifactId, readonly [string, string, string, string, string]> = {
   // Solar Sovereign: deep garnet, rich crimson, solar vermilion, radiant
   // amber, champagne gold (Richard's palette, 9 December 2026)
-  identity: ["#650018", "#c91826", "#ff4820", "#ffaa00", "#ffe7a0"],
+  identity: ["#680c26", "#c92135", "#ff5122", "#ffab19", "#ffe4a0"],
   // cobalt, deep blue, electric blue, cyan, ice
   about: ["#020a2e", "#0a2a96", "#0b63f2", "#3fb6ff", "#d6f3ff"],
   // heat: crimson shadow, scarlet, vermilion, solar orange, pale amber
@@ -127,8 +128,9 @@ export const FAMILY: Record<ArtifactId, readonly [string, string, string, string
   background: ["#011c1c", "#03544f", "#00a39a", "#22e3d4", "#c8fff2"],
   // burgundy, raspberry, magenta, coral, blush
   interests: ["#1e0210", "#6a0532", "#d0105f", "#ff4f7d", "#ffc7d8"],
-  // forest dark, deep green, green, ion lime, pale lime
-  contact: ["#031405", "#0d4a14", "#3fa312", "#b8ff00", "#efffc4"],
+  // deep jade, rich teal, luminous emerald, aquamarine, pale crystal
+  // (Richard's palette, 9 December 2026)
+  contact: ["#003d35", "#007f78", "#00d5ae", "#55ffe0", "#d9fff1"],
 };
 
 // The crystal swallow (9 December 2026, celestial opal and aquamarine):
@@ -151,15 +153,3 @@ export const COMPANION = {
   eye: "#f0faff",
   beak: "#e6dab6",
 } as const;
-
-// The opening artifact's colour studies (9 December 2026), compared at one
-// camera in docs/universe/opening/: the chosen Solar Sovereign and two
-// alternatives. Each: the family (darkest first), the seed's glass (face,
-// edge, depth), the heart, and the dish's lamp. Dev only: ?debug&origin=
-export type OriginPalette = { family: readonly string[]; face: string; edge: string; absorb: string; core: string; lamp: string; wire: string };
-export const ORIGIN_PALETTES: Record<string, OriginPalette> = {
-  solar: { family: FAMILY.identity, face: "#ffb000", edge: "#ffe7a0", absorb: "#c45a00", core: "#ffd890", lamp: "#ff9a3c", wire: "#e9dbb0" },
-  emerald: { family: ["#02261c", "#046b4f", "#0fae8a", "#3fe0c8", "#f2d98a"], face: "#0fae8a", edge: "#f2d98a", absorb: "#046b4f", core: "#c8fff0", lamp: "#4fe0b8", wire: "#e9dbb0" },
-  royal: { family: ["#050c3d", "#0b2a9e", "#1f6bff", "#3fe6ff", "#ffe3a6"], face: "#1f6bff", edge: "#ffe3a6", absorb: "#0b2a9e", core: "#cfeaff", lamp: "#5aa0ff", wire: "#e9dbb0" },
-  ultraviolet: { family: ["#0c0326", "#2a0a7a", "#5a22e6", "#a45cff", "#eadcff"], face: "#7433ff", edge: "#00e5ff", absorb: "#8a2bd0", core: "#c9a8ff", lamp: "#a07aff", wire: "#c9ccd0" },
-};

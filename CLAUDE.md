@@ -400,6 +400,8 @@ The companion, the opening card, smooth travel and the Curiosity System
 (8 December 2026): `homeInitialJs` 194,250, `totalJs` 189,787, `totalCss`
 17,505, `universeJs` 226,495, `universeCss` 5,567 (its limit raised to
 5,600 at my word).
+The Manifold, the Convergence and direct scroll (9 December 2026):
+`homeInitialJs` 194,518, `universeJs` 230,566, `universeCss` 5,577.
 
 ### Standing rules
 
@@ -561,6 +563,20 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   aquamarine with its own light tent (`kit.ts: jewelStudio`); the
   Origin is Solar Sovereign (`palette.ts: ORIGIN_PALETTES`). Details and
   measurements: `docs/universe/celestial/`.
+- Mathematical artifacts and direct scroll (9 December 2026, the brief
+  "MATHEMATICAL ARTIFACT REDESIGN AND DIRECT SCROLL CONTROL"; on a branch
+  until my yes): the scroll maps straight to the camera's place, no
+  spring, no easing at stops, equal scroll for equal distance
+  (`Journey.ts: PathMeasure`, `CameraDirector`: arc-length over eye and
+  gaze); menu journeys keep their tween and the visitor's scroll
+  interrupts them. Identity is the Manifold (`artifacts/Manifold.ts`:
+  nested Hopf tori, every fibre a circle linked with every other,
+  stereographically projected on the GPU; garnet to champagne gold);
+  Contact the Convergence (`artifacts/Convergence.ts`: a hyperbolic tree
+  in the Poincaré disk lifted into a cup, one branch per contact method,
+  pulses along its real edges; jade to pale crystal). Shared maths in
+  `engine/mathforms.ts`. Details and measurements:
+  `docs/universe/mathematical/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

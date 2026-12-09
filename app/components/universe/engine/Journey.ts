@@ -7,16 +7,17 @@
 // nearest-stop settle, no dwell, no per-gesture limit. Each quantity has
 // one owner:
 //
-//   raw          the page's scroll, in stops (World reads it from the DOM)
-//   target       where the visitor has asked the journey to be: raw plus a
-//                bias that absorbs our own writes to the page (the loop's
-//                whole-turn jump, a destination chosen from the menu), so
-//                it never jumps. Any real number: 2.37 is as valid as 2
-//   progress     the smoothed journey: a critically damped spring on
-//                target, solved exactly for each frame's dt, so 60 Hz and
-//                120 Hz screens move identically, never overshooting, and
-//                converging on exactly the target (CameraDirector)
-//   velocity     the spring's own speed, in stops per second
+//   raw          the page's scroll, in units of distance along the path
+//                (World reads it from the DOM; PathMeasure below)
+//   target       where the visitor has asked the journey to be, in units:
+//                raw plus a bias that absorbs our own writes to the page
+//                (the loop's whole-turn jump, a destination chosen from the
+//                menu), so it never jumps. Any real number
+//   progress     the journey's place in stops, exactly the target turned
+//                into stops (CameraDirector): no spring, no smoothing, no
+//                velocity; the camera is where the scroll is, every frame
+//   speed        measured, not simulated: how fast progress changed over
+//                the last frames (the companion reads it)
 //   nearest      the nearest artifact (CameraDirector.nearestStop): only
 //                for the interface's words and the companion's interest;
 //                it never moves the camera
@@ -32,20 +33,22 @@
 // last scroll event the target was rounded to the nearest stop and the
 // page written back there, so stopping at 0.46 slid the camera back to 0,
 // and 0.63 on to 1.
-
-// The spring's natural frequency (1/s): about a third of a second behind
-// the scroll, no overshoot (critically damped). Measured in
-// docs/universe/companion/README.md
-export const FOLLOW = 2.8;
-
-// One exact step of a critically damped spring toward `to`: the closed
-// form, not an integration, so any dt gives the same path
-export function springStep(x: number, v: number, to: number, omega: number, dt: number): [number, number] {
-  const y = x - to;
-  const e = Math.exp(-omega * dt);
-  const c = v + omega * y;
-  return [to + (y + c * dt) * e, (v - omega * c * dt) * e];
-}
+//
+// Direct control (9 December 2026, the brief "Mathematical artifact
+// redesign and direct scroll control": "remove artificial scroll
+// acceleration, momentum and excessive inertia completely"). The camera
+// is no longer a spring chasing the scroll: progress IS the scroll's
+// place, every frame (docs/universe/mathematical/README.md). Two other
+// sources of uneven travel went with the spring:
+//   lingered   a sine-shaped ease out of and into each stop (HOLD 0.3),
+//              so a scroll step moved the camera 0.7x near a stop and
+//              1.3x between: a nonlinear response curve
+//   per-stop   each stop got one equal share of the scroll, however long
+//              its stretch of the path; the six stretches differ
+// Now one arc-length measure covers the whole loop (PathMeasure): the
+// scroll is distance along the path, so equal scroll is equal travel
+// everywhere. Explicit navigation (the index, the name) keeps its
+// deliberate ease (a minimum-jerk tween), and any scroll interrupts it
 
 // The scroll-to-target mapping. Fed raw positions; never writes the page
 export class ScrollJourney {
@@ -90,16 +93,6 @@ export class ScrollJourney {
   }
 }
 
-// Shape a place within a segment so the camera eases a little out of one
-// stop and into the next (stops stay at whole numbers; the slope there is
-// 1 - hold). A fixed shape of the path, monotonic for hold < 1: any place
-// is still a place to stop, and the camera rests exactly where asked
-export function lingered(x: number, hold: number) {
-  const i = Math.floor(x);
-  const f = x - i;
-  return i + f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * hold;
-}
-
 // An arc-length table for one segment of a curve: sample the curve's own
 // parameter from u0 to u1 and record the distance travelled, so a fraction
 // of the way can be turned into the parameter at that fraction of the
@@ -135,5 +128,44 @@ export class ArcTable {
     }
     const span = this.ds[hi] - this.ds[lo] || 1;
     return this.us[lo] + ((want - this.ds[lo]) / span) * (this.us[hi] - this.us[lo]);
+  }
+}
+
+// The whole loop by distance. The scroll is measured in "units" (one turn
+// of the loop is n units, as it was n stops), but a unit is now a fixed
+// length of the eye's path, not a stop: stop i sits at unit at[i], where
+// the distance to it from stop 0 puts it. progress (in stops: what the
+// interface, the lights and the companion read) and units turn into each
+// other exactly; both repeat every n
+export class PathMeasure {
+  // at[i]: stop i's place in units, at[n] = n
+  readonly at: Float64Array;
+  constructor(lengths: number[]) {
+    const n = lengths.length;
+    const total = lengths.reduce((s, x) => s + x, 0) || 1;
+    this.at = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) this.at[i + 1] = this.at[i] + (n * lengths[i]) / total;
+    this.at[n] = n;
+  }
+  get n() {
+    return this.at.length - 1;
+  }
+  // progress (stops) -> units
+  units(progress: number) {
+    const n = this.n;
+    const turn = Math.floor(progress / n);
+    const c = progress - turn * n;
+    const i = Math.min(n - 1, Math.floor(c));
+    return turn * n + this.at[i] + (c - i) * (this.at[i + 1] - this.at[i]);
+  }
+  // units -> progress (stops)
+  progress(units: number) {
+    const n = this.n;
+    const turn = Math.floor(units / n);
+    const c = units - turn * n;
+    let i = 0;
+    while (i < n - 1 && this.at[i + 1] <= c) i++;
+    const span = this.at[i + 1] - this.at[i] || 1;
+    return turn * n + i + (c - this.at[i]) / span;
   }
 }

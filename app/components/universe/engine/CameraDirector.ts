@@ -1,6 +1,6 @@
 // The camera has three ways of moving, and only one at a time:
-//   journey: the page's scroll sets a place along the path between stops;
-//            the camera follows it with damping, pausing near each stop
+//   journey: the page's scroll sets a place along the path between stops,
+//            by distance along it; the camera is at that place, directly
 //   focus:   an eased flight to a composed view of one artifact, then held
 //            there (zoom by wheel or pinch) while the visitor inspects it
 //   return:  an eased flight back to wherever the journey was
@@ -8,14 +8,7 @@
 
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
 import { RING_CENTRE, STOPS } from "./places";
-import { ArcTable, FOLLOW, lingered, springStep } from "./Journey";
-
-// how much the path eases out of and into each stop: a fixed shape of the
-// path, so wherever the scroll rests the camera rests (0 none; below 1 the
-// camera never stops by itself). 0.82 before, with a nearest-stop settle;
-// now gentle, so the space between artifacts moves at nearly the scroll's
-// own pace and every place along it is a place to stop
-const HOLD = 0.3;
+import { ArcTable, PathMeasure } from "./Journey";
 
 // smootherstep: no jolt at either end (its acceleration starts and ends at 0)
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -40,18 +33,19 @@ export class CameraDirector {
   // progress is equal travel (the curve's own parameter bunches up on
   // tight bends and stretches on long straights)
   private arcs: ArcTable[] = [];
+  private views: ArcTable[] = [];
+  // the whole loop by distance: the scroll's units to stops and back
+  measure = new PathMeasure([1, 1, 1, 1, 1, 1]);
   // an explicit destination (the index, the name, a link), while the
   // camera is travelling to it; null in ordinary scrolling
   destination: number | null = null;
-  private hold = HOLD;
   // the opening's composition (the identity card beside the artifact):
-  // 0 none, 1 full; World sets it from where the journey is
-  introWeight = 0;
+  // introAt(place), 0 none, 1 full
   private introAside = 0; // the sideways shift at full weight, in world units
   private introDrop = 0; // the downward shift (tall screens: the card below)
-  // the journey's place follows the scroll as a critically damped spring,
-  // so its speed changes smoothly however the scroll arrives (wheel
-  // notches, trackpad, a dragged scrollbar)
+  // how fast the journey's place is changing, in stops per second:
+  // measured from the frames (the companion reads it), never simulated;
+  // nothing here carries the camera on after the scroll stops
   private velocity = 0;
   private eye = new Vector3();
   private look = new Vector3();
@@ -77,7 +71,7 @@ export class CameraDirector {
   constructor(aspect: number) {
     this.camera = new PerspectiveCamera(34, aspect, 0.05, 900);
     this.compose(aspect);
-    this.journeyPose(0, this.eye, this.look);
+    this.journeyView(0, this.eye, this.look);
     this.camera.position.copy(this.eye);
     this.camera.lookAt(this.look);
   }
@@ -111,40 +105,56 @@ export class CameraDirector {
     }
     this.eyeCurve = new CatmullRomCurve3(eyePts, true, "centripetal");
     this.lookCurve = new CatmullRomCurve3(lookPts, true, "centripetal");
-    const p = new Vector3();
-    this.arcs = STOPS.map((_, i) => new ArcTable(i / n, (i + 1) / n, (u) => (this.eyeCurve.getPoint(u % 1, p), [p.x, p.y, p.z])));
     // the opening: on a wide screen the camera steps left so the artifact
     // sits right of the card; on a tall one it drops so the card sits below
     this.introAside = (1 - tall) * 1.85;
     this.introDrop = 0.3 + tall * 0.8;
+    const p = new Vector3();
+    const q = new Vector3();
+    this.arcs = STOPS.map((_, i) => new ArcTable(i / n, (i + 1) / n, (u) => (this.eyeCurve.getPoint(u % 1, p), [p.x, p.y, p.z]), 96));
+    // then the path the eye really takes, the opening's step aside
+    // included: measured again by length, so the step aside near Identity
+    // doesn't make the camera hurry or dawdle there either
+    this.views = [];
+    this.views = STOPS.map((_, i) => new ArcTable(0, 1, (g) => (this.viewAt(i, g, p, q), [p.x, p.y, p.z]), 96));
+    this.measure = new PathMeasure(this.views.map((a) => a.length));
   }
 
-  // The pose at a place along the journey (any number: the loop repeats
-  // every STOPS.length). The place is eased so the camera gathers speed
-  // slowly out of a stop and slows into the next, like falling from one
-  // well of gravity into another, without ever stopping dead
-  journeyPose(x: number, eye: Vector3, look: Vector3, hold = this.hold) {
+  // The opening's composition at a place: 1 at Identity, easing to 0 by
+  // 0.44 of a stop either side of it
+  introAt(x: number) {
     const n = STOPS.length;
-    const c = ((x % n) + n) % n;
-    const shaped = lingered(c, hold);
-    // stop i sits at point 2i of 2n, round the closed curve; within the
-    // segment, the place is a fraction of its length, not of its parameter
-    const i = Math.min(n - 1, Math.floor(shaped));
-    const u = this.arcs.length ? this.arcs[i].at(shaped - i) % 1 : (((shaped / n) % 1) + 1) % 1;
+    const d = Math.abs(x - n * Math.round(x / n));
+    const t = MathUtils.clamp((d - 0.04) / 0.4, 0, 1);
+    return 1 - t * t * (3 - 2 * t);
+  }
+
+  // stretch i at fraction g of the curve's own length, with the opening's
+  // composition on it
+  private viewAt(i: number, g: number, eye: Vector3, look: Vector3) {
+    const u = this.arcs[i].at(g) % 1;
     this.eyeCurve.getPoint(u, eye);
     this.lookCurve.getPoint(u, look);
-  }
-
-  // The journey's pose with the opening's composition on it
-  journeyView(x: number, eye: Vector3, look: Vector3) {
-    this.journeyPose(x, eye, look);
-    const w = this.introWeight;
+    const w = this.introAt(i + g);
     if (w <= 0) return;
     _c.copy(look).sub(eye).cross(_up).normalize();
     eye.addScaledVector(_c, -this.introAside * w);
     look.addScaledVector(_c, -this.introAside * w);
     eye.y -= this.introDrop * w;
     look.y -= this.introDrop * w;
+  }
+
+  // The journey's pose at a place (any number: the loop repeats every
+  // STOPS.length), the opening's composition on it. No easing into or out
+  // of stops: a place is a fraction of its stretch's length as the eye
+  // really travels it, so the camera moves at exactly the scroll's pace
+  // everywhere (PathMeasure spreads the scroll by length)
+  journeyView(x: number, eye: Vector3, look: Vector3) {
+    const n = STOPS.length;
+    const c = ((x % n) + n) % n;
+    // stop i sits at point 2i of 2n, round the closed curve
+    const i = Math.min(n - 1, Math.floor(c));
+    this.viewAt(i, this.views[i].at(c - i), eye, look);
   }
 
   get speed() {
@@ -236,11 +246,9 @@ export class CameraDirector {
   }
   private flightTo = { eye: new Vector3(), look: new Vector3() };
 
-  // Jump the journey to a stop at once (direct navigation keeps the scroll
-  // in step, so the world stays consistent when you return)
-  // An unhurried move of the target itself (settling on a stop, travelling
-  // to one): a minimum-jerk curve over a time set by the distance, which
-  // the spring then follows; the visitor's own scrolling sets the target
+  // An explicit journey (the index, the name, a link): the target itself
+  // moves on a minimum-jerk curve over a time set by the distance, and the
+  // camera is where it is; the visitor's own scrolling sets the target
   // directly and cancels it
   private tween: { from: number; to: number; t: number; dur: number } | null = null;
   glideTo(x: number) {
@@ -286,16 +294,14 @@ export class CameraDirector {
         this.target = tw.from + (tw.to - tw.from) * ease(tw.t);
         if (tw.t >= 1) this.tween = null;
       }
-      if (this.reduced) {
-        this.progress = this.target;
-        this.velocity = 0;
-      } else {
-        // the exact critically damped step: no sub-steps, no frame-rate
-        // dependence (Journey.ts)
-        [this.progress, this.velocity] = springStep(this.progress, this.velocity, this.target, FOLLOW, dt);
-      }
-      // the destination is reached once the spring has all but arrived
-      if (this.destination !== null && !this.tween && Math.abs(this.progress - this.destination) < 0.004 && Math.abs(this.velocity) < 0.01) this.destination = null;
+      // direct: the camera is where the scroll (or the explicit journey)
+      // puts it. The speed is read off the frames, lightly averaged
+      const was = this.progress;
+      this.progress = this.target;
+      const v = dt > 0 ? (this.progress - was) / dt : 0;
+      this.velocity += (v - this.velocity) * (1 - Math.exp(-12 * dt));
+      if (Math.abs(this.velocity) < 1e-4) this.velocity = 0;
+      if (this.destination !== null && !this.tween) this.destination = null;
       this.journeyView(this.progress, this.eye, this.look);
       if (this.intro > 0) {
         this.intro = Math.max(0, this.intro - dt / 2.4);
@@ -326,27 +332,28 @@ export class CameraDirector {
   }
 
   // Where the journey's camera will be `ahead` seconds from now, if nobody
-  // touches the scroll: the tween and the spring run forward on copies of
-  // their state (the same exact steps update() takes), then the pose is
-  // read from the path. The companion steers by it, so during a journey it
-  // flies toward where the view is going, not where it was (predictive
-  // pursuit). Returns the predicted progress
+  // touches the scroll: an explicit journey's tween runs forward on a copy
+  // of its state; otherwise the camera stays where the scroll is (there is
+  // no momentum to predict). The companion steers by it, so during a
+  // journey it flies toward where the view is going, not where it was
+  // (predictive pursuit). Returns the predicted progress
   predict(ahead: number, eye: Vector3, look: Vector3) {
-    let x = this.progress;
-    let v = this.velocity;
-    let target = this.target;
-    const tw = this.tween ? { ...this.tween } : null;
-    const steps = 6;
-    const h = ahead / steps;
-    for (let i = 0; i < steps; i++) {
-      if (tw) {
-        tw.t = Math.min(1, tw.t + h / tw.dur);
-        target = tw.from + (tw.to - tw.from) * ease(tw.t);
-      }
-      [x, v] = this.reduced ? [target, 0] : springStep(x, v, target, FOLLOW, h);
+    let x = this.target;
+    if (this.tween) {
+      const tw = this.tween;
+      const t = Math.min(1, tw.t + ahead / tw.dur);
+      x = tw.from + (tw.to - tw.from) * ease(t);
     }
     this.journeyView(x, eye, look);
     return x;
+  }
+
+  // the scroll's units (distance along the path) to stops, and back
+  units(progress: number) {
+    return this.measure.units(progress);
+  }
+  stopsAt(units: number) {
+    return this.measure.progress(units);
   }
 
   // where the camera is looking: what the lights are aimed at

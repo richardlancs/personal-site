@@ -142,6 +142,7 @@ export class Interaction {
     const h = hits[0];
     Artifact.touch.object = h?.object ?? null;
     Artifact.touch.instanceId = h?.instanceId ?? -1;
+    Artifact.touch.face = h?.face ? h.face.a : -1;
     if (h) Artifact.touch.point.copy(h.point);
     return h?.object ?? null;
   }
