@@ -656,6 +656,35 @@ export function studioScene(tint?: { rim: Color; kick: Color }) {
   return scene;
 }
 
+// The crystal swallow's own reflections (9 December 2026): a jeweller's
+// light tent, used only in the bird's materials, never seen. Black all
+// round, so the facets are separated by darkness, with:
+//   a large neutral key above and in front, for the long soft highlight
+//     that draws the body's form (soft-edged, never a clipped white)
+//   a narrow opal strip overhead, the fine line along every top edge
+//   a cool cyan strip at one side: the aquamarine's own reflection
+//   a small, faint warm card low at the other (the champagne note)
+//   a pale rim behind, so the outline holds against black
+// The bird turns this with the camera (Bird.ts: face), so the light stays
+// composed from the viewer's side wherever it flies, as in a product shot.
+export function jewelStudio() {
+  const scene = new Scene();
+  scene.add(new Mesh(new SphereGeometry(30, 32, 16), new MeshBasicMaterial({ color: new Color(0.0015, 0.002, 0.003), side: BackSide })));
+  const soft = softboxTexture();
+  const panel = (w: number, h: number, intensity: number, tone: string, pos: [number, number, number]) => {
+    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(tone).multiplyScalar(intensity), map: soft, side: 2 }));
+    m.position.set(...pos);
+    m.lookAt(0, 0, 0);
+    scene.add(m);
+  };
+  panel(12, 8, 1.9, "#f4f8ff", [-6, 9, 9]);
+  panel(16, 1.6, 1.3, "#f0faff", [0, 14, -1]);
+  panel(1.6, 12, 1.6, "#49e8ff", [11, 1, 4]);
+  panel(4, 1.4, 0.7, "#ffe2a8", [-10, -4, 5]);
+  panel(10, 3, 1.1, "#bdeeff", [2, 3, -12]);
+  return scene;
+}
+
 function softboxTexture() {
   const [c, g] = canvas(128, 128);
   const grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);

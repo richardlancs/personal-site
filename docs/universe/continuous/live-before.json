@@ -1,0 +1,12 @@
+{
+ "site": "https://richardlan.com/?debug, 9 December 2026, before this change; 1024x768, frame-stepped as journey.mjs does",
+ "stops": { "asked 0.12 of a stop": 0, "0.27": 0, "0.46": 0, "0.63": 1, "0.89": 1 },
+ "travel": {
+  "0->1": { "outFrames": 55, "edgeFrames": 65, "of": 360 },
+  "0->3": { "outFrames": 132, "edgeFrames": 44, "of": 360 },
+  "1->4": { "outFrames": 77, "edgeFrames": 39, "of": 360 },
+  "2->5": { "outFrames": 66, "edgeFrames": 46, "of": 360 },
+  "5->2": { "outFrames": 102, "edgeFrames": 14, "of": 360 },
+  "3->0": { "outFrames": 123, "edgeFrames": 11, "of": 360 }
+ }
+}

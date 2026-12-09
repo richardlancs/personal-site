@@ -35,14 +35,14 @@ export type Identity = {
 const s = (srgb: string, p3: [number, number, number]): Swatch => ({ srgb, p3 });
 
 export const IDENTITY: Record<ArtifactId, Identity> = {
-  // the hero: dichroic glass, ultraviolet face-on turning magenta and
-  // cyan toward its edges
+  // the hero (9 December 2026, Solar Sovereign): garnet in the hollows,
+  // crimson and vermilion in the body, amber and champagne toward the light
   identity: {
-    name: "Ultraviolet",
-    dominant: s("#7433ff", [0.44, 0.22, 1.0]),
-    secondary: s("#00e5ff", [0.2, 0.9, 1.0]),
-    core: s("#c9a8ff", [0.8, 0.66, 1.0]),
-    ui: s("#a58bff", [0.66, 0.55, 1.0]),
+    name: "Solar Sovereign",
+    dominant: s("#ff4820", [1.0, 0.33, 0.12]),
+    secondary: s("#ffe7a0", [1.0, 0.91, 0.66]),
+    core: s("#ffd27a", [1.0, 0.83, 0.5]),
+    ui: s("#ffb347", [1.0, 0.71, 0.3]),
   },
   // three aces of deep blue glass, a violet rim
   about: {
@@ -116,8 +116,9 @@ export function accentCss(id: ArtifactId, p3: boolean) {
 // so the colour follows the structure. Shadows are deep and saturated,
 // never grey; highlights pale but still in hue. Display-referred sRGB.
 export const FAMILY: Record<ArtifactId, readonly [string, string, string, string, string]> = {
-  // indigo night, violet, ultraviolet, orchid, lilac light
-  identity: ["#0c0326", "#2a0a7a", "#5a22e6", "#a45cff", "#eadcff"],
+  // Solar Sovereign: deep garnet, rich crimson, solar vermilion, radiant
+  // amber, champagne gold (Richard's palette, 9 December 2026)
+  identity: ["#650018", "#c91826", "#ff4820", "#ffaa00", "#ffe7a0"],
   // cobalt, deep blue, electric blue, cyan, ice
   about: ["#020a2e", "#0a2a96", "#0b63f2", "#3fb6ff", "#d6f3ff"],
   // heat: crimson shadow, scarlet, vermilion, solar orange, pale amber
@@ -130,14 +131,35 @@ export const FAMILY: Record<ArtifactId, readonly [string, string, string, string
   contact: ["#031405", "#0d4a14", "#3fa312", "#b8ff00", "#efffc4"],
 };
 
-// The crystal swallow (8 December 2026): its own family, belonging to no
-// stop, so it reads as itself wherever it flies. Sapphire in the depth of
-// the crystal, ultraviolet and electric cyan in the body of the vanes,
-// lavender and ice where the crystal thins at the tips. The tail's
-// streamers carry its one accent, a magenta at their ends
+// The crystal swallow (9 December 2026, celestial opal and aquamarine):
+// its own families, belonging to no stop, so it reads as itself wherever
+// it flies. Darkest first, as every family: deep sapphire in the depth of
+// the crystal, aquamarine and luminous cyan in its body, pale crystal and
+// opal white where it thins. One warm note only: the champagne of the beak
 export const COMPANION = {
-  wing: ["#040b3a", "#1a2fb8", "#5b3cf0", "#3fd2ff", "#e6f4ff"],
-  tail: ["#06093a", "#2a1fb0", "#7b3cf2", "#ff4fd8", "#ffe3fb"],
-  heart: "#9fefff",
-  eye: "#efe6ff",
+  families: {
+    // the flight feathers: sapphire, aquamarine, luminous cyan, pale crystal
+    aquamarine: ["#031a3a", "#073c75", "#009fca", "#49e8ff", "#bdeeff"],
+    // the roots and coverts: opal, blue-white with a cyan depth
+    opal: ["#0b2f52", "#2f79a8", "#8fd2ec", "#d3f2ff", "#f0faff"],
+    // the body: opal over aquamarine
+    opalAqua: ["#05254a", "#0a5c90", "#36b2da", "#bdeeff", "#f0faff"],
+    // the lab's deep study
+    sapphire: ["#010822", "#04245a", "#073c75", "#009fca", "#6fdcff"],
+  },
+  heart: "#bff6ff",
+  eye: "#f0faff",
+  beak: "#e6dab6",
 } as const;
+
+// The opening artifact's colour studies (9 December 2026), compared at one
+// camera in docs/universe/opening/: the chosen Solar Sovereign and two
+// alternatives. Each: the family (darkest first), the seed's glass (face,
+// edge, depth), the heart, and the dish's lamp. Dev only: ?debug&origin=
+export type OriginPalette = { family: readonly string[]; face: string; edge: string; absorb: string; core: string; lamp: string; wire: string };
+export const ORIGIN_PALETTES: Record<string, OriginPalette> = {
+  solar: { family: FAMILY.identity, face: "#ffb000", edge: "#ffe7a0", absorb: "#c45a00", core: "#ffd890", lamp: "#ff9a3c", wire: "#e9dbb0" },
+  emerald: { family: ["#02261c", "#046b4f", "#0fae8a", "#3fe0c8", "#f2d98a"], face: "#0fae8a", edge: "#f2d98a", absorb: "#046b4f", core: "#c8fff0", lamp: "#4fe0b8", wire: "#e9dbb0" },
+  royal: { family: ["#050c3d", "#0b2a9e", "#1f6bff", "#3fe6ff", "#ffe3a6"], face: "#1f6bff", edge: "#ffe3a6", absorb: "#0b2a9e", core: "#cfeaff", lamp: "#5aa0ff", wire: "#e9dbb0" },
+  ultraviolet: { family: ["#0c0326", "#2a0a7a", "#5a22e6", "#a45cff", "#eadcff"], face: "#7433ff", edge: "#00e5ff", absorb: "#8a2bd0", core: "#c9a8ff", lamp: "#a07aff", wire: "#c9ccd0" },
+};

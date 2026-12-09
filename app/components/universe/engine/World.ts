@@ -13,6 +13,7 @@ import {
   HemisphereLight,
   NeutralToneMapping,
   Object3D,
+  PerspectiveCamera,
   PMREMGenerator,
   Scene,
   Timer,
@@ -36,7 +37,7 @@ import { Starfield } from "./Starfield";
 import { StarTrail } from "./StarTrails";
 import { StateMachine } from "./StateMachine";
 import type { Store } from "./store";
-import { studioScene } from "./kit";
+import { jewelStudio, studioScene } from "./kit";
 import { detectWide, setGamut, setOutput, swatch } from "./colour";
 import { IDENTITY, PROJECT_SIGNAL } from "./palette";
 import { Backdrop } from "./Backdrop";
@@ -190,7 +191,8 @@ export class World {
 
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
-      identity: (p) => new Origin(p, o.text.name, o.text.line),
+      // ?debug&origin=emerald|royal|ultraviolet: the colour studies
+      identity: (p) => new Origin(p, o.text.name, o.text.line, o.debug ? { palette: new URLSearchParams(location.search).get("origin") ?? "solar" } : {}),
       about: (p) => new Folio(p, o.text.about),
       projects: (p) => new Archive(p, o.text.projects),
       background: (p) => new Lattice(p),
@@ -240,15 +242,28 @@ export class World {
     this.companion.reduced = this.reduced;
     this.companion.enabled = o.companion;
     this.scene.add(this.companion.bird.root, this.companion.dust.points);
+    // the bird's own light tent (kit.ts: jewelStudio): only in its
+    // reflections; the universe behind it stays black
+    {
+      const gen = new PMREMGenerator(this.renderer);
+      const tent = jewelStudio();
+      this.companion.bird.setEnvironment(gen.fromScene(tent, 0.04).texture);
+      tent.traverse((x) => (x as Object3D & { geometry?: { dispose(): void } }).geometry?.dispose());
+      gen.dispose();
+    }
     const obstacles: Obstacle[] = this.artifacts.map((a) => ({ centre: a.worldCentre(new Vector3()), radius: clearance(a) }));
     this.companionIn = {
       camera: this.director.camera,
+      future: new PerspectiveCamera(),
+      futureIn: 0.15,
+      navigating: false,
       speed: 0,
       settled: true,
       inspecting: null,
       stop: { ...obstacles[0], id: STOPS[0].id },
       obstacles,
       intro: 1,
+      card: null,
       idle: 0,
       tall: this.isTall(),
       tint: new Color(),
@@ -280,22 +295,13 @@ export class World {
     addEventListener("resize", onResize);
     addEventListener("scroll", onScroll, { passive: true });
     this.cleanup.push(() => removeEventListener("resize", onResize), () => removeEventListener("scroll", onScroll));
-    // A fresh push (a wheel notch, a harder stroke than the one before, a
-    // touch, a key) may carry the journey on through a stop it is held at
-    // (Journey.ts); the glide of momentum never does. Passive throughout:
-    // nothing here holds the scroll back
-    const onPush = () => (this.journey.push(), (this.lastActive = performance.now()));
-    const onWheel = (e: WheelEvent) => {
-      this.lastActive = performance.now();
-      const m = Math.abs(e.deltaY);
-      if (m > this.lastDelta * 1.25 + 4 || (m === this.lastDelta && m >= 50)) this.journey.push();
-      this.lastDelta = m;
-    };
-    addEventListener("wheel", onWheel, { passive: true });
-    this.cleanup.push(() => removeEventListener("wheel", onWheel));
-    for (const type of ["touchstart", "keydown"] as const) {
-      addEventListener(type, onPush, { passive: true });
-      this.cleanup.push(() => removeEventListener(type, onPush));
+    // Activity, for the companion's idleness: passive throughout, nothing
+    // here holds the scroll back, and nothing reads a gesture's end (there
+    // is no settling: the journey rests wherever the scroll rests)
+    const onActive = () => (this.lastActive = performance.now());
+    for (const type of ["wheel", "touchstart", "keydown"] as const) {
+      addEventListener(type, onActive, { passive: true });
+      this.cleanup.push(() => removeEventListener(type, onActive));
     }
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
@@ -307,8 +313,7 @@ export class World {
 
     // start in the middle turn of the loop, so there is room both ways
     if (scrollY - this.runwayTop() < STOPS.length * this.stepPx() * 0.5) scrollTo({ top: this.scrollForStop(STOPS.length), behavior: "instant" });
-    this.journey.reduced = this.reduced;
-    this.journey.reset(this.rawScroll(), performance.now());
+    this.journey.reset(this.rawScroll());
     this.director.setJourney(this.journey.target, true);
 
     // compile every material before the first frame, so nothing stalls
@@ -658,12 +663,11 @@ export class World {
     return (scrollY - this.runwayTop()) / this.stepPx();
   }
 
-  // Our own writes to the page (the loop's jump, a settled gesture put
-  // back on its stop): remembered, so reading them back is not mistaken
+  // Our own writes to the page (the loop's jump, a destination chosen from
+  // the index): remembered, so reading them back is not mistaken
   // for the visitor scrolling
   private wrote = -1;
   private lastY = -1;
-  private lastDelta = 0;
   private putPage(stop: number) {
     this.wrote = this.scrollForStop(stop);
     scrollTo({ top: this.wrote, behavior: "instant" });
@@ -688,24 +692,21 @@ export class World {
     // only a change of the page's place is the visitor scrolling: our own
     // writes, and repeats of the place already read, are not
     if (Math.abs(scrollY - this.wrote) <= 1.5 || scrollY === this.lastY) return;
+    // the visitor's own scroll during an explicit journey takes over from
+    // wherever that journey has reached: nothing is forced to finish, and
+    // the camera doesn't lurch back toward where the scroll had been
+    if (this.director.tweening) {
+      const before = this.wrote >= 0 ? this.wrote : this.lastY >= 0 ? this.lastY : scrollY;
+      this.journey.anchor(this.director.target, (before - this.runwayTop()) / this.stepPx());
+    }
     this.lastY = scrollY;
     this.wrote = -1;
-    this.journey.input(raw, performance.now());
+    this.journey.input(raw);
     this.director.setJourney(this.journey.target);
   }
 
-  // Once a frame: when a gesture is over, the journey settles on its
-  // nearest stop (the spring takes the camera there) and the page is put
-  // on that stop under it
-  private settle() {
-    if (this.scrollLocked || !this.sm.inWorld) return;
-    const stop = this.journey.settle(performance.now());
-    if (stop === null) return;
-    this.director.glideTo(stop);
-    this.putPage(stop);
-  }
-
   private resize() {
+    this.card = undefined;
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.director.camera.aspect = innerWidth / innerHeight;
     this.director.camera.updateProjectionMatrix();
@@ -725,7 +726,6 @@ export class World {
   setReduced(on: boolean) {
     this.reduced = on;
     this.companion.reduced = on;
-    this.journey.reduced = on;
     this.director.reduced = on;
     this.artifacts.forEach((a) => (a.reduced = on));
     this.collection.reduced = on;
@@ -756,7 +756,6 @@ export class World {
 
   frame(dt: number, t: number) {
     const start = performance.now();
-    this.settle();
     const intro = this.introPresence();
     this.director.introWeight = intro;
     if (Math.abs(intro - this.introShown) > 0.002) {
@@ -797,11 +796,43 @@ export class World {
     this.measure(performance.now() - start, dt);
   }
 
+  // The identity card's box on the screen, in NDC, measured once per
+  // layout (resize clears it): the bird keeps off its words
+  private card: { x0: number; y0: number; x1: number; y1: number } | null | undefined;
+  private cardBox() {
+    if (this.card !== undefined) return this.card;
+    const el = this.o.canvas.parentElement?.querySelector<HTMLElement>(".uv-intro");
+    if (!el) return (this.card = null);
+    // the words, not the section's padding: the union of its children
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const ch of el.children) {
+      const q = ch.getBoundingClientRect();
+      if (!q.width || !q.height) continue;
+      l = Math.min(l, q.left);
+      t = Math.min(t, q.top);
+      r = Math.max(r, q.right);
+      b = Math.max(b, q.bottom);
+    }
+    if (!isFinite(l)) return (this.card = null);
+    return (this.card = { x0: (l / innerWidth) * 2 - 1, x1: (r / innerWidth) * 2 - 1, y0: 1 - (b / innerHeight) * 2, y1: 1 - (t / innerHeight) * 2 });
+  }
+
   // The companion's view of the world this frame
   private fly(dt: number, t: number) {
     const c = this.companionIn;
     const d = this.director;
     c.speed = d.mode === "journey" ? d.speed : 0;
+    // an explicit journey: the companion steers by where the camera is
+    // about to be, so it is already where the view turns to
+    c.navigating = d.mode === "journey" && d.destination !== null && !this.reduced;
+    if (c.navigating) {
+      const f = c.future;
+      f.fov = d.camera.fov;
+      f.aspect = d.camera.aspect;
+      d.predict(c.futureIn, f.position, _v);
+      f.lookAt(_v);
+      f.updateMatrixWorld();
+    }
     c.settled = Math.abs(d.speed) < 0.03 && Math.abs(d.progress - Math.round(d.progress)) < 0.02;
     const sel = this.selected;
     if (sel && !this.sm.inWorld) {
@@ -816,6 +847,7 @@ export class World {
     c.stop.radius = clearance(a);
     c.obstacles.forEach((o, k) => this.artifacts[k].worldCentre(o.centre));
     c.intro = this.introShown < 0 ? 1 : this.introShown;
+    c.card = c.intro > 0.2 ? this.cardBox() : null;
     c.idle = (performance.now() - this.lastActive) / 1000;
     c.tall = this.isTall();
     // the nearest artifact's colour on the crystal, more the nearer it is

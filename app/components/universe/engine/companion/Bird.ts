@@ -7,32 +7,81 @@
 //             angle it meets the air
 //   elbow     the forearm, lagging the shoulder and folding on the upstroke
 //   wrist     the hand, lagging again, sweeping back on the upstroke
-//   primaries nine, each on its own joint: they fan open on the downstroke,
+//   primaries eight, each on its own joint: they fan open on the downstroke,
 //             close and sweep back on the upstroke, and each trails the
 //             wrist's motion a little more than the last (the flex of a
 //             real feather, and a shimmer of energy along it)
-// The tail: twelve feathers in a fork, the outer pair long streamers; it
+// The tail: eight feathers in a fork, the outer pair long streamers; it
 // spreads when the bird slows or turns, and steers. The head turns toward
 // what it looks at and holds level against the body's bank.
 //
-// Materials: the feathers are crystal (transmission with thickness, a
-// thin film, a clear coat), coloured by where each facet sits in the
-// family (living.ts), so the shafts are deeper than the vanes and the tips
-// thin to lavender and ice; the body is dichroic glass, sapphire face on
-// and ultraviolet at its edges, with a small cut heart of light inside it.
-// Nothing is emissive but the heart and the eyes: the bird reads without
-// any bloom. Low quality drops the transmission (an opaque crystal of the
-// same colours); the outline never changes.
+// Materials (9 December 2026, "Crystal bird: a new artistic standard"):
+// celestial opal and aquamarine, in layers, so it has physical density:
+//   body       a semi-opaque crystal, opal white over aquamarine with
+//              sapphire in its depth: readable against black from any side
+//   coverts    the feathers' roots, frosted opal (more opaque, rougher)
+//   flights    the primaries, secondaries and tail: polished aquamarine,
+//              a little transmissive, thinning to pale crystal at the tips
+//   heart      a tiny luminous core (the one thing the bloom may touch,
+//              with the eyes)
+//   beak       champagne silver, the one warm note, as a setting is to a
+//              gem
+// Its reflections come from its own light tent (kit.ts: jewelStudio),
+// turned with the camera, not from the world's studio: the universe stays
+// black while the bird is lit like a piece of jewellery. The lab compares
+// this with three other treatments (BIRD_LOOKS); the bird reads with the
+// bloom off. Low quality drops the transmission; the outline never changes.
 
-import { Color, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, SphereGeometry, type BufferGeometry, type Material } from "three";
+import { Color, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, Object3D, SphereGeometry, type BufferGeometry, type Material, type Texture } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { anodized, coreMaterial, dichroicGlass } from "../kit";
-import { familyOf, living, livingUniforms } from "../living";
+import { coreMaterial } from "../kit";
+import { familyOf, living, livingUniforms, type Family } from "../living";
 import { COMPANION } from "../palette";
 import { beak, crystalBody, feather, gem, type FeatherSpec } from "./birdForms";
 
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 const TAU = Math.PI * 2;
+
+// One layer's crystal: which family, and how it treats light
+type Layer = { family: keyof typeof COMPANION.families; transmission: number; rough: number; film: number; sheen: number; env: number; thickness?: number; translucency?: number };
+export type BirdLook = { name: string; body: Layer; covert: Layer; flight: Layer; tail: Layer };
+
+// The lab's four treatments (docs/universe/bird/README.md): three studies
+// and the one chosen, the celestial opal-aquamarine
+export const BIRD_LOOKS: Record<string, BirdLook> = {
+  // A: clean optical crystal: mostly clear, a semi-opaque body
+  optical: {
+    name: "Clean optical crystal",
+    body: { family: "aquamarine", transmission: 0.55, rough: 0.05, film: 0.25, sheen: 0, env: 1.2, thickness: 0.25, translucency: 0.5 },
+    covert: { family: "opal", transmission: 0.6, rough: 0.12, film: 0.2, sheen: 0, env: 1.1 },
+    flight: { family: "aquamarine", transmission: 0.85, rough: 0.04, film: 0.3, sheen: 0, env: 1.2 },
+    tail: { family: "aquamarine", transmission: 0.85, rough: 0.04, film: 0.3, sheen: 0, env: 1.2 },
+  },
+  // B: celestial opal: opaque, soft white and cyan, a little film
+  opal: {
+    name: "Celestial opal",
+    body: { family: "opal", transmission: 0, rough: 0.3, film: 0.4, sheen: 0.6, env: 0.9 },
+    covert: { family: "opal", transmission: 0, rough: 0.38, film: 0.35, sheen: 0.6, env: 0.85 },
+    flight: { family: "opal", transmission: 0.15, rough: 0.22, film: 0.4, sheen: 0.5, env: 0.9 },
+    tail: { family: "opal", transmission: 0.15, rough: 0.22, film: 0.4, sheen: 0.5, env: 0.9 },
+  },
+  // C: aquamarine gemstone: deep blue-cyan, polished
+  aquamarine: {
+    name: "Aquamarine gemstone",
+    body: { family: "sapphire", transmission: 0, rough: 0.08, film: 0.12, sheen: 0, env: 1.15, translucency: 0.7 },
+    covert: { family: "sapphire", transmission: 0.1, rough: 0.1, film: 0.12, sheen: 0, env: 1.1 },
+    flight: { family: "aquamarine", transmission: 0.3, rough: 0.07, film: 0.15, sheen: 0, env: 1.15 },
+    tail: { family: "aquamarine", transmission: 0.3, rough: 0.07, film: 0.15, sheen: 0, env: 1.15 },
+  },
+  // the chosen: an opal body and roots, aquamarine flight feathers
+  celestial: {
+    name: "Celestial opal and aquamarine",
+    body: { family: "opalAqua", transmission: 0, rough: 0.1, film: 0.18, sheen: 0.3, env: 1.1, translucency: 0.55 },
+    covert: { family: "opal", transmission: 0, rough: 0.32, film: 0.12, sheen: 0.4, env: 0.95 },
+    flight: { family: "aquamarine", transmission: 0.35, rough: 0.07, film: 0.18, sheen: 0.1, env: 1.1 },
+    tail: { family: "aquamarine", transmission: 0.35, rough: 0.07, film: 0.18, sheen: 0.1, env: 1.1 },
+  },
+};
 
 // What the companion asks of the body, every frame; the bird eases into it
 export type FlightPose = {
@@ -66,73 +115,83 @@ export class CrystalBird {
   private wristLast = 0;
   // the pose as it actually is (eased toward what was asked)
   private now: FlightPose = { freq: 4, flap: 0.6, glide: 0, hover: 0.5, tailSpread: 0.5, tailYaw: 0, tailPitch: 0, lookYaw: 0, lookPitch: 0, bank: 0 };
-  private feathers: MeshPhysicalMaterial[] = [];
+  // every material of the bird (for its light tent and the world's tint)
+  private crystals: MeshPhysicalMaterial[] = [];
+  private transmissions: number[] = [];
   private bodyMat: MeshPhysicalMaterial;
   private tint = new Color();
   private baseSheen: Color[] = [];
-  private bodyEdge = new Color();
+  private baseSpec: Color[] = [];
+  private reachK: number;
   // a moment of attention: the head cocks, the wings lift (0..1)
   notice = 0;
   // a quick roll of delight (radians still to turn)
   roll = 0;
 
-  constructor(scale = 0.21) {
+  constructor(scale = 0.21, look: BirdLook = BIRD_LOOKS.celestial) {
     this.root.scale.setScalar(scale);
+    this.reachK = 18.5 / (scale * scale);
     this.root.add(this.body);
-    const wingFam = familyOf(COMPANION.wing);
-    const tailFam = familyOf(COMPANION.tail);
-    const crystal = (fam: typeof wingFam, rim: number) => {
+    const crystal = (L: Layer, rim: number) => {
+      const fam = familyOf(COMPANION.families[L.family]) as Family;
       const m = living({
         family: fam,
         shared: this.shared,
-        translucency: 0.9,
+        translucency: L.translucency ?? 0.35,
         rim,
         metalness: 0,
-        roughness: 0.14,
-        transmission: 0.55,
-        thickness: 0.05,
-        ior: 1.5,
+        roughness: L.rough,
+        transmission: L.transmission,
+        thickness: L.thickness ?? 0.03,
+        ior: 1.57, // aquamarine's
         attenuationColor: fam[2].clone(),
-        attenuationDistance: 0.12,
-        iridescence: 0.7,
-        iridescenceIOR: 1.7,
-        iridescenceThicknessRange: [280, 620],
+        attenuationDistance: 0.3,
+        specularIntensity: 0.75,
+        iridescence: L.film,
+        iridescenceIOR: 1.45,
+        iridescenceThicknessRange: [320, 480],
         clearcoat: 1,
-        clearcoatRoughness: 0.06,
-        sheen: 0.35,
-        sheenRoughness: 0.35,
-        sheenColor: fam[3].clone(),
-        envMapIntensity: 1.7,
+        clearcoatRoughness: 0.05,
+        sheen: L.sheen,
+        sheenRoughness: 0.4,
+        sheenColor: fam[4].clone(),
+        envMapIntensity: L.env,
       });
-      this.feathers.push(m);
-      this.baseSheen.push(fam[3].clone());
+      this.crystals.push(m);
+      this.transmissions.push(L.transmission);
+      this.baseSheen.push(fam[4].clone());
+      this.baseSpec.push(new Color(1, 1, 1));
       return m;
     };
-    const wingMat = crystal(wingFam, 0.7);
-    const covertMat = crystal(wingFam, 0.45);
-    const tailMat = crystal(tailFam, 0.8);
+    this.bodyMat = crystal(look.body, 0.12);
+    const covertMat = crystal(look.covert, 0.1);
+    const wingMat = crystal(look.flight, 0.14);
+    const tailMat = crystal(look.tail, 0.14);
 
     // ------------------------------------------------------------ body
-    this.bodyMat = dichroicGlass({ face: new Color(COMPANION.wing[2]), edge: new Color(COMPANION.wing[3]), absorb: new Color(COMPANION.wing[1]), thickness: 0.3, density: 0.55, film: 0.8, glow: 0.14, rough: 0.05 });
-    this.bodyEdge.copy((this.bodyMat.userData.edge as { value: Color }).value);
-    const body = new Mesh(crystalBody(0.62, 11), this.bodyMat);
+    const body = new Mesh(crystalBody(0.6, 12), this.bodyMat);
     this.body.add(body);
     // the heart: a small cut gem of light in the breast
-    const heart = new Mesh(gem(0.034, 1.5), coreMaterial(COMPANION.heart, 3.2));
-    heart.position.set(0, -0.01, 0.03);
+    const heart = new Mesh(gem(0.022, 1.5), coreMaterial(COMPANION.heart, 2.2));
+    heart.position.set(0, -0.012, 0.04);
     this.heart.position.copy(heart.position);
     this.body.add(heart, this.heart);
 
     // the head: turns on its own, holds level
-    this.head.position.set(0, 0.04, 0.2);
+    this.head.position.set(0, 0.035, 0.2);
     this.body.add(this.head);
-    const bill = new Mesh(beak(0.075, 0.024), anodized(new Color(COMPANION.wing[0]), 0.25, 0.8));
-    bill.position.set(0, 0.012, 0.1);
+    const metal = new MeshPhysicalMaterial({ color: new Color(COMPANION.beak), metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.1, envMapIntensity: 1 });
+    this.crystals.push(metal);
+    this.transmissions.push(0);
+    this.baseSheen.push(new Color());
+    this.baseSpec.push(new Color(1, 1, 1));
+    const bill = new Mesh(beak(0.085, 0.022), metal);
+    bill.position.set(0, 0.008, 0.1);
     this.head.add(bill);
-    const eyeMat = coreMaterial(COMPANION.eye, 1.6);
+    const eyeMat = coreMaterial(COMPANION.eye, 1.1);
     for (const s of [-1, 1]) {
-      const eye = new Mesh(gem(0.0105, 1.1), eyeMat);
-      eye.position.set(s * 0.05, 0.025, 0.06);
+      const eye = new Mesh(gem(0.0095, 1.1), eyeMat);
+      eye.position.set(s * 0.046, 0.022, 0.064);
       this.head.add(eye);
     }
 
@@ -140,32 +199,33 @@ export class CrystalBird {
     for (const s of [1, -1]) this.wings.push(this.buildWing(s, wingMat, covertMat));
 
     // ------------------------------------------------------------ tail
-    this.tail.position.set(0, 0.01, -0.29);
+    // eight feathers: three graduated pairs and the long outer streamers
+    this.tail.position.set(0, 0.008, -0.27);
     this.body.add(this.tail);
     for (let side = -1; side <= 1; side += 2) {
-      for (let i = 0; i < 6; i++) {
-        const outer = i === 5;
+      for (let i = 0; i < 4; i++) {
+        const outer = i === 3;
         const spec: FeatherSpec = {
-          length: outer ? 0.72 : 0.2 + i * 0.022,
-          width: outer ? 0.05 : 0.068 - i * 0.003,
+          length: outer ? 0.74 : 0.22 + i * 0.03,
+          width: outer ? 0.048 : 0.072 - i * 0.004,
           lead: 0.45,
-          sweep: outer ? 0.03 : 0.04,
+          sweep: outer ? 0.035 : 0.04,
           camber: 0.1,
-          twist: side * 0.08 * (i / 5),
+          twist: side * 0.06 * (i / 3),
           thick: 0.009,
-          tip: outer ? 1.6 : 0.55 + i * 0.05,
-          tone: outer ? [0.15, 1.0] : [0.1, 0.55 + i * 0.05],
+          tip: outer ? 1.7 : 0.6 + i * 0.08,
+          tone: outer ? [0.3, 1.0] : [0.28, 0.72 + i * 0.05],
           grow: [0, 1],
           seed: i * 1.7 + (side > 0 ? 0 : 9),
         };
         const g = new Group();
-        g.position.set(side * (0.008 + i * 0.006), -i * 0.002, 0);
+        g.position.set(side * (0.01 + i * 0.008), -i * 0.002, 0);
         const m = new Mesh(feather(spec), tailMat);
-        // each a touch higher than the one inside it, overlapping
-        m.position.y = i * 0.0035;
+        // each a touch higher than the one inside it, overlapping cleanly
+        m.position.y = i * 0.005;
         g.add(m);
         this.tail.add(g);
-        this.rectrices.push({ g, yaw: side * (0.03 + i * 0.06 + (outer ? 0.14 : 0)), i });
+        this.rectrices.push({ g, yaw: side * (0.04 + i * 0.075 + (outer ? 0.12 : 0)), i });
         if (outer) {
           const tip = new Object3D();
           tip.position.set(0, 0, -spec.length);
@@ -184,13 +244,35 @@ export class CrystalBird {
     this.root.add(this.hit);
   }
 
+  // Its own reflections (kit.ts: jewelStudio), prefiltered by the caller
+  setEnvironment(env: Texture) {
+    for (const m of this.crystals) {
+      m.envMap = env;
+      m.needsUpdate = true;
+    }
+  }
+
+  // The lab's dimmer for the light tent (1 as designed)
+  crystalsLevel(k: number) {
+    for (const m of this.crystals) {
+      if (m.userData.env === undefined) m.userData.env = m.envMapIntensity;
+      m.envMapIntensity = (m.userData.env as number) * k;
+    }
+  }
+
+  // Turn the light tent with the camera (its yaw), so the key stays on the
+  // viewer's side wherever the bird flies
+  face(yaw: number) {
+    for (const m of this.crystals) m.envMapRotation.set(0, yaw, 0);
+  }
+
   private buildWing(s: number, wingMat: Material, covertMat: Material): Wing {
     const side = new Group();
     side.scale.x = s; // the right wing is the left one, mirrored
     side.position.set(0, 0.05, 0.07);
     this.body.add(side);
     const shoulder = new Group();
-    shoulder.position.set(0.075, 0, 0);
+    shoulder.position.set(0.07, 0, 0);
     side.add(shoulder);
     const elbow = new Group();
     elbow.position.set(0.11, 0, -0.008);
@@ -207,60 +289,68 @@ export class CrystalBird {
       return g;
     };
 
-    // the arm: secondaries along the forearm, coverts over them, and a
-    // row of small coverts over the upper arm; each merged with its bone
-    // (they move with it), every feather still its own shape
+    // The arm, in three clean layers (fewer, broader feathers than before,
+    // overlapping like scales, so the wing reads as one sculpted surface
+    // with a scalloped trailing edge, not a comb):
+    //   lesser coverts  frosted opal over the upper arm, the wing's root
+    //   greater coverts frosted opal over the secondaries' bases
+    //   secondaries     polished aquamarine along the forearm
     const upper: BufferGeometry[] = [];
-    for (let i = 0; i < 5; i++) {
-      const u = i / 4;
-      upper.push(placed({ length: 0.1 + 0.03 * u, width: 0.06, lead: 0.5, sweep: 0.05, camber: 0.18, thick: 0.008, tip: 0.4, tone: [0.05, 0.45], grow: [0, 0.4], seed: 20 + i }, 0.01 + u * 0.1, 0.015, 0.1 - 0.08 * u, 0.012));
+    for (let i = 0; i < 2; i++) {
+      const u = i;
+      upper.push(placed({ length: 0.13 + 0.02 * u, width: 0.1, lead: 0.5, sweep: 0.04, camber: 0.08, thick: 0.008, tip: 0.3, tone: [0.3, 0.5], grow: [0, 0.35], seed: 20 + i }, 0.03 + u * 0.075, 0.016, 0.04 - 0.1 * u, 0.01));
     }
     shoulder.add(new Mesh(mergeGeometries(upper), covertMat));
     const arm: BufferGeometry[] = [];
-    for (let i = 0; i < 8; i++) {
-      const u = i / 7;
-      // the secondaries: blunt, a little curved, longer outward
-      arm.push(placed({ length: 0.15 + 0.04 * u, width: 0.085, lead: 0.42, sweep: 0.06, camber: 0.12, twist: -0.05, thick: 0.009, tip: 0.35 + 0.1 * u, tone: [0.12, 0.62], grow: [0.15, 0.7], seed: 40 + i }, 0.005 + u * 0.14, 0.012, 0.04 - 0.3 * u, -0.004 * i, 0.02));
-      // their coverts: short, overlapping the secondaries' roots
-      arm.push(placed({ length: 0.085 + 0.02 * u, width: 0.055, lead: 0.5, sweep: 0.04, camber: 0.2, thick: 0.007, tip: 0.4, tone: [0.05, 0.4], grow: [0.15, 0.35], seed: 60 + i }, 0.01 + u * 0.13, 0.02, 0.02 - 0.28 * u, 0.014));
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5;
+      arm.push(placed({ length: 0.165 + 0.04 * u, width: 0.095, lead: 0.42, sweep: 0.06, camber: 0.1, twist: -0.04, thick: 0.009, tip: 0.38 + 0.1 * u, tone: [0.22, 0.7], grow: [0.15, 0.7], seed: 40 + i }, 0.008 + u * 0.14, 0.012, 0.04 - 0.28 * u, -0.003 * i, 0.02));
     }
     elbow.add(new Mesh(mergeGeometries(arm), wingMat));
+    const cov: BufferGeometry[] = [];
+    for (let i = 0; i < 3; i++) {
+      const u = i / 2;
+      cov.push(placed({ length: 0.11 + 0.02 * u, width: 0.1, lead: 0.5, sweep: 0.04, camber: 0.08, thick: 0.008, tip: 0.32, tone: [0.32, 0.55], grow: [0.15, 0.35], seed: 60 + i }, 0.03 + u * 0.11, 0.02, 0.0 - 0.24 * u, 0.01));
+    }
+    elbow.add(new Mesh(mergeGeometries(cov), covertMat));
     // the hand's coverts
     const handCov: BufferGeometry[] = [];
-    for (let i = 0; i < 4; i++) {
-      const u = i / 3;
-      handCov.push(placed({ length: 0.1 + 0.03 * u, width: 0.04, lead: 0.4, sweep: 0.05, camber: 0.2, thick: 0.007, tip: 0.6, tone: [0.08, 0.42], grow: [0.5, 0.65], seed: 80 + i }, 0.01 + u * 0.1, 0.018, -0.3 - 0.35 * u, 0.012));
+    for (let i = 0; i < 2; i++) {
+      const u = i;
+      handCov.push(placed({ length: 0.12 + 0.03 * u, width: 0.06, lead: 0.4, sweep: 0.05, camber: 0.1, thick: 0.008, tip: 0.55, tone: [0.34, 0.56], grow: [0.5, 0.65], seed: 80 + i }, 0.02 + u * 0.08, 0.02, -0.36 - 0.3 * u, 0.01));
     }
     wrist.add(new Mesh(mergeGeometries(handCov), covertMat));
 
     // the primaries, each on its own joint: long, narrow in front, pointed,
-    // the outer ones longest and stepped in near the tip
+    // the outer ones longest; eight, graduated, overlapping
     const primaries: Group[] = [];
     let tip: Object3D = wrist;
-    for (let j = 0; j < 9; j++) {
-      const u = j / 8;
+    const NP = 8;
+    for (let j = 0; j < NP; j++) {
+      const u = j / (NP - 1);
       const spec: FeatherSpec = {
-        length: 0.28 + 0.36 * Math.pow(u, 0.8) - (j === 8 ? 0.03 : 0),
-        width: 0.078 - 0.014 * u,
+        length: 0.3 + 0.36 * Math.pow(u, 0.8) - (j === NP - 1 ? 0.025 : 0),
+        width: 0.082 - 0.016 * u,
         lead: 0.3,
-        sweep: 0.09 + 0.05 * u,
+        sweep: 0.08 + 0.05 * u,
         camber: 0.1,
-        twist: -0.12 * u,
+        twist: -0.1 * u,
         thick: 0.009,
-        tip: 0.9 + 0.5 * u,
-        notch: u > 0.6 ? 0.8 : 0,
-        tone: [0.12, 0.85 + 0.15 * u],
+        tip: 0.95 + 0.45 * u,
+        notch: u > 0.55 ? 0.7 : 0,
+        tone: [0.34, 0.88 + 0.12 * u],
         grow: [0.55, 1],
         seed: 100 + j * 3.3,
       };
       const g = new Group();
-      g.position.set(0.01 + u * 0.1, -0.002 * j, -0.003 * j);
+      g.position.set(0.01 + u * 0.1, -0.0025 * j, -0.003 * j);
       const m = new Mesh(feather(spec), wingMat);
       g.add(m);
       wrist.add(g);
-      g.userData.yaw = -0.5 - 0.78 * u;
+      g.userData.yaw = -0.5 - 0.74 * u;
+      g.userData.u = u;
       primaries.push(g);
-      if (j === 8) {
+      if (j === NP - 1) {
         tip = new Object3D();
         tip.position.set(0, 0, -spec.length);
         m.add(tip);
@@ -313,7 +403,7 @@ export class CrystalBird {
       const outer = -1.3;
       w.primaries.forEach((p, j) => {
         const base = p.userData.yaw as number;
-        const u = j / 8;
+        const u = p.userData.u as number;
         p.rotation.y = outer + (base - outer) * spread;
         // each trails the hand a little more than the last, and the
         // crystal's energy runs along it as a faint shimmer
@@ -347,30 +437,39 @@ export class CrystalBird {
     // the crystal's own light: the heart's glow through the body and the
     // pulse out along the shafts, brighter with each downstroke
     this.heart.getWorldPosition(this.shared.core.value);
-    this.shared.reach.value = 9;
-    this.shared.inner.value = 1.1 + 0.4 * lift;
+    // a small heart: its light shows through the breast and fades within
+    // the body (reach in world units squared), never a glow over the bird
+    this.shared.reach.value = this.reachK;
+    this.shared.inner.value = 0.7 + 0.3 * lift;
     this.shared.time.value = reduced ? 0 : t;
     this.shared.waveSpeed.value = 0.6;
     this.shared.waveSpan.value = 1.1;
-    this.shared.wave.value = reduced ? 0 : 0.18 + 0.3 * amp * Math.max(0, Math.sin(ph)) + 0.3 * lift;
-    this.shared.facing.value = 0.32;
+    // the pulse along the shafts: faint, a breath with each downstroke
+    this.shared.wave.value = reduced ? 0 : 0.04 + 0.08 * amp * Math.max(0, Math.sin(ph)) + 0.2 * lift;
+    this.shared.facing.value = 0.22;
   }
 
-  // The world's colour on the crystal: a share of the colour of the
-  // nearest artifact in its sheen and the body's edge (amount 0..1)
+  // The world's light on the crystal: near an artifact a share of its
+  // colour appears in the sheen and the specular reflections only, the
+  // way a gem picks up a coloured lamp in its highlights; the body colour
+  // never changes, so it is always the same bird. `amount` falls off
+  // smoothly with distance (World.ts), never by which section it is
   setTint(c: Color, amount: number) {
     this.tint.copy(c);
-    this.feathers.forEach((m, i) => m.sheenColor.copy(this.baseSheen[i]).lerp(this.tint, amount * 0.55));
-    (this.bodyMat.userData.edge as { value: Color }).value.copy(this.bodyEdge).lerp(this.tint, amount * 0.35);
+    const a = Math.max(0, Math.min(1, amount));
+    this.crystals.forEach((m, i) => {
+      m.sheenColor.copy(this.baseSheen[i]).lerp(this.tint, a * 0.35);
+      m.specularColor.copy(this.baseSpec[i]).lerp(this.tint, a * 0.22);
+    });
   }
 
-  // Low quality: an opaque crystal of the same colours (no transmission)
+  // Low quality: no transmission (the same colours, opaque)
   setQuality(q: number) {
-    const tr = q >= 2 ? 0.55 : 0;
-    for (const m of this.feathers) {
+    this.crystals.forEach((m, i) => {
+      const tr = q >= 2 ? this.transmissions[i] : 0;
       if ((m.transmission > 0) !== (tr > 0)) m.needsUpdate = true;
       m.transmission = tr;
-    }
+    });
   }
 
   get materials() {

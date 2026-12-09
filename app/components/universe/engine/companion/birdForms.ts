@@ -35,12 +35,51 @@ export type FeatherSpec = {
   seed?: number;
 };
 
-const NU = 12; // along the shaft
-const NV = 4; // across each half of the vane (facets you can see)
+const NU = 14; // along the shaft
+const NV = 2; // across each half of the vane: the shaft's slope and the edge's bevel
+
+// A strip-built surface: every strip of facets is its own indexed grid, so
+// its normals are smooth along the feather (no banding down its length)
+// and sharp between strips (the cut lines a jeweller would put there).
+// That is the difference between polished crystal and a pile of triangles
+class Strips {
+  pos: number[] = [];
+  tone: number[] = [];
+  grow: number[] = [];
+  idx: number[] = [];
+  // one strip: two rails of points (a and b) running the same way, with
+  // their tone ([tone, thin]) and growth; triangles wound so that the
+  // face is on the side `a x b` turns toward
+  strip(a: Vector3[], b: Vector3[], ta: [number, number][], tb: [number, number][], g: number[], flip = false) {
+    const base = this.pos.length / 3;
+    for (let i = 0; i < a.length; i++) {
+      this.pos.push(a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
+      this.tone.push(ta[i][0], ta[i][1], tb[i][0], tb[i][1]);
+      this.grow.push(g[i], g[i]);
+    }
+    for (let i = 0; i < a.length - 1; i++) {
+      const p = base + i * 2;
+      if (flip) this.idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2);
+      else this.idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3);
+    }
+  }
+  build() {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("aTone", new Float32BufferAttribute(this.tone, 2));
+    g.setAttribute("aGrow", new Float32BufferAttribute(this.grow, 1));
+    g.setIndex(this.idx);
+    g.computeVertexNormals();
+    return g;
+  }
+}
 
 // A feather: lies along -Z from its root at the origin, its face up (+Y),
-// its leading edge toward +X. Built as a closed solid: an upper and a
-// lower skin joined round the outline
+// its leading edge toward +X. A closed solid: an upper and a lower skin,
+// each a raised shaft ridge with a bevelled vane either side of it, and a
+// thin polished edge round the outline. Its outline is one clean curve
+// (no wobble, no zigzag): the variety between feathers comes from their
+// proportions, not from noise
 export function feather(s: FeatherSpec) {
   const L = s.length;
   const W = s.width;
@@ -53,181 +92,130 @@ export function feather(s: FeatherSpec) {
   const notch = s.notch ?? 0;
   const [t0, t1] = s.tone ?? [0.1, 0.8];
   const [g0, g1] = s.grow ?? [0, 1];
-  // a little irregularity of its own, smooth along the length
   const r = s.seed ?? 0;
-  const wob = (u: number) => 1 + 0.06 * Math.sin(u * 7.3 + r * 3.1) + 0.03 * Math.sin(u * 17 + r * 7.7);
+  // a whisper of individuality, smooth along the length (1%)
+  const wob = (u: number) => 1 + 0.012 * Math.sin(u * 5.1 + r * 3.1);
 
   // half-width at u (0 root, 1 tip), on the side `side` (+1 leading, -1 trailing)
   const half = (u: number, side: number) => {
-    const shape = Math.pow(Math.sin(Math.PI * (0.06 + 0.94 * u)), sharp) * (0.3 + 0.7 * Math.min(1, u * 4));
+    const shape = Math.pow(Math.sin(Math.PI * (0.05 + 0.95 * u)), sharp) * (0.35 + 0.65 * Math.min(1, u * 3.5));
     let w = W * shape * (side > 0 ? lead : 1 - lead) * 2 * wob(u);
-    // the trailing vane steps in toward the tip, as a swallow's outer
-    // primaries do
-    if (side < 0 && notch > 0 && u > 0.55) w *= 1 - notch * Math.min(1, (u - 0.55) / 0.12) * 0.55;
+    // the trailing vane narrows smoothly toward the tip (an emarginated
+    // primary), a curve, not a step
+    if (side < 0 && notch > 0) w *= 1 - notch * 0.5 * smooth01((u - 0.5) / 0.3);
     return Math.max(w, 1e-4);
   };
 
-  const top: Vector3[][] = [];
-  const bot: Vector3[][] = [];
-  const tone: number[][] = [];
-  const thin: number[][] = [];
+  // the cross-section's points at u: j from -NV (trailing edge) to NV
+  const rows: { top: Vector3[]; bot: Vector3[]; tone: [number, number][] }[] = [];
   const grow: number[] = [];
   for (let i = 0; i <= NU; i++) {
     const u = i / NU;
-    // the shaft: back along -Z, curving toward the trailing side (-X)
     const sx = -sweep * L * u * u;
     const sz = -L * u;
     const tw = twist * u;
     const ct = Math.cos(tw);
     const st = Math.sin(tw);
-    const rowT: Vector3[] = [];
-    const rowB: Vector3[] = [];
-    const rowTone: number[] = [];
-    const rowThin: number[] = [];
+    const top: Vector3[] = [];
+    const bot: Vector3[] = [];
+    const tone: [number, number][] = [];
     for (let j = -NV; j <= NV; j++) {
       const side = j >= 0 ? 1 : -1;
-      const a = Math.abs(j) / NV; // 0 at the shaft, 1 at the edge
-      const w = half(u, side) * a * side;
-      // camber: the vane arches, highest just off the shaft; a raised
-      // ridge along the shaft itself
-      const arch = camber * W * (1 - a * a) * (1 - 0.6 * u);
-      const ridge = j === 0 ? thick * 0.9 * (1 - 0.7 * u) : 0;
-      const t = thick * (1 - 0.75 * u) * (1 - 0.8 * a) + 1e-4;
-      const yTop = arch + ridge + t * 0.5;
-      const yBot = arch - t * 0.5 - (j === 0 ? thick * 0.3 * (1 - u) : 0);
-      // twisted about the shaft
-      rowT.push(new Vector3(sx + w * ct, yTop + w * st, sz));
-      rowB.push(new Vector3(sx + w * ct, yBot + w * st, sz));
-      rowTone.push(t0 + (t1 - t0) * u + (j === 0 ? 0.12 : 0) + a * 0.08);
-      rowThin.push(a * 0.8 + u * 0.2);
+      const a = Math.abs(j) / NV;
+      // the bevel: the outer facet is narrower than the inner one, so the
+      // edge catches a fine line of light
+      const across = a === 0 ? 0 : a < 1 ? 0.72 : 1;
+      const w = half(u, side) * across * side;
+      const arch = camber * W * (1 - across * across) * (1 - 0.6 * u);
+      const ridge = j === 0 ? thick * 0.8 * (1 - 0.7 * u) : 0;
+      const t = thick * (1 - 0.7 * u) * (1 - 0.85 * across) + 2e-4;
+      top.push(new Vector3(sx + w * ct, arch + ridge + t * 0.5 + w * st, sz));
+      bot.push(new Vector3(sx + w * ct, arch - t * 0.5 - (j === 0 ? thick * 0.25 * (1 - u) : 0) + w * st, sz));
+      // tone: deepest along the shaft's root, rising toward the tip and
+      // the thin edges, where the crystal is thinnest
+      tone.push([t0 + (t1 - t0) * u + across * 0.1, across * 0.8 + u * 0.2]);
     }
-    top.push(rowT);
-    bot.push(rowB);
-    tone.push(rowTone);
-    thin.push(rowThin);
+    rows.push({ top, bot, tone });
     grow.push(g0 + (g1 - g0) * u);
   }
-
-  const pos: number[] = [];
-  const tA: number[] = [];
-  const gA: number[] = [];
-  const put = (p: Vector3, i: number, j: number) => {
-    pos.push(p.x, p.y, p.z);
-    tA.push(tone[i][j], thin[i][j]);
-    gA.push(grow[i]);
-  };
-  const quad = (a: [Vector3, number, number], b: [Vector3, number, number], c: [Vector3, number, number], d: [Vector3, number, number]) => {
-    put(...a);
-    put(...b);
-    put(...c);
-    put(...a);
-    put(...c);
-    put(...d);
-  };
-  const cols = 2 * NV + 1;
-  for (let i = 0; i < NU; i++) {
-    for (let j = 0; j < cols - 1; j++) {
-      // upper skin (facing +Y), lower skin (facing -Y)
-      quad([top[i][j], i, j], [top[i + 1][j], i + 1, j], [top[i + 1][j + 1], i + 1, j + 1], [top[i][j + 1], i, j + 1]);
-      quad([bot[i][j], i, j], [bot[i][j + 1], i, j + 1], [bot[i + 1][j + 1], i + 1, j + 1], [bot[i + 1][j], i + 1, j]);
-    }
-    // the two edges: the vane's thickness seen side on
-    for (const j of [0, cols - 1]) {
-      const flip = j === 0;
-      const a: [Vector3, number, number] = [top[i][j], i, j];
-      const b: [Vector3, number, number] = [top[i + 1][j], i + 1, j];
-      const c: [Vector3, number, number] = [bot[i + 1][j], i + 1, j];
-      const d: [Vector3, number, number] = [bot[i][j], i, j];
-      if (flip) quad(a, b, c, d);
-      else quad(a, d, c, b);
-    }
+  const S = new Strips();
+  const col = (k: number, which: "top" | "bot") => rows.map((r) => r[which][k]);
+  const tcol = (k: number) => rows.map((r) => r.tone[k]);
+  for (let k = 0; k < 2 * NV; k++) {
+    S.strip(col(k, "top"), col(k + 1, "top"), tcol(k), tcol(k + 1), grow, true);
+    S.strip(col(k, "bot"), col(k + 1, "bot"), tcol(k), tcol(k + 1), grow, false);
   }
+  // the polished edges, leading and trailing
+  S.strip(col(0, "top"), col(0, "bot"), tcol(0), tcol(0), grow, false);
+  S.strip(col(2 * NV, "top"), col(2 * NV, "bot"), tcol(2 * NV), tcol(2 * NV), grow, true);
   // the root's end cap
-  for (let j = 0; j < cols - 1; j++) quad([top[0][j], 0, j], [top[0][j + 1], 0, j + 1], [bot[0][j + 1], 0, j + 1], [bot[0][j], 0, j]);
-
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setAttribute("aTone", new Float32BufferAttribute(tA, 2));
-  g.setAttribute("aGrow", new Float32BufferAttribute(gA, 1));
-  // flat normals: every facet its own plane, as cut crystal
-  g.computeVertexNormals();
-  return g;
+  const r0 = rows[0];
+  S.strip(r0.top, r0.bot, r0.tone, r0.tone, r0.top.map(() => g0), true);
+  return S.build();
 }
 
-// The body: a cut teardrop from the tail's root (-Z) to the crown (+Z),
-// a little deeper than wide, the breast full and low, a waist before the
-// head, the head round; faceted in a few rings and sides so each face
-// catches its own light. Lies along +Z (the bird's forward)
-export function crystalBody(length = 0.62, sides = 9) {
+const smooth01 = (x: number) => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+// The body: one continuous sculpted form from the tail's root (-Z) to the
+// crown (+Z): a slender torso, the breast full and low, a waist at the
+// nape, a round head. Cut as a jeweller cuts a long stone: the rings line
+// up, so each side is one long polished facet running the body's length
+// (smooth along it, a crisp line between sides), with a narrow table along
+// the back. Lies along +Z (the bird's forward)
+export function crystalBody(length = 0.62, sides = 12) {
   // [z along the body 0..1, half-width, half-height, centre lift]
   const prof: [number, number, number, number][] = [
-    [0.0, 0.035, 0.03, 0.01],
-    [0.12, 0.07, 0.06, 0.0],
-    [0.3, 0.115, 0.11, -0.01],
-    [0.48, 0.135, 0.13, -0.012], // the breast
-    [0.62, 0.12, 0.115, 0.0],
-    [0.72, 0.085, 0.085, 0.025], // the nape
-    [0.8, 0.095, 0.09, 0.035], // the head
-    [0.9, 0.08, 0.075, 0.035],
-    [0.97, 0.042, 0.042, 0.03],
-    [1.0, 0.012, 0.012, 0.028],
+    [0.0, 0.03, 0.026, 0.012],
+    [0.1, 0.052, 0.046, 0.004],
+    [0.24, 0.085, 0.08, -0.006],
+    [0.4, 0.108, 0.104, -0.012],
+    [0.52, 0.112, 0.108, -0.01], // the breast
+    [0.62, 0.1, 0.094, 0.0],
+    [0.7, 0.074, 0.072, 0.016], // the nape
+    [0.76, 0.074, 0.074, 0.026],
+    [0.84, 0.082, 0.078, 0.032], // the head
+    [0.92, 0.07, 0.064, 0.032],
+    [0.97, 0.044, 0.04, 0.028],
+    [1.0, 0.016, 0.016, 0.026],
   ];
-  const rings = prof.map(([z, hw, hh, lift], k) =>
-    Array.from({ length: sides }, (_, i) => {
-      // each ring turned half a step from the last: a cut, not a lathe
-      const a = ((i + (k % 2) * 0.5) / sides) * Math.PI * 2;
+  const k = length * 2.2;
+  const S = new Strips();
+  const rail = (i: number) =>
+    prof.map(([z, hw, hh, lift]) => {
+      const a = (i / sides) * Math.PI * 2;
       // the back flatter than the belly
-      const y = Math.cos(a) > 0 ? Math.cos(a) * hh * 0.85 : Math.cos(a) * hh;
-      return new Vector3(Math.sin(a) * hw * length * 2.2, (y + lift) * length * 2.2, (z - 0.5) * length);
-    }),
-  );
-  const pos: number[] = [];
-  const tA: number[] = [];
-  const gA: number[] = [];
-  const put = (p: Vector3, z: number, edge: number) => {
-    pos.push(p.x, p.y, p.z);
-    // deeper toward the breast's core, lighter toward the head and tail
-    tA.push(0.15 + 0.5 * Math.abs(z - 0.48) + 0.15 * edge, 0.3 + 0.5 * edge);
-    gA.push(z);
-  };
-  for (let k = 0; k < rings.length - 1; k++) {
-    const z0 = prof[k][0];
-    const z1 = prof[k + 1][0];
-    for (let i = 0; i < sides; i++) {
-      const i1 = (i + 1) % sides;
-      const a = rings[k][i];
-      const b = rings[k][i1];
-      const c = rings[k + 1][i1];
-      const d = rings[k + 1][i];
-      const e = Math.abs(Math.sin(((i + 0.5) / sides) * Math.PI * 2));
-      put(a, z0, e);
-      put(c, z1, e);
-      put(b, z0, e);
-      put(a, z0, e);
-      put(d, z1, e);
-      put(c, z1, e);
-    }
-  }
-  // close the tail's end
-  const tail = rings[0];
-  const centre = new Vector3(0, prof[0][3] * length * 2.2, -0.5 * length - 0.005);
+      const c = Math.cos(a);
+      const y = c > 0 ? c * hh * 0.82 : c * hh;
+      return new Vector3(Math.sin(a) * hw * k, (y + lift) * k, (z - 0.5) * length);
+    });
+  const g = prof.map(([z]) => z);
   for (let i = 0; i < sides; i++) {
-    put(centre, 0, 0);
-    put(tail[i], 0, 0);
-    put(tail[(i + 1) % sides], 0, 0);
+    const a = rail(i);
+    const b = rail(i + 1);
+    const tone = (side: number) => prof.map(([z]) => [0.08 + 0.3 * Math.abs(z - 0.5) + 0.22 * side, 0.25 + 0.4 * side] as [number, number]);
+    // the belly (sides facing down) a step deeper than the back
+    const down = Math.max(0, -Math.cos(((i + 0.5) / sides) * Math.PI * 2));
+    S.strip(a, b, tone(1 - down), tone(1 - down), g, false);
   }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setAttribute("aTone", new Float32BufferAttribute(tA, 2));
-  g.setAttribute("aGrow", new Float32BufferAttribute(gA, 1));
-  g.computeVertexNormals();
-  return g;
+  // close the tail's end: a small cone
+  const tail = rail(0).length;
+  void tail;
+  for (let i = 0; i < sides; i++) {
+    const a = rail(i)[0];
+    const b = rail(i + 1)[0];
+    const c = new Vector3(0, prof[0][3] * k, -0.5 * length - 0.006);
+    S.strip([a, c], [b, c], [[0.2, 0.2], [0.2, 0.2]], [[0.2, 0.2], [0.2, 0.2]], [0, 0], true);
+  }
+  return S.build();
 }
 
 // The beak: short and fine, a swallow's, four-sided, from its base at the
 // origin forward along +Z
 export function beak(len = 0.07, w = 0.022) {
-  const tip = new Vector3(0, -0.004, len);
+  const tip = new Vector3(0, -0.006, len);
   const base = [new Vector3(0, w * 0.55, 0), new Vector3(w * 0.5, 0, 0), new Vector3(0, -w * 0.45, 0), new Vector3(-w * 0.5, 0, 0)];
   const pos: number[] = [];
   for (let i = 0; i < 4; i++) {

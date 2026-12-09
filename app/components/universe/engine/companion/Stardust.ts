@@ -44,9 +44,10 @@ export class Stardust {
         uPixel: { value: pixelRatio },
         uScale: { value: viewportHeight * 0.9 },
         uLevel: { value: 1 },
-        uA: { value: new Color(COMPANION.wing[3]) },
-        uB: { value: new Color(COMPANION.wing[2]).lerp(new Color("#ffffff"), 0.25) },
-        uC: { value: new Color(COMPANION.tail[3]) },
+        // luminous cyan, pale crystal, and (rarely) the beak's champagne
+        uA: { value: new Color(COMPANION.families.aquamarine[3]) },
+        uB: { value: new Color(COMPANION.families.aquamarine[4]) },
+        uC: { value: new Color(COMPANION.beak) },
       },
       vertexShader: /* glsl */ `
         attribute float aBirth; attribute vec4 aSeed;
@@ -68,7 +69,7 @@ export class Stardust {
           vAlpha = (age >= 0.0 && age < life) ? fade * tw * (0.5 + 0.5 * aSeed.z) : 0.0;
           float size = (0.010 + 0.016 * aSeed.z * aSeed.z) * (1.0 - 0.4 * k);
           gl_PointSize = clamp(size * uScale * uPixel / -mv.z, 0.0, 7.0 * uPixel);
-          vTint = aSeed.y < 0.55 ? mix(uA, uB, aSeed.x) : (aSeed.y < 0.9 ? uB : uC);
+          vTint = aSeed.y < 0.55 ? mix(uA, uB, aSeed.x) : (aSeed.y < 0.96 ? uB : uC);
           vSpin = aSeed.x * 6.283;
         }`,
       fragmentShader: /* glsl */ `

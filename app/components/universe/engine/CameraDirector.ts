@@ -8,10 +8,14 @@
 
 import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Vector2, Vector3 } from "three";
 import { RING_CENTRE, STOPS } from "./places";
-import { ArcTable, FOLLOW, holdFor, lingered, springStep } from "./Journey";
+import { ArcTable, FOLLOW, lingered, springStep } from "./Journey";
 
-// how much the journey lingers at each stop (0 none; below 1 it never stops)
-const HOLD = 0.82;
+// how much the path eases out of and into each stop: a fixed shape of the
+// path, so wherever the scroll rests the camera rests (0 none; below 1 the
+// camera never stops by itself). 0.82 before, with a nearest-stop settle;
+// now gentle, so the space between artifacts moves at nearly the scroll's
+// own pace and every place along it is a place to stop
+const HOLD = 0.3;
 
 // smootherstep: no jolt at either end (its acceleration starts and ends at 0)
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -36,9 +40,9 @@ export class CameraDirector {
   // progress is equal travel (the curve's own parameter bunches up on
   // tight bends and stretches on long straights)
   private arcs: ArcTable[] = [];
-  // the stop being settled toward, and how much the pose lingers at stops
-  // (Journey.ts: holdFor); damped, so it never steps
-  destination = 0;
+  // an explicit destination (the index, the name, a link), while the
+  // camera is travelling to it; null in ordinary scrolling
+  destination: number | null = null;
   private hold = HOLD;
   // the opening's composition (the identity card beside the artifact):
   // 0 none, 1 full; World sets it from where the journey is
@@ -132,7 +136,7 @@ export class CameraDirector {
   }
 
   // The journey's pose with the opening's composition on it
-  private journeyView(x: number, eye: Vector3, look: Vector3) {
+  journeyView(x: number, eye: Vector3, look: Vector3) {
     this.journeyPose(x, eye, look);
     const w = this.introWeight;
     if (w <= 0) return;
@@ -156,7 +160,7 @@ export class CameraDirector {
     }
     this.target += stops;
     this.progress += stops;
-    this.destination += stops;
+    if (this.destination !== null) this.destination += stops;
   }
 
   get nearestStop() {
@@ -240,6 +244,7 @@ export class CameraDirector {
   // directly and cancels it
   private tween: { from: number; to: number; t: number; dur: number } | null = null;
   glideTo(x: number) {
+    this.destination = x;
     const d = Math.abs(x - this.target);
     if (this.reduced || d < 1e-4) return this.setJourney(x, this.reduced);
     this.tween = { from: this.target, to: x, t: 0, dur: Math.min(2.6, 0.7 + 0.55 * d) };
@@ -247,12 +252,11 @@ export class CameraDirector {
 
   setJourney(x: number, instant = false) {
     this.tween = null;
+    this.destination = null;
     this.target = x;
     if (instant) {
       this.progress = x;
       this.velocity = 0;
-      this.destination = Math.round(x);
-      this.hold = HOLD;
     }
   }
 
@@ -290,9 +294,8 @@ export class CameraDirector {
         // dependence (Journey.ts)
         [this.progress, this.velocity] = springStep(this.progress, this.velocity, this.target, FOLLOW, dt);
       }
-      this.destination = Math.round(this.tween ? this.tween.to : this.target);
-      const want = holdFor(this.progress, this.destination, HOLD);
-      this.hold = this.reduced ? want : MathUtils.damp(this.hold, want, 4, dt);
+      // the destination is reached once the spring has all but arrived
+      if (this.destination !== null && !this.tween && Math.abs(this.progress - this.destination) < 0.004 && Math.abs(this.velocity) < 0.01) this.destination = null;
       this.journeyView(this.progress, this.eye, this.look);
       if (this.intro > 0) {
         this.intro = Math.max(0, this.intro - dt / 2.4);
@@ -315,6 +318,35 @@ export class CameraDirector {
     _b.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
     this.camera.position.addScaledVector(_a, this.parallax.x * strength).addScaledVector(_b, this.parallax.y * strength * 0.6);
     this.camera.lookAt(this.look);
+  }
+
+  // An explicit journey is under way (the target itself is being moved)
+  get tweening() {
+    return this.tween !== null;
+  }
+
+  // Where the journey's camera will be `ahead` seconds from now, if nobody
+  // touches the scroll: the tween and the spring run forward on copies of
+  // their state (the same exact steps update() takes), then the pose is
+  // read from the path. The companion steers by it, so during a journey it
+  // flies toward where the view is going, not where it was (predictive
+  // pursuit). Returns the predicted progress
+  predict(ahead: number, eye: Vector3, look: Vector3) {
+    let x = this.progress;
+    let v = this.velocity;
+    let target = this.target;
+    const tw = this.tween ? { ...this.tween } : null;
+    const steps = 6;
+    const h = ahead / steps;
+    for (let i = 0; i < steps; i++) {
+      if (tw) {
+        tw.t = Math.min(1, tw.t + h / tw.dur);
+        target = tw.from + (tw.to - tw.from) * ease(tw.t);
+      }
+      [x, v] = this.reduced ? [target, 0] : springStep(x, v, target, FOLLOW, h);
+    }
+    this.journeyView(x, eye, look);
+    return x;
   }
 
   // where the camera is looking: what the lights are aimed at

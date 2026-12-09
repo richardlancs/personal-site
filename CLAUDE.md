@@ -550,6 +550,17 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   only). Interests is the Curiosity System (`artifacts/Curiosity.ts`):
   the five interests on Kepler orbits round a nucleus; the Mobile is
   retired. Details and measurements: `docs/universe/companion/`.
+- Celestial polish (9 December 2026, the brief "Celestial polish, crystal
+  bird refinement and continuous space exploration"; on a branch until my
+  yes): no snapping of any kind; the journey rests wherever the scroll
+  rests (`Journey.ts`: target = raw + bias; the path's ease at stops a
+  fixed 0.3). Menu journeys are explicit destinations the visitor's own
+  scroll interrupts. The companion steers by the camera's predicted pose
+  (`CameraDirector.predict`) and a soft framing constraint keeps all of
+  it in frame and off the intro card. The bird is celestial opal and
+  aquamarine with its own light tent (`kit.ts: jewelStudio`); the
+  Origin is Solar Sovereign (`palette.ts: ORIGIN_PALETTES`). Details and
+  measurements: `docs/universe/celestial/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 
