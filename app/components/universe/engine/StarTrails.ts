@@ -15,6 +15,17 @@
 // the one it reaches along the way. Those brighten as the stream becomes
 // the active one, so the relationship shows without any line turning
 // into a coloured cable.
+//
+// The Living Cosmos (9 December 2026): a layered stellar stream, not one
+// thin path. Besides the core, the halo and the drifters:
+//   filaments  two or three fine strands twisting round the spline (a
+//              helix in the curve's own frame), so the stream has a braid
+//              you see as it turns past you
+//   knots      a few small clusters along the way, where the stream
+//              gathers
+//   escapes    a few particles leaving the stream, drifting outward and
+//              fading, then starting again: the current is never closed
+// The count is the same as before; what changed is how it is spent.
 
 import {
   AdditiveBlending,
@@ -72,6 +83,12 @@ export class StarTrail {
     const chroma = new Float32Array(count);
     // clumping along the path: a few random sines summed
     const w1 = 3 + r() * 4, w2 = 9 + r() * 7, p1 = r() * 6, p2 = r() * 6;
+    const helix = new Float32Array(count * 3);
+    const escape = new Float32Array(count);
+    // where the knots are, and how the strands twist (turns over the trail)
+    const knots = Array.from({ length: 2 + Math.floor(r() * 3) }, () => 0.15 + r() * 0.7);
+    const strands = 2 + Math.floor(r() * 2);
+    const twist = Math.max(2, Math.round(len / 2.6)) * (r() < 0.5 ? -1 : 1);
     for (let i = 0; i < count; i++) {
       let u = 0;
       for (let k = 0; k < 8; k++) {
@@ -79,24 +96,44 @@ export class StarTrail {
         const dens = 0.55 + 0.3 * Math.sin(u * w1 * 6.28 + p1) + 0.15 * Math.sin(u * w2 * 6.28 + p2);
         if (r() < dens) break;
       }
-      t[i] = u;
       const kind = r();
-      const spread = (kind < 0.55 ? 0.05 : kind < 0.93 ? 0.2 : 0.75) * (0.6 + 0.4 * trail.width);
+      // knots: a few percent gather round a handful of places
+      if (kind > 0.95 && trail.to) u = knots[Math.floor(r() * knots.length)] + gauss(r) * 0.012;
+      t[i] = u;
+      const spread = (kind < 0.45 ? 0.05 : kind < 0.66 ? 0.2 : kind < 0.88 ? 0.03 : kind < 0.95 ? 0.75 : 0.07) * (0.6 + 0.4 * trail.width);
       off[i * 2] = gauss(r) * spread;
       off[i * 2 + 1] = gauss(r) * spread;
-      size[i] = 0.012 + Math.pow(r(), 6) * 0.075 + (kind < 0.55 ? 0.004 : 0);
-      bright[i] = (kind < 0.55 ? 0.7 : 0.35) * (0.4 + 0.6 * r());
+      size[i] = 0.012 + Math.pow(r(), 6) * 0.075 + (kind < 0.45 ? 0.004 : 0);
+      bright[i] = (kind < 0.45 ? 0.7 : 0.35) * (0.4 + 0.6 * r());
+      // the strands: on a helix round the curve, fine and fairly bright
+      if (kind >= 0.66 && kind < 0.88) {
+        const k = Math.floor(r() * strands);
+        helix[i * 3] = (0.16 + 0.05 * r()) * (0.6 + 0.4 * trail.width);
+        helix[i * 3 + 1] = (k / strands) * Math.PI * 2;
+        helix[i * 3 + 2] = twist * Math.PI * 2;
+        size[i] = 0.01 + Math.pow(r(), 5) * 0.03;
+        bright[i] = 0.45 + 0.35 * r();
+      }
+      // the knots' stars a little larger
+      if (kind > 0.95) {
+        size[i] = 0.014 + Math.pow(r(), 4) * 0.05;
+        bright[i] = 0.55 + 0.4 * r();
+      }
+      // escapes: about one in twelve of the halo leaves the stream
+      if (kind >= 0.45 && kind < 0.66 && r() < 0.25) escape[i] = 0.02 + r() * 0.04;
       // colour temperature, from a cool white to a warm one
       tone[i] = r();
       // chromatic stars, mostly in the core, a few bright ones out in the halo
-      chroma[i] = kind < 0.55 ? (r() < 0.2 ? 0.7 + r() * 0.3 : r() * 0.18) : r() < 0.08 ? 0.8 : r() * 0.12;
-      speed[i] = (0.004 + r() * 0.01) * (6 / Math.max(6, len)) * (kind > 0.93 ? 0.4 : 1);
+      chroma[i] = kind < 0.45 ? (r() < 0.2 ? 0.7 + r() * 0.3 : r() * 0.18) : kind > 0.95 ? (r() < 0.4 ? 0.8 : 0.2) : r() < 0.08 ? 0.8 : r() * 0.12;
+      speed[i] = (0.004 + r() * 0.01) * (6 / Math.max(6, len)) * (kind > 0.88 && kind < 0.95 ? 0.4 : 1);
       // carriers (Living Cosmic Artifacts): a few bright packets riding
       // the stream's core several times faster, from the artifact it
       // leaves to the one it reaches, in their colours: something carried
       if (trail.to && r() < (trail.carriers ?? 0)) {
         off[i * 2] *= 0.25;
         off[i * 2 + 1] *= 0.25;
+        helix[i * 3] = 0;
+        escape[i] = 0;
         size[i] = 0.05 + r() * 0.03;
         bright[i] = 1.1;
         chroma[i] = 1;
@@ -113,6 +150,8 @@ export class StarTrail {
     g.setAttribute("aSpeed", new Float32BufferAttribute(speed, 1));
     g.setAttribute("aTone", new Float32BufferAttribute(tone, 1));
     g.setAttribute("aChroma", new Float32BufferAttribute(chroma, 1));
+    g.setAttribute("aHelix", new Float32BufferAttribute(helix, 3));
+    g.setAttribute("aEscape", new Float32BufferAttribute(escape, 1));
 
     this.mat = new ShaderMaterial({
       uniforms: {
@@ -121,6 +160,7 @@ export class StarTrail {
         uPixel: { value: pixelRatio },
         uScale: { value: 800 },
         uActive: { value: 0 },
+        uMotion: { value: 1 },
         uOpen: { value: trail.to ? 0 : 1 }, // strays fade out at their far end
         uLevel: { value: 1 },
         uFrom: { value: tones.from.clone() },
@@ -129,6 +169,7 @@ export class StarTrail {
       vertexShader: /* glsl */ `
         precision highp float;
         attribute float aT; attribute vec2 aOff; attribute float aSize; attribute float aBright; attribute float aSpeed; attribute float aTone; attribute float aChroma;
+        attribute vec3 aHelix; attribute float aEscape; uniform float uMotion;
         uniform vec3 uFrom; uniform vec3 uTo;
         uniform sampler2D uCurve; uniform float uTime; uniform float uPixel; uniform float uScale; uniform float uActive; uniform float uOpen;
         varying float vAlpha; varying float vSharp; varying vec3 vTint;
@@ -146,6 +187,18 @@ export class StarTrail {
           // drifters wander slowly around their place
           float wob = length(aOff) > 0.4 ? 1.0 : 0.15;
           vec2 o = aOff + wob * 0.08 * vec2(sin(uTime * 0.3 + aT * 50.0), cos(uTime * 0.23 + aT * 70.0));
+          // a strand: on its helix round the curve, turning slowly
+          if (aHelix.x > 0.0) {
+            float a = aHelix.y + u * aHelix.z + uTime * 0.05 * uMotion;
+            o = aOff * 0.25 + aHelix.x * vec2(cos(a), sin(a));
+          }
+          // an escape: drifting out of the stream, fading as it goes
+          float esc = 1.0;
+          if (aEscape > 0.0) {
+            float e = fract(uTime * aEscape * uMotion + aT * 13.0);
+            o *= 1.0 + 4.0 * e;
+            esc = sin(3.14159 * e) * (1.0 - e);
+          }
           // the stream narrows as it reaches an artifact, so it seems to flow into it
           float ends = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
           vec3 pos = p + (n * o.x + b * o.y) * mix(0.55, 1.0, ends);
@@ -160,7 +213,7 @@ export class StarTrail {
           // the stream thins to nothing inside an artifact, so it never
           // piles up into a glare at the object's heart
           float gone = smoothstep(0.02, 0.09, u) * mix(smoothstep(0.98, 0.91, u), 1.0, uOpen);
-          vAlpha = aBright * near * far * tail * gone * (0.55 + 0.6 * uActive) * mix(0.5, 1.0, ends);
+          vAlpha = aBright * near * far * tail * gone * esc * (0.55 + 0.6 * uActive) * mix(0.5, 1.0, ends);
           vSharp = clamp(gl_PointSize / (3.0 * uPixel), 0.0, 1.0);
           // white with the barest temperature, or the stream's colour
           vec3 white = mix(vec3(0.86, 0.9, 1.0), vec3(1.0, 0.95, 0.9), aTone);
@@ -200,6 +253,10 @@ export class StarTrail {
   setPixelRatio(p: number, viewportHeight: number) {
     this.mat.uniforms.uPixel.value = p;
     this.mat.uniforms.uScale.value = viewportHeight * 0.9;
+  }
+
+  setMotion(v: number) {
+    this.mat.uniforms.uMotion.value = v;
   }
 
   setLevel(v: number) {

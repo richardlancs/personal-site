@@ -35,6 +35,8 @@ import { LOOPS, RING_CENTRE, STOPS, TRAILS, type ArtifactId, stopIndex } from ".
 import { PostFX } from "./PostFX";
 import { Starfield } from "./Starfield";
 import { StarTrail } from "./StarTrails";
+import { Cosmos } from "./cosmos/Cosmos";
+import { Events, type EventKind } from "./cosmos/Events";
 import { StateMachine } from "./StateMachine";
 import type { Store } from "./store";
 import { jewelStudio, studioScene } from "./kit";
@@ -89,6 +91,9 @@ export class World {
   readonly post: PostFX;
   readonly sm: StateMachine;
   private stars: Starfield;
+  // the Living Cosmos: the regions between the artifacts (cosmos/)
+  readonly cosmos: Cosmos;
+  readonly events: Events;
   private backdrop: Backdrop;
   // each stop's colours in the working space, in the stops' order
   private tones: { dominant: Color; secondary: Color }[];
@@ -189,8 +194,15 @@ export class World {
     this.director = new CameraDirector(innerWidth / innerHeight);
     this.director.reduced = this.reduced;
 
-    this.stars = new Starfield(mobile ? 3500 : 7000, pr);
+    this.stars = new Starfield(mobile ? 4000 : 9000, pr);
+    this.stars.setMotion(this.reduced ? 0 : 1);
     this.scene.add(this.stars.points);
+    this.cosmos = new Cosmos((x, e, l) => this.director.journeyView(x, e, l), mobile ? 0.45 : 1);
+    this.cosmos.motion = this.reduced ? 0 : 1;
+    this.scene.add(...this.cosmos.objects);
+    this.events = new Events(this.cosmos);
+    this.events.setMotion(this.reduced ? 0 : 1);
+    this.scene.add(...this.events.objects);
 
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
@@ -216,6 +228,7 @@ export class World {
     TRAILS.forEach((t, i) => {
       const trail = new StarTrail(t, 300 + i * 17, mobile ? 0.55 : 1, pr, { from: toneOf(t.from), to: toneOf(t.to ?? t.from) });
       trail.setPixelRatio(pr, innerHeight);
+      trail.setMotion(this.reduced ? 0 : 1);
       this.trails.push(trail);
       this.scene.add(trail.points);
     });
@@ -271,6 +284,10 @@ export class World {
       tint: new Color(),
       tintAmount: 0,
       path: null,
+      beacon: null,
+      beaconWeight: 0,
+      regionTone: new Color(),
+      regionAmount: 0,
     };
 
     this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
@@ -382,6 +399,8 @@ export class World {
     this.post.setSize(innerWidth, innerHeight, pr);
     this.post.bloom.enabled = this.quality > 0;
     this.stars.setPixelRatio(pr);
+    this.cosmos.setPixelRatio(pr, innerHeight, this.director.camera.fov);
+    this.events.setPixelRatio(pr, innerHeight, this.director.camera.fov);
     this.trails.forEach((t) => t.setPixelRatio(pr, innerHeight));
     this.collection?.setPixelRatio(pr);
     this.companion?.setQuality(this.quality);
@@ -764,6 +783,10 @@ export class World {
 
   setReduced(on: boolean) {
     this.reduced = on;
+    this.cosmos.motion = on ? 0 : 1;
+    this.events.setMotion(on ? 0 : 1);
+    this.stars.setMotion(on ? 0 : 1);
+    this.trails.forEach((t) => t.setMotion(on ? 0 : 1));
     this.companion.reduced = on;
     this.director.reduced = on;
     this.artifacts.forEach((a) => (a.reduced = on));
@@ -792,8 +815,10 @@ export class World {
     return dr.introAt(dr.progress);
   }
 
+  private lastT = 0;
   frame(dt: number, t: number) {
     const start = performance.now();
+    this.lastT = t;
     const intro = this.introPresence();
     if (Math.abs(intro - this.introShown) > 0.002) {
       this.introShown = intro;
@@ -821,6 +846,12 @@ export class World {
     this.collection.update(dt, t);
     this.fly(dt, t);
     this.stars.update(t);
+    this.cosmos.update(t);
+    this.events.update(dt, t, {
+      camera: this.director.camera,
+      progress: this.director.progress,
+      allowed: !this.reduced && !document.hidden && this.sm.inWorld && !this.selected && !this.collection.isOpen,
+    });
 
     if (this.sm.state === "ARTIFACT_INSPECTING" && this.selected?.revealed) {
       this.sm.send({ type: "REVEALED" });
@@ -936,6 +967,22 @@ export class World {
     c.tint.copy(this.tones[best].dominant);
     c.tintAmount = 1 - smoothstep01(Math.min(1, Math.max(0, (near - 1.2) / 3)));
     c.path = (a as Artifact & { orbitPath?: CompanionInput["path"] }).orbitPath ?? null;
+    // the Living Cosmos: between stops, the constellation in view and the
+    // region's colour (on the crystal only where no artifact is near)
+    const between = Math.sin(Math.PI * Math.min(1, Math.max(0, d.progress - Math.floor(d.progress))));
+    const view = this.events.figureInView(d.camera);
+    const calm = d.mode === "journey" && !c.navigating && Math.abs(d.speed) < 0.05 ? 1 : 0;
+    c.beacon = view.index >= 0 ? this.cosmos.figureCentre(view.index) : null;
+    c.beaconWeight = view.index >= 0 ? calm * smoothstep01(Math.min(1, Math.max(0, (between - 0.35) / 0.4))) * smoothstep01(Math.min(1, Math.max(0, (view.score - 0.88) / 0.08))) : 0;
+    const ri = ((Math.floor(d.progress) % STOPS.length) + STOPS.length) % STOPS.length;
+    c.regionTone.copy(this.cosmos.regionTone[ri]);
+    c.regionAmount = between;
+    this.cosmos.setBetween(between);
+    const rt = 0.16 * between;
+    if (rt > c.tintAmount) {
+      c.tint.lerp(c.regionTone, Math.min(1, (rt - c.tintAmount) / 0.16));
+      c.tintAmount = rt;
+    }
     this.companion.update(dt, t, c);
   }
 
@@ -997,6 +1044,7 @@ export class World {
     const level = 1 - 0.6 * this.hush;
     this.trails.forEach((t) => t.setLevel(level));
     this.stars.setFade(1 - 0.45 * this.hush);
+    this.cosmos.setFade(1 - 0.55 * this.hush);
     this.backdrop.setLevel(1 - 0.3 * this.hush);
     this.backdrop.follow(cam.position.x, cam.position.y, cam.position.z);
   }
@@ -1054,6 +1102,11 @@ export class World {
     }
   }
 
+  // Tests and screenshots: set a celestial event off now
+  event(kind: EventKind) {
+    this.events.fire(kind, this.lastT, { camera: this.director.camera, progress: this.director.progress });
+  }
+
   get qualityLevel() {
     return this.quality;
   }
@@ -1068,6 +1121,8 @@ export class World {
     this.artifacts.forEach((a) => a.dispose());
     this.trails.forEach((t) => t.dispose());
     this.stars.dispose();
+    this.cosmos.dispose();
+    this.events.dispose();
     this.backdrop.dispose();
     this.post.dispose();
     this.renderer.dispose();

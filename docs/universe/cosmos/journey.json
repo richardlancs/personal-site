@@ -1,0 +1,217 @@
+{
+ "stops": {
+  "+12%": {
+   "asked": 0.72,
+   "rested": 0.7235,
+   "err": 0.0035,
+   "still": true
+  },
+  "-12%": {
+   "asked": -0.72,
+   "rested": -0.6248,
+   "err": 0.09518,
+   "still": true
+  },
+  "+27%": {
+   "asked": 1.62,
+   "rested": 1.592,
+   "err": 0.02804,
+   "still": true
+  },
+  "-27%": {
+   "asked": -1.62,
+   "rested": -1.4926,
+   "err": 0.12744,
+   "still": true
+  },
+  "+46%": {
+   "asked": 2.76,
+   "rested": 2.7462,
+   "err": 0.01383,
+   "still": true
+  },
+  "-46%": {
+   "asked": -2.76,
+   "rested": -2.7339,
+   "err": 0.02615,
+   "still": true
+  },
+  "+63%": {
+   "asked": 3.78,
+   "rested": 3.8682,
+   "err": 0.0882,
+   "still": true
+  },
+  "-63%": {
+   "asked": -3.78,
+   "rested": -3.8219,
+   "err": 0.0419,
+   "still": true
+  },
+  "+89%": {
+   "asked": 5.34,
+   "rested": 5.4273,
+   "err": 0.08725,
+   "still": true
+  },
+  "-89%": {
+   "asked": -5.34,
+   "rested": -5.3368,
+   "err": 0.00321,
+   "still": true
+  }
+ },
+ "random": [
+  {
+   "asked": -0.212,
+   "err": 0.02914
+  },
+  {
+   "asked": -1.819,
+   "err": 0.1065
+  },
+  {
+   "asked": -0.366,
+   "err": 0.02039
+  },
+  {
+   "asked": -0.13,
+   "err": 0.00447
+  },
+  {
+   "asked": -0.874,
+   "err": 0.04718
+  },
+  {
+   "asked": 0.854,
+   "err": 0.04378
+  },
+  {
+   "asked": -0.479,
+   "err": 0.06421
+  },
+  {
+   "asked": 1.307,
+   "err": 0.12358
+  },
+  {
+   "asked": -1.661,
+   "err": 0.05276
+  },
+  {
+   "asked": 0.941,
+   "err": 0.05157
+  },
+  {
+   "asked": 0.218,
+   "err": 0.02357
+  },
+  {
+   "asked": -1.061,
+   "err": 0.06079
+  }
+ ],
+ "travel": {
+  "0->1": {
+   "out": 0,
+   "uncomfy": 0,
+   "navFrames": 70,
+   "clamps": 0,
+   "frames": 300
+  },
+  "0->3": {
+   "out": 0,
+   "uncomfy": 4,
+   "navFrames": 133,
+   "clamps": 0,
+   "frames": 300
+  },
+  "1->4": {
+   "out": 0,
+   "uncomfy": 0,
+   "navFrames": 133,
+   "clamps": 0,
+   "frames": 300
+  },
+  "2->5": {
+   "out": 0,
+   "uncomfy": 0,
+   "navFrames": 133,
+   "clamps": 0,
+   "frames": 300
+  },
+  "5->2": {
+   "out": 0,
+   "uncomfy": 4,
+   "navFrames": 133,
+   "clamps": 0,
+   "frames": 300
+  },
+  "3->0": {
+   "out": 0,
+   "uncomfy": 8,
+   "navFrames": 133,
+   "clamps": 0,
+   "frames": 300
+  },
+  "4->5": {
+   "out": 0,
+   "uncomfy": 0,
+   "navFrames": 70,
+   "clamps": 0,
+   "frames": 300
+  },
+  "5->0": {
+   "out": 0,
+   "uncomfy": 8,
+   "navFrames": 70,
+   "clamps": 0,
+   "frames": 300
+  },
+  "0->5": {
+   "out": 0,
+   "uncomfy": 16,
+   "navFrames": 70,
+   "clamps": 0,
+   "frames": 300
+  },
+  "2->3": {
+   "out": 0,
+   "uncomfy": 0,
+   "navFrames": 70,
+   "clamps": 0,
+   "frames": 300
+  },
+  "1.5->4": {
+   "out": 0,
+   "uncomfy": 0,
+   "navFrames": 118,
+   "clamps": 0,
+   "frames": 300
+  }
+ },
+ "interrupt": {
+  "0->3 then 1 (reverse)": {
+   "out": 0,
+   "uncomfy": 8,
+   "frames": 300
+  },
+  "1->4 then 5 (another item)": {
+   "out": 0,
+   "uncomfy": 54,
+   "frames": 300
+  },
+  "0->3, scrolled mid-way": {
+   "out": 0,
+   "frames": 355,
+   "progressAtScroll": 6.511,
+   "restedAt": 6.799,
+   "maxStepPerFrame": 0.029,
+   "destinationCleared": true
+  },
+  "select on arrival": {
+   "ok": true
+  }
+ },
+ "birdMaxMovePerFrame": 0.5233
+}

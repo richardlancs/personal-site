@@ -1,0 +1,108 @@
+{
+ "forwards": {
+  "1 inside, 4 s": {
+   "moved": 0,
+   "pass": true
+  },
+  "2 inside, past 5 s": {
+   "startedAfterS": 5,
+   "endsAt": 0,
+   "overshootOrBackFrames": 0,
+   "maxCameraStepPerFrame": 0.0174,
+   "birdOutOfFrame": 0,
+   "pass": true
+  },
+  "3 just outside, 12 s": {
+   "moved": 0,
+   "pass": true
+  },
+  "4 halfway, 60 s": {
+   "maxCameraMove": 0,
+   "turned": 0,
+   "pass": true
+  },
+  "5 scroll at 4.9 s resets": {
+   "alignedBefore": false,
+   "alignedWithin5sOfAdjustment": false,
+   "alignedAfter5s": true,
+   "pass": true
+  },
+  "6 scroll during settle": {
+   "cancelled": true,
+   "movedWithScroll": true,
+   "firstFrameCameraStep": 0.0468,
+   "pass": true
+  },
+  "9 no repeat after interruption, 30 s": {
+   "moved": 0,
+   "pass": true
+  },
+  "7 hovering the artifact, 9 s": {
+   "hovered": true,
+   "moved": 0,
+   "pass": true
+  },
+  "7b inspecting": {
+   "aligning": false,
+   "pass": true
+  },
+  "8 menu travel during idle": {
+   "endsAtDestination": 0,
+   "aligningSeen": false,
+   "pass": true
+  }
+ },
+ "backwards": {
+  "1 inside, 4 s": {
+   "moved": 0,
+   "pass": true
+  },
+  "2 inside, past 5 s": {
+   "startedAfterS": 5,
+   "endsAt": 0,
+   "overshootOrBackFrames": 0,
+   "maxCameraStepPerFrame": 0.0195,
+   "birdOutOfFrame": 0,
+   "pass": true
+  },
+  "3 just outside, 12 s": {
+   "moved": 0,
+   "pass": true
+  },
+  "4 halfway, 60 s": {
+   "maxCameraMove": 0,
+   "turned": 0,
+   "pass": true
+  },
+  "5 scroll at 4.9 s resets": {
+   "alignedBefore": false,
+   "alignedWithin5sOfAdjustment": false,
+   "alignedAfter5s": true,
+   "pass": true
+  },
+  "6 scroll during settle": {
+   "cancelled": true,
+   "movedWithScroll": true,
+   "firstFrameCameraStep": 0.048,
+   "pass": true
+  },
+  "9 no repeat after interruption, 30 s": {
+   "moved": 0,
+   "pass": true
+  },
+  "7 hovering the artifact, 9 s": {
+   "hovered": true,
+   "moved": 0,
+   "pass": true
+  },
+  "7b inspecting": {
+   "aligning": false,
+   "pass": true
+  },
+  "8 menu travel during idle": {
+   "endsAtDestination": 0,
+   "aligningSeen": false,
+   "pass": true
+  }
+ }
+}

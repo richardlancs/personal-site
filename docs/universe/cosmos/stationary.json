@@ -1,0 +1,28 @@
+{
+ "maxMove": 0,
+ "maxTurn": 4.2146848510894035e-8,
+ "birdOut": 0,
+ "birdExcessFrames": 0,
+ "visits": 2157,
+ "frames": 5400,
+ "progress": 7.666697905768098,
+ "startProgress": 7.666697905768098,
+ "events": [
+  {
+   "kind": "meteor",
+   "at": 14.3
+  },
+  {
+   "kind": "wave",
+   "at": 29.7
+  },
+  {
+   "kind": "flare",
+   "at": 54.5
+  },
+  {
+   "kind": "wave",
+   "at": 80
+  }
+ ]
+}
