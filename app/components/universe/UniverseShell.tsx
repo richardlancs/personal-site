@@ -42,12 +42,12 @@ const subscribeGamut = (cb: () => void) => {
 const readGamut = () => CSS.supports("color", "color(display-p3 1 0 0)") && matchMedia(P3).matches;
 
 const ARTIFACTS: { id: ArtifactId; title: string; kind: string }[] = [
-  { id: "identity", title: "Identity", kind: "Origin" },
+  { id: "identity", title: "Identity", kind: "Manifold" },
   { id: "about", title: "About", kind: "Folio" },
   { id: "projects", title: "Projects", kind: "Forge" },
   { id: "background", title: "Background", kind: "Lattice" },
   { id: "interests", title: "Interests", kind: "Curiosity System" },
-  { id: "contact", title: "Contact", kind: "Signal" },
+  { id: "contact", title: "Contact", kind: "Convergence" },
 ];
 
 const initial: UniverseSnapshot = {
@@ -371,7 +371,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
           (the world sets --intro and data-intro on .uv) */}
       <section className="uv-intro" aria-labelledby="uv-intro-name">
         <p className="uv-intro-plate" aria-hidden="true">
-          <span>Fig. 01</span> Origin, the seed every artifact here grows from
+          <span>Fig. 01</span> Manifold, circles of the Hopf fibration, each linked with every other
         </p>
         <p className="uv-intro-eyebrow">
           {content.intro.role} <span aria-hidden="true">·</span> {content.intro.school}
@@ -480,7 +480,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
         {snap.selected === "about" && <AboutWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "background" && <BackgroundWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
         {snap.selected === "interests" && <InterestsWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
-        {snap.selected === "contact" && <ContactWords c={content} />}
+        {snap.selected === "contact" && <ContactWords c={content} part={snap.part} pick={(p) => world.current?.pickPart(p)} />}
       </section>
 
       {/* The Projects collection. Each piece's label hangs under it (the
@@ -711,19 +711,31 @@ function BackgroundWords({ c, part, pick }: { c: UniverseContent; part: number |
   );
 }
 
-function ContactWords({ c }: { c: UniverseContent }) {
+// The Convergence's five endpoints, in the order of its branches: each
+// a plain link, and pointing at one (or its endpoint in the world) lights
+// the other
+function ContactWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
+  const ends = [
+    ...c.links.emails.map((e) => ({ k: e.label, href: `mailto:${e.address}`, text: e.address, out: false })),
+    { k: "GitHub", href: c.links.github, text: "GitHub", out: true },
+    { k: "LinkedIn", href: c.links.linkedin, text: "LinkedIn", out: true },
+    { k: "Résumé", href: c.links.resume, text: "Résumé", out: true },
+  ];
   return (
     <div className="uv-words">
       <Eyebrow id="contact" />
       <h2 className="uv-title">Get in touch</h2>
       <ul className="uv-points uv-contact">
-        {c.links.emails.map((e) => (
-          <li key={e.address}>
-            <span className="uv-k">{e.label}</span> <a href={`mailto:${e.address}`}>{e.address}</a>
+        {ends.map((e, i) => (
+          <li key={e.k} data-on={part === i ? "" : undefined} onPointerEnter={() => pick(i)} onPointerLeave={() => pick(null)}>
+            {e.out ? null : <span className="uv-k">{e.k}</span>}{" "}
+            <a href={e.href} onFocus={() => pick(i)} onBlur={() => pick(null)} {...(e.out ? { target: "_blank", rel: "noreferrer" } : {})}>
+              {e.text}
+              {e.out ? <span aria-hidden="true"> ↗</span> : null}
+            </a>
           </li>
         ))}
       </ul>
-      <Links c={c} only={["github", "linkedin", "resume"]} />
     </div>
   );
 }

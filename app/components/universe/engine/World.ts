@@ -21,9 +21,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { Artifact } from "./artifacts/Artifact";
-import { Origin } from "./artifacts/Origin";
+import { Manifold } from "./artifacts/Manifold";
 import { Lattice } from "./artifacts/Lattice";
-import { Signal } from "./artifacts/Signal";
+import { Convergence } from "./artifacts/Convergence";
 import { Folio } from "./artifacts/Folio";
 import { Archive, type ArchiveCard } from "./artifacts/Archive";
 import { CuriositySystem, type InterestKind } from "./artifacts/Curiosity";
@@ -191,13 +191,12 @@ export class World {
 
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
-      // ?debug&origin=emerald|royal|ultraviolet: the colour studies
-      identity: (p) => new Origin(p, o.text.name, o.text.line, o.debug ? { palette: new URLSearchParams(location.search).get("origin") ?? "solar" } : {}),
+      identity: (p) => new Manifold(p),
       about: (p) => new Folio(p, o.text.about),
       projects: (p) => new Archive(p, o.text.projects),
       background: (p) => new Lattice(p),
       interests: (p) => new CuriositySystem(p, o.text.interests, o.text.interestPhotos),
-      contact: (p) => new Signal(p),
+      contact: (p) => new Convergence(p),
     };
     for (const s of STOPS) {
       const a = factory[s.id](s.position);

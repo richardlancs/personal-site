@@ -43,5 +43,22 @@
   "worldPerStepOfThatSize": 0.4529,
   "maxStepAfter": 0,
   "restsAtScroll": 0
+ },
+ "birdManual": {
+  "0.5 stops/s": {
+   "framesScrolling": 240,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  },
+  "1 stops/s": {
+   "framesScrolling": 120,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  },
+  "2 stops/s": {
+   "framesScrolling": 60,
+   "outsideWhileScrolling": 0,
+   "outsideInTheTwoSecondsAfter": 0
+  }
  }
 }

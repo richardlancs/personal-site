@@ -328,6 +328,7 @@ body:has(.uv-doc)::after {
 .uv-contact a { color: var(--uv-ink); }
 .uv-contact li { padding-left: 0; }
 .uv-contact li::before { content: none; }
+.uv-contact [data-on] a { color: var(--uv-live); }
 .uv-k { font: 500 11px/1 var(--uv-mono); color: var(--uv-muted); margin-right: 6px; letter-spacing: 0.04em; }
 .uv-links {
   list-style: none;

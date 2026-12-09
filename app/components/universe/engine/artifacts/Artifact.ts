@@ -25,8 +25,10 @@ export abstract class Artifact<Id extends string = ArtifactId> {
   // The pointer, -1 to 1 across the screen, shared, for the hover lean
   static readonly pointer = new Vector2();
   // What the pointer touches, exactly: the mesh, the instance of an
-  // instanced mesh, and the point in world space (Interaction.ts)
-  static readonly touch: { object: Object3D | null; instanceId: number; point: Vector3 } = { object: null, instanceId: -1, point: new Vector3() };
+  // instanced mesh, a vertex of the face it hit (for merged meshes whose
+  // vertices say which part they belong to), and the point in world space
+  // (Interaction.ts)
+  static readonly touch: { object: Object3D | null; instanceId: number; face: number; point: Vector3 } = { object: null, instanceId: -1, face: -1, point: new Vector3() };
   readonly id: Id;
   readonly root = new Group(); // its place in the universe
   readonly drift = new Group(); // the idle float

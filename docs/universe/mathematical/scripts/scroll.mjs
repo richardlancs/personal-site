@@ -76,6 +76,27 @@ const result = await p.evaluate(() => {
   let maxStep = 0, b2 = pos();
   for (let k = 0; k < 120; k++) { tick(1); maxStep = Math.max(maxStep, pos().distanceTo(b2)); b2 = pos(); }
   R.nav = { cameraMoveOnInterruptFrame: +jump.toFixed(4), worldPerStepOfThatSize: +(R.uniform.meanWorldPerStep).toFixed(4), maxStepAfter: +maxStep.toFixed(4), restsAtScroll: +Math.abs(w.journey.target - (d.units ? d.units(d.progress) : d.progress)).toFixed(5) };
+  // ---- the companion while the visitor scrolls by hand, at three speeds
+  // (stops per second) across two whole stops: frames the bird is outside
+  // the frame (its projected reach, as continuous/journey.mjs measures)
+  const c = w.companion;
+  const V = c.pos.constructor;
+  const outside = () => {
+    const v = new V().copy(c.pos).sub(cam.position);
+    const f = new V(0, 0, -1).applyQuaternion(cam.quaternion), r = new V(1, 0, 0).applyQuaternion(cam.quaternion), u = new V(0, 1, 0).applyQuaternion(cam.quaternion);
+    const depth = v.dot(f), hy = Math.tan((cam.fov * Math.PI) / 360) * Math.max(depth, 1e-3), hx = hy * cam.aspect, reach = 0.22;
+    const x = v.dot(r) / hx, y = v.dot(u) / hy;
+    return depth <= 0.05 || Math.abs(x) + reach / hx > 1 || Math.abs(y) + reach / hy > 1;
+  };
+  R.birdManual = {};
+  for (const sps of [0.5, 1, 2]) {
+    tick(300);
+    let out = 0, n = Math.round((2 / sps) * 60);
+    for (let k = 0; k < n; k++) { scrollBy(0, (step * sps) / 60); tick(1); if (outside()) out++; }
+    let after = 0;
+    for (let k = 0; k < 120; k++) { tick(1); if (outside()) after++; }
+    R.birdManual[`${sps} stops/s`] = { framesScrolling: n, outsideWhileScrolling: out, outsideInTheTwoSecondsAfter: after };
+  }
   return R;
 });
 console.log(JSON.stringify(result, null, 1));

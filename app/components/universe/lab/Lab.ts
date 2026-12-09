@@ -33,12 +33,12 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Artifact } from "../engine/artifacts/Artifact";
-import { Origin, ORIGIN_VARIANTS, type OriginParams } from "../engine/artifacts/Origin";
+import { Manifold, MANIFOLD_VARIANTS } from "../engine/artifacts/Manifold";
 import { Folio } from "../engine/artifacts/Folio";
 import { Archive } from "../engine/artifacts/Archive";
 import { Lattice } from "../engine/artifacts/Lattice";
 import { CuriositySystem } from "../engine/artifacts/Curiosity";
-import { Signal } from "../engine/artifacts/Signal";
+import { Convergence, CONVERGENCE_VARIANTS } from "../engine/artifacts/Convergence";
 import { PostFX } from "../engine/PostFX";
 import { studioScene } from "../engine/kit";
 import { detectWide, setGamut, setOutput, swatch } from "../engine/colour";
@@ -73,9 +73,10 @@ export class Lab {
   animate = true;
   bloom = true;
   // the artifact's structure: a named variant and any parameters over it
-  variant = "bloom";
+  variant = "lobed"; // Identity's study (MANIFOLD_VARIANTS)
+  contactVariant = "hyperbolic"; // Contact's (CONVERGENCE_VARIANTS)
   speed = 1;
-  params: Partial<OriginParams> = {};
+  params: Record<string, unknown> = {};
   // the visual tests: silhouette (A), clay (B), final colour (C, D)
   mode: "final" | "silhouette" | "clay" = "final";
   private silhouette = new MeshBasicMaterial({ color: "#ffffff" });
@@ -131,12 +132,12 @@ export class Lab {
     }
     const p = new Vector3();
     const make: Record<ArtifactId, () => Artifact> = {
-      identity: () => new Origin(p, this.text.name, this.text.line, { ...(ORIGIN_VARIANTS[this.variant] ?? {}), ...this.params }),
+      identity: () => new Manifold(p, { ...(MANIFOLD_VARIANTS[this.variant] ?? {}), ...this.params }),
       about: () => new Folio(p, this.text.about),
       projects: () => new Archive(p, this.text.projects.map((title) => ({ title, cover: null }))),
       background: () => new Lattice(p),
       interests: () => new CuriositySystem(p, ["basketball", "badminton", "chess", "poker", "fragrance"], [[], [], [], [], []]),
-      contact: () => new Signal(p),
+      contact: () => new Convergence(p, CONVERGENCE_VARIANTS[this.contactVariant] ?? {}),
     };
     this.id = id;
     const a = make[id]();
@@ -151,7 +152,7 @@ export class Lab {
     this.shot("threeQuarter");
   }
 
-  setParams(p: Partial<OriginParams>) {
+  setParams(p: Record<string, unknown>) {
     this.params = { ...this.params, ...p };
     this.show(this.id);
   }
@@ -317,36 +318,15 @@ export async function labPanel(lab: Lab) {
   gui.add(st, "state", ["rest", "hover", "open"]).onChange((v: "rest" | "hover" | "open") => lab.state(v));
   gui.add(st, "animate").onChange((v: boolean) => (lab.animate = v));
   gui.add(st, "mode", ["final", "silhouette", "clay"]).name("test").onChange((v: "final" | "silhouette" | "clay") => lab.setMode(v));
-  // the structure of the artifact (Identity's parameters; the others take
-  // what applies to them)
+  // the structure: each artifact's studies, different constructions
   const form = gui.addFolder("structure");
-  form.add(st, "variant", Object.keys(ORIGIN_VARIANTS)).onChange((v: string) => {
-    lab.variant = v;
+  form.add(st, "variant", [...Object.keys(MANIFOLD_VARIANTS), ...Object.keys(CONVERGENCE_VARIANTS)]).onChange((v: string) => {
+    if (v in MANIFOLD_VARIANTS) lab.variant = v;
+    else lab.contactVariant = v;
     lab.params = {};
     lab.show(lab.id);
     rebuild();
   });
-  const fp = { bracts: 5, fins: 144, angle: 137.508, reach: 1.12, height: 0.3, curl: 0.55, width: 0.11, thickness: 0.03, twist: 0.5, pitch: 0.55, open: 0.4, variation: 1, detail: 1, inner: 1.1, wave: 0.45, filaments: true };
-  const apply = (k: string) => (v: unknown) => {
-    lab.setParams({ [k]: k === "angle" ? ((v as number) * Math.PI) / 180 : v } as Partial<OriginParams>);
-    rebuild();
-  };
-  form.add(fp, "bracts", 0, 13, 1).name("layers: bracts").onFinishChange(apply("bracts"));
-  form.add(fp, "fins", 0, 610, 1).name("secondary components: fins").onFinishChange(apply("fins"));
-  form.add(fp, "angle", 90, 180, 0.01).name("angular spacing (°)").onFinishChange(apply("angle"));
-  form.add(fp, "reach", 0.6, 1.6, 0.01).name("proportion: dish radius").onFinishChange(apply("reach"));
-  form.add(fp, "height", 0.05, 0.8, 0.01).name("proportion: fin height").onFinishChange(apply("height"));
-  form.add(fp, "curl", -2, 2, 0.01).name("curvature").onFinishChange(apply("curl"));
-  form.add(fp, "width", 0.02, 0.3, 0.005).onFinishChange(apply("width"));
-  form.add(fp, "thickness", 0.004, 0.08, 0.001).onFinishChange(apply("thickness"));
-  form.add(fp, "twist", -2, 2, 0.01).onFinishChange(apply("twist"));
-  form.add(fp, "pitch", -1.6, 1.6, 0.01).name("repetition: spiral pitch").onFinishChange(apply("pitch"));
-  form.add(fp, "open", 0, 1, 0.01).name("opening").onFinishChange(apply("open"));
-  form.add(fp, "variation", 0, 2, 0.01).name("structural variation").onFinishChange(apply("variation"));
-  form.add(fp, "detail", 0.5, 2, 0.1).name("surface detail (tessellation)").onFinishChange(apply("detail"));
-  form.add(fp, "inner", 0, 3, 0.01).name("internal illumination").onFinishChange(apply("inner"));
-  form.add(fp, "wave", 0, 2, 0.01).name("growth wave").onFinishChange(apply("wave"));
-  form.add(fp, "filaments").onFinishChange(apply("filaments"));
   form.add({ speed: 1 }, "speed", 0, 3, 0.01).name("animation speed").onChange((v: number) => (lab.speed = v));
   const render = gui.addFolder("render");
   render.add(st, "tone", Object.keys(TONE)).name("tone mapping").onChange((v: string) => lab.setTone(v));
