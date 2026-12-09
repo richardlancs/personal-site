@@ -126,7 +126,10 @@ during 20 wobbles at the zone's edge; reverse scrolling the same; index
 1 → 5 shows only 5; an interrupted index journey resting between stops
 shows nothing; opening Background mid-sign sends it out and Back doesn't
 replay it; the camera doesn't move while a sign plays (progress identical
-to 5 decimals over 3 s).
+to 5 decimals over 3 s). The 5 s alignment's own checks
+(`docs/universe/polish/scripts/align.mjs`, on the production build:
+`align-after.json`) all pass, the bird never out of frame while it
+settles.
 
 ## 4. Performance (`perf-before.json`, `perf-after.json`, `scripts/perf.mjs`)
 

@@ -1,0 +1,43 @@
+{
+ "scroll into 1": [
+  "1:1"
+ ],
+ "scroll into 2": [
+  "2:2"
+ ],
+ "scroll into 3": [
+  "3:3"
+ ],
+ "scroll into 4": [
+  "4:4"
+ ],
+ "scroll into 5": [
+  "5:5"
+ ],
+ "rest at 3.5 for 60 s": [],
+ "wobble at 3.07..3.18": [
+  "3:7"
+ ],
+ "reverse into 4": [
+  "4:9"
+ ],
+ "index 1 -> 5": [
+  "5:11"
+ ],
+ "index 5 -> 2, interrupted": {
+  "signs": [],
+  "at": 5.504
+ },
+ "open while showing": {
+  "phaseAfterOpen": "out",
+  "seen": [
+   "3:12",
+   "3:13"
+  ]
+ },
+ "camera still while the sign plays": {
+  "before": 8.97966,
+  "after": 8.97966,
+  "moved": false
+ }
+}
