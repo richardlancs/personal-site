@@ -1,12 +1,14 @@
-// The bird lab's scene: the world's own light rig and studio, pure black,
-// the bird at the origin. window.__bird: pose(name), view(az, el, d),
-// look(mode: "crystal" | "clay" | "silhouette"), bloom(on), freeze(t)
+// The bird lab's scene: the world's own light rig, pure black, the bird at
+// the origin with its own light tent. window.__bird: pose(name),
+// view(az, el, d), look(mode: "crystal" | "clay" | "silhouette"),
+// bloom(on), freeze(t), variant(name: a key of BIRD_LOOKS), light(mode:
+// "neutral" | "warm" | "blue" | "magenta" | "minimal")
 import { Color, DirectionalLight, HemisphereLight, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PMREMGenerator, Scene, Timer, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { CrystalBird, type FlightPose } from "../engine/companion/Bird";
+import { BIRD_LOOKS, CrystalBird, type FlightPose } from "../engine/companion/Bird";
 import { Stardust } from "../engine/companion/Stardust";
 import { PostFX } from "../engine/PostFX";
-import { studioScene } from "../engine/kit";
+import { jewelStudio, studioScene } from "../engine/kit";
 import { detectWide, setGamut, setOutput } from "../engine/colour";
 
 export const POSES: Record<string, FlightPose> = {
@@ -32,9 +34,15 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
   key.position.set(-3, 5, 4);
   const rim = new DirectionalLight("#cfd8ff", 2.4);
   rim.position.set(2, 2, -5);
-  scene.add(key, rim, new HemisphereLight("#8a8f99", "#000000", 0.16));
+  const hemi = new HemisphereLight("#8a8f99", "#000000", 0.16);
+  // a coloured lamp nearby, as an artifact's light would be in the world
+  const lamp = new DirectionalLight("#ffffff", 0);
+  lamp.position.set(3, 1, 2);
+  scene.add(key, rim, hemi, lamp);
+  const tent = pmrem.fromScene(jewelStudio(), 0.04).texture;
   const camera = new PerspectiveCamera(34, innerWidth / innerHeight, 0.02, 100);
-  const bird = new CrystalBird(1);
+  let bird = new CrystalBird(1);
+  bird.setEnvironment(tent);
   scene.add(bird.root);
   const dust = new Stardust(220, Math.min(devicePixelRatio, 2), innerHeight);
   scene.add(dust.points);
@@ -71,6 +79,8 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
     const dt = frozen !== null ? 0 : Math.min(timer.getDelta(), 0.05);
     const t = frozen ?? timer.getElapsed();
     bird.update(frozen !== null ? 0 : dt, t, pose, false);
+    camera.getWorldDirection(p);
+    bird.face(Math.atan2(-p.x, -p.z));
     if (fly) {
       bird.root.position.set(Math.sin(t * 0.8) * 1.4, Math.sin(t * 1.3) * 0.2, Math.cos(t * 0.8) * 0.6 - 0.4);
       bird.root.lookAt(p.set(Math.sin((t + 0.05) * 0.8) * 1.4, Math.sin((t + 0.05) * 1.3) * 0.2, Math.cos((t + 0.05) * 0.8) * 0.6 - 0.4));
@@ -79,8 +89,44 @@ export function startBirdLab(canvas: HTMLCanvasElement) {
     post.render(t);
   };
   frame();
+  const LIGHTS: Record<string, [string, number, number, number]> = {
+    // lamp colour, lamp strength, key strength, tent strength
+    neutral: ["#ffffff", 0, 1.6, 1],
+    warm: ["#ff7a22", 3.2, 0.7, 1],
+    blue: ["#1e5bff", 3.2, 0.7, 1],
+    magenta: ["#ff1f9a", 3.2, 0.7, 1],
+    minimal: ["#ffffff", 0, 0.15, 0.35],
+  };
+  let tentLevel = 1;
   const api = {
-    bird,
+    get bird() {
+      return bird;
+    },
+    variant: (name: string) => {
+      const look = BIRD_LOOKS[name];
+      if (!look) return Object.keys(BIRD_LOOKS);
+      const q = bird.root.position.clone();
+      scene.remove(bird.root);
+      bird.dispose();
+      originals.clear();
+      bird = new CrystalBird(1, look);
+      bird.setEnvironment(tent);
+      bird.root.position.copy(q);
+      bird.crystalsLevel(tentLevel);
+      scene.add(bird.root);
+      if (frozen !== null) api.freeze(frozen);
+      return look.name;
+    },
+    light: (mode: string) => {
+      const [c, l, k, e] = LIGHTS[mode] ?? LIGHTS.neutral;
+      lamp.color.set(c);
+      lamp.intensity = l;
+      key.intensity = k;
+      rim.intensity = mode === "minimal" ? 0.3 : 2.4;
+      hemi.intensity = mode === "minimal" ? 0.03 : 0.16;
+      tentLevel = e;
+      bird.crystalsLevel(e);
+    },
     pose: (name: string) => (pose = POSES[name] ?? pose),
     view,
     look,

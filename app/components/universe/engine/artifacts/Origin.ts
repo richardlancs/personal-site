@@ -59,7 +59,7 @@ import {
 import { Artifact, damp, smooth } from "./Artifact";
 import { coreMaterial, cutPieces, dichroicGlass, engraving, graphite, rng, scatterFrom, titanium } from "../kit";
 import { swatch } from "../colour";
-import { FAMILY, IDENTITY } from "../palette";
+import { IDENTITY, ORIGIN_PALETTES } from "../palette";
 import type { ArtifactId } from "../places";
 import { blade, curveOf, GOLDEN, seedBlock, toned, tube, vogel } from "../forms";
 import { familyOf, living, livingUniforms } from "../living";
@@ -81,6 +81,7 @@ export type OriginParams = {
   detail: number; // tessellation, 1 normal
   inner: number; // the heart's light through the body
   wave: number; // strength of the travelling wave
+  palette: string; // palette.ts: ORIGIN_PALETTES (the colour studies)
 };
 
 export const ORIGIN_DEFAULT: OriginParams = {
@@ -98,8 +99,9 @@ export const ORIGIN_DEFAULT: OriginParams = {
   variation: 1,
   filaments: true,
   detail: 1,
-  inner: 1.1,
-  wave: 0.45,
+  inner: 0.55,
+  wave: 0.4,
+  palette: "solar",
 };
 
 // The lab's levels of structure, compared at one camera
@@ -163,10 +165,17 @@ export class Origin extends Artifact {
     super("identity", position, { bob: 0.06, bobHz: 0.083, yaw: 0, tilt: 0.03, tiltHz: 0.05, phase: 0.4 });
     const P = (this.params = { ...ORIGIN_DEFAULT, ...params });
     this.labelAnchor.set(0, 1.15, 0);
-    const fam = familyOf(FAMILY.identity);
-    const id = IDENTITY.identity;
-    const violet = swatch(id.dominant);
-    const cyan = swatch(id.secondary);
+    const pal = ORIGIN_PALETTES[P.palette] ?? ORIGIN_PALETTES.solar;
+    // grazing surfaces climb the family further: the fins' thin edges and
+    // curved shoulders turn amber and gold as they turn from the eye
+    this.shared.facing.value = 0.3;
+    // the heart's light reaches the inner whorls and fades before the rim,
+    // so the centre glows and the periphery keeps its deep colours
+    this.shared.reach.value = 7;
+    const fam = familyOf(pal.family);
+    // the seed's glass: its face, its edge and its depth
+    const glassFace = new Color(pal.face);
+    const glassEdge = new Color(pal.edge);
     const r = rng(101);
 
     // ------------------------------------------------------------ plinth
@@ -197,7 +206,7 @@ export class Origin extends Artifact {
       roughnessMap: cut.rough,
       bumpMap: cut.bump,
       bumpScale: 2.2,
-      emissive: swatch(id.core),
+      emissive: new Color(pal.edge),
       emissiveMap: invertMap(cut.bump),
       emissiveIntensity: 0,
       clearcoat: 0.4,
@@ -304,8 +313,14 @@ export class Origin extends Artifact {
             h: P.height * (0.3 + 0.7 * mid) * j(0.25),
             k: 0.55 + 0.6 * (rr / P.reach),
             roll: (r() - 0.5) * 0.3 * P.variation,
-            tone: 0.1 + 0.6 * Math.pow(1 - f.r, 1.3),
-            span: 0.3,
+            // colour by structure: each fin rises from crimson at its root
+            // (in the dish's shadow) through vermilion along its curved
+            // face to amber at its tip; the inner whorls, nearest the
+            // heart, a step warmer, so the centre reads hot and the rim
+            // deep, as a flower's throat and its petals' edges do. Their
+            // thin edges turn gold where they catch the light (facing)
+            tone: 0.02 + 0.36 * Math.pow(1 - f.r, 1.1),
+            span: 0.5,
             lift: 0,
             liftTarget: 0,
           });
@@ -335,11 +350,13 @@ export class Origin extends Artifact {
         nv: Math.round(26 * P.detail),
         nu: Math.round(16 * P.detail) & ~1,
       });
-      const mat = living({ family: fam, shared: this.shared, instanced: true, translucency: 0.15, metalness: 0.85, roughness: 0.28, iridescence: 0.5, iridescenceIOR: 1.8, iridescenceThicknessRange: [250, 520], clearcoat: 0.3, envMapIntensity: 1.25, rim: 0.4 });
+      // the inner structure: lacquered crimson, half metal, a warm film
+      const mat = living({ family: fam, shared: this.shared, instanced: true, translucency: 0.3, metalness: 0.55, roughness: 0.24, iridescence: 0.3, iridescenceIOR: 1.6, iridescenceThicknessRange: [380, 560], clearcoat: 0.8, clearcoatRoughness: 0.08, envMapIntensity: 1.15, rim: 0.3 });
       const mesh = new InstancedMesh(geo, mat, P.bracts);
       mesh.geometry.setAttribute("iTone", new InstancedBufferAttribute(new Float32Array(P.bracts * 4), 4));
       const blades: Blade[] = [];
-      for (let i = 0; i < P.bracts; i++) blades.push({ g: i, az: (i / P.bracts) * Math.PI * 2 + 0.3, r: 0.1, h: 1, k: 1, roll: (r() - 0.5) * 0.1, tone: 0.1, span: 0.55, lift: 0, liftTarget: 0 });
+      // crimson from the root, warming to vermilion at the lip
+      for (let i = 0; i < P.bracts; i++) blades.push({ g: i, az: (i / P.bracts) * Math.PI * 2 + 0.3, r: 0.1, h: 1, k: 1, roll: (r() - 0.5) * 0.1, tone: 0.2, span: 0.32, lift: 0, liftTarget: 0 });
       mesh.frustumCulled = false;
       this.fields.push({ mesh, blades, kind: "bract" });
       this.field.add(mesh);
@@ -347,12 +364,14 @@ export class Origin extends Artifact {
     }
 
     // ------------------------------------------------------------ the seed
-    this.glass = dichroicGlass({ face: violet, edge: cyan, absorb: violet.clone().lerp(swatch(IDENTITY.interests.dominant), 0.3), rough: 0.07, thickness: 0.45, density: 0.4, glow: 0.04 });
+    // the seed: translucent golden glass, champagne at its edges, crimson
+    // in its depth
+    this.glass = dichroicGlass({ face: glassFace, edge: glassEdge, absorb: new Color(pal.absorb), rough: 0.07, thickness: 0.45, density: 0.75, glow: 0.04 });
     // less of the studio in its faces than the hero box had: the facets
     // should show the glass's colour, not a white soft box
-    this.glass.envMapIntensity = 1.3;
+    this.glass.envMapIntensity = 1.05;
     this.glass.iridescence = 0.55;
-    this.scatter = scatterFrom(this.glass, violet.clone().lerp(new Color(1, 1, 1), 0.25), 0.4, 12);
+    this.scatter = scatterFrom(this.glass, glassFace.clone().lerp(new Color(1, 1, 1), 0.25), 0.4, 12);
     const block = seedBlock(EDGE, 0.1, () => 0);
     const pts: Vector3[] = [];
     const pos = block.getAttribute("position");
@@ -379,17 +398,18 @@ export class Origin extends Artifact {
     this.crown.add(seedHold);
 
     // the heart: a small bright core and a real light
-    this.heartMat = coreMaterial(swatch(id.core), 1.6);
+    this.heartMat = coreMaterial(new Color(pal.core), 1.6);
     this.heart = new Mesh(new IcosahedronGeometry(0.045, 2), this.heartMat);
     this.heart.position.copy(C);
     this.crown.add(this.heart);
-    this.light = new PointLight(violet.clone().lerp(new Color(1, 1, 1), 0.3), 0.8, 3.2, 2);
+    this.light = new PointLight(new Color(pal.lamp), 0.8, 3.2, 2);
     this.light.position.copy(C);
     this.crown.add(this.light);
 
     // ------------------------------------------------------------ filaments
     if (P.filaments) {
-      const wire = titanium("#c9ccd0", 0.3);
+      // champagne wire: the one cool-to-warm metal, a jeweller's setting
+      const wire = titanium(pal.wire, 0.3);
       const top = C.y + (EDGE * Math.sqrt(3)) / 2;
       STOP_ORDER.forEach((sid, j) => {
         const a = (j / 6) * Math.PI * 2 + Math.PI / 6;

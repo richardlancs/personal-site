@@ -49,12 +49,20 @@ export type Obstacle = { centre: Vector3; radius: number };
 // What the world tells the companion, every frame
 export type CompanionInput = {
   camera: PerspectiveCamera;
+  // where the camera will be a moment from now (CameraDirector.predict),
+  // and whether an explicit journey to a destination is under way
+  future: PerspectiveCamera;
+  futureIn: number; // how far ahead `future` is, in seconds
+  navigating: boolean;
   speed: number; // the journey's speed, stops per second (signed)
   settled: boolean; // the journey is at rest on a stop
   inspecting: Obstacle | null; // the artifact open, if any
   stop: Obstacle & { id: string }; // the artifact of the nearest stop
   obstacles: Obstacle[];
   intro: number; // how present the identity card is (0..1)
+  // the identity card's box on the screen, in NDC (x0, y0 bottom-left,
+  // x1, y1 top-right), measured from the page; null when it isn't shown
+  card: { x0: number; y0: number; x1: number; y1: number } | null;
   idle: number; // seconds since the visitor last did anything
   tall: boolean; // a portrait or narrow screen
   // the colour of the nearest artifact, and how near it is (0..1)
@@ -84,6 +92,20 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
 const K = 7.5;
 const C = 5;
 const A_MAX = 40;
+// on an explicit journey: stiffer and allowed more, so it keeps pace with
+// a camera that turns through a whole stop in a couple of seconds (still
+// damped at 0.95 of critical: it never swings past its place)
+const K_NAV = 14;
+const C_NAV = 7.1;
+const A_NAV = 110;
+// the bird's reach round its centre, in its own units (the wingtips and
+// the tail streamers), for keeping all of it in frame, not just its middle
+const REACH = 1.05;
+// where the composition likes it on an explicit journey, in NDC: 15% to
+// 85% across, 15% to 75% down
+const COMFORT = { x0: -0.7, x1: 0.7, y0: -0.5, y1: 0.7 };
+// the frame itself, less a hair: nothing of the bird ever crosses it
+const HARD = 0.94;
 
 export class Companion {
   readonly bird: CrystalBird;
@@ -129,11 +151,15 @@ export class Companion {
       y = 0.5;
       d = 3.8;
     }
-    // the identity card sits low on the left (low across a tall screen):
-    // keep high and right while it is there
+    // the opening: the card low on the left, the artifact on the right; the
+    // bird takes the open sky above the card, a small cool counterpoint to
+    // the warm sculpture, over nothing that has to be read (a tall screen:
+    // the card below, the artifact above the middle, the bird up and left)
     if (inp.intro > 0) {
-      x += 0.08 * inp.intro;
-      y += 0.08 * inp.intro;
+      const w = inp.intro;
+      x += ((inp.tall ? -0.5 : -0.3) - x) * w;
+      y += ((inp.tall ? 0.66 : 0.44) - y) * w;
+      d += (inp.tall ? 0.2 : 0.4) * w;
     }
     if (this.state === "inspecting") {
       // a far corner, away from the object and the words
@@ -165,24 +191,35 @@ export class Companion {
 
   // Keep a target clear of what must not be covered (in screen terms),
   // and out of the artifacts and away from the lens (in the world)
-  private keepClear(inp: CompanionInput, p: Vector3) {
-    const cam = inp.camera;
+  private keepClear(inp: CompanionInput, p: Vector3, cam = inp.camera) {
     _v.copy(p).project(cam);
     let { x, y } = _v;
     const depth = _w.copy(p).sub(cam.position).dot(_f.set(0, 0, -1).applyQuaternion(cam.quaternion));
     const d = Math.max(depth, 2.2);
     // the centre
     if (Math.abs(x) < 0.24 && Math.abs(y) < 0.3) x = x < 0 ? -0.24 : 0.24;
-    // the progress ticks (right edge) and the bar (top)
-    x = Math.min(x, inp.tall ? 0.7 : 0.78);
-    x = Math.max(x, -0.86);
-    y = Math.min(y, 0.78);
-    y = Math.max(y, -0.7);
+    // the progress ticks (right edge) and the bar (top); and the frame,
+    // with room for the wings and tail round the centre
+    const hy = Math.tan((cam.fov * Math.PI) / 360) * d;
+    const ry = (REACH * this.scale) / hy;
+    const rx = ry / cam.aspect;
+    x = Math.min(x, (inp.tall ? 0.7 : 0.78) - rx, HARD - rx - 0.05);
+    x = Math.max(x, -0.86 + rx, -HARD + rx + 0.05);
+    y = Math.min(y, 0.78 - ry, HARD - ry - 0.05);
+    y = Math.max(y, -0.7 + ry, -HARD + ry + 0.05);
     // the email envelope: bottom right
     if (x > 0.5 && y < -0.55) y = -0.55;
-    // the identity card: low left (wide), low across (tall)
-    if (inp.intro > 0.2 && !inp.tall && x < 0.05 && y < 0.25) x = 0.05;
-    if (inp.intro > 0.2 && inp.tall && y < 0) y = 0;
+    // the identity card, as the page actually laid it out: never over its
+    // words. Out over its top if there is sky there, else past its right
+    const k = inp.card;
+    if (inp.intro > 0.2 && k && x + rx > k.x0 - 0.03 && x - rx < k.x1 + 0.03 && y + ry > k.y0 - 0.03 && y - ry < k.y1 + 0.04) {
+      const above = k.y1 + 0.04 + ry;
+      if (above < 0.78 - ry) y = above;
+      else x = k.x1 + 0.03 + rx;
+    } else if (inp.intro > 0.2 && !k) {
+      if (!inp.tall && x < 0.05 && y < 0.25) x = 0.05;
+      if (inp.tall && y < 0) y = 0;
+    }
     // the open words: the right side (wide), the lower half (tall)
     if (inp.inspecting && !inp.tall && x > 0.1) x = -0.7;
     if (inp.inspecting && inp.tall && y < 0.25) y = 0.6;
@@ -222,6 +259,12 @@ export class Companion {
       return;
     }
     if (s === "returning" && this.stateT < 1.8) return;
+    if (inp.navigating) {
+      // a few strokes as it turns with the visitor, then the long glide
+      this.setState(this.movingFor > 0.35 || s === "gliding" ? "gliding" : "guiding");
+      this.investigated = "";
+      return;
+    }
     if (moving) {
       // once it has flown for a while at a steady pace, it glides
       this.setState(this.movingFor > 0.9 && Math.abs(inp.speed) > 0.12 ? "gliding" : this.state === "gliding" ? "gliding" : "guiding");
@@ -264,15 +307,101 @@ export class Companion {
       return;
     }
     this.region(inp, t, _v);
+    if (inp.navigating) {
+      // on a journey: alongside the visitor, a little in from the edges,
+      // never high over the bar
+      _v.x = Math.max(-0.55, Math.min(0.55, _v.x));
+      _v.y = Math.min(_v.y, 0.4);
+    }
+    this.spot.copy(_v);
     this.fromScreen(cam, _v.x, _v.y, _v.z, this.target);
-    // leading: a little ahead of where the camera is going
-    if (this.state === "guiding" || this.state === "gliding") this.target.addScaledVector(this.camVel, 0.22);
+    if (!inp.navigating && (this.state === "guiding" || this.state === "gliding")) this.target.addScaledVector(this.camVel, 0.22);
     this.keepClear(inp, this.target);
+    // on an explicit journey the camera mostly travels sideways along its
+    // ring while it turns to the next artifact, faster than any reaction
+    // could follow. So the same place in the picture is also worked out
+    // for where the camera will be a moment from now (CameraDirector:
+    // predict), and the difference is the velocity the bird needs: fed
+    // forward, it flies alongside from the first frame instead of chasing
+    // (predictive pursuit; red3d.com/cwr/steer)
+    if (inp.navigating) {
+      const g = this.spot;
+      this.fromScreen(inp.future, g.x, g.y, g.z, this.ahead);
+      this.keepClear(inp, this.ahead, inp.future);
+      this.aheadVel.copy(this.ahead).sub(this.target).divideScalar(inp.futureIn);
+    } else this.aheadVel.set(0, 0, 0);
     // it looks where the journey looks, or (still) toward the camera's
     // gaze a little ahead of it
     _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
     this.lookAt.copy(cam.position).addScaledVector(_f, 8).addScaledVector(this.camVel, 0.6);
     if (this.state === "inspecting" && inp.inspecting) this.lookAt.copy(inp.inspecting.centre);
+  }
+
+  private navWeight = 0;
+  private ahead = new Vector3();
+  private spot = new Vector3(); // the place in the picture (x, y, distance)
+  private aheadVel = new Vector3();
+  // how far outside its composition the bird was this frame (0 inside);
+  // and whether any of it crossed the frame's edge (for the tests)
+  framing = { excess: 0, clamped: false };
+
+  // Keep the whole bird in the picture. It lives in the world and steers
+  // by itself; this only watches where its projection falls (centre and
+  // reach, not just the centre) and leans on it, more the further out:
+  //   comfort  on a journey, 15-85% across and 15-75% down: outside it, a
+  //            corrective pull back toward the region grows smoothly with
+  //            the excess (a soft constraint, never a snap)
+  //   frame    always: no part of it crosses the edge of the screen, and
+  //            it never falls behind the lens. The soft pull means this
+  //            almost never has to act; if it does, it moves the bird only
+  //            as far as the edge, so the motion stays continuous
+  private frame(inp: CompanionInput, dt: number) {
+    const cam = inp.camera;
+    const tanY = Math.tan((cam.fov * Math.PI) / 360);
+    _v.copy(this.pos).sub(cam.position);
+    _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    _u.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    const minDepth = 1.7;
+    let depth = Math.max(minDepth, _v.dot(_f));
+    const hy = tanY * depth;
+    const hx = hy * cam.aspect;
+    let x = _v.dot(_r) / hx;
+    let y = _v.dot(_u) / hy;
+    const R = REACH * this.scale;
+    const rx = R / hx;
+    const ry = R / hy;
+    const comfort = inp.navigating || this.state === "guiding" || this.state === "gliding" ? Math.max(this.navWeight, 0.35) : 0;
+    let excess = 0;
+    if (comfort > 0) {
+      const tall = inp.tall ? 0.08 : 0;
+      const cx = Math.max(COMFORT.x0 - tall + rx, Math.min(COMFORT.x1 + tall - rx, x));
+      const cy = Math.max(COMFORT.y0 + ry, Math.min(COMFORT.y1 - ry, y));
+      excess = Math.hypot(cx - x, cy - y);
+      if (excess > 1e-4) {
+        // a pull that grows with the excess: barely there at the region's
+        // edge, firm by the time it nears the frame's
+        const pull = comfort * (2 + 40 * Math.min(1, excess / 0.25));
+        const a = 1 - Math.exp(-pull * dt);
+        x += (cx - x) * a;
+        y += (cy - y) * a;
+      }
+    }
+    const xMax = HARD - rx;
+    const yMax = HARD - ry;
+    const clamped = Math.abs(x) > xMax || Math.abs(y) > yMax || _v.dot(_f) < minDepth;
+    x = Math.max(-xMax, Math.min(xMax, x));
+    y = Math.max(-yMax, Math.min(yMax, y));
+    depth = Math.max(depth, minDepth);
+    this.framing.excess = excess;
+    this.framing.clamped = clamped;
+    if (excess < 1e-4 && !clamped) return;
+    _w.copy(cam.position).addScaledVector(_f, depth).addScaledVector(_r, x * hy * cam.aspect).addScaledVector(_u, y * hy);
+    // the move becomes part of its velocity, so it carries on flying the
+    // way it was put, rather than springing back out
+    _v.copy(_w).sub(this.pos);
+    this.pos.copy(_w);
+    if (dt > 0) this.vel.add(_v.multiplyScalar(0.5 / dt).clampLength(0, 12));
   }
 
   private camVel = new Vector3();
@@ -308,6 +437,8 @@ export class Companion {
     _v.copy(this.target).sub(this.targetPrev).divideScalar(dt);
     this.targetPrev.copy(this.target);
     this.targetVel.lerp(_v, 1 - Math.exp(-10 * dt));
+    // on a journey, the predicted velocity instead (no lag behind a turn)
+    if (inp.navigating) this.targetVel.copy(this.aheadVel);
 
     if (this.reduced) {
       // still view: no flight, no inertia; it simply keeps its place
@@ -317,10 +448,16 @@ export class Companion {
     } else {
       const steps = Math.max(1, Math.ceil(dt * 120));
       const h = dt / steps;
+      // the gains ease between ordinary and journeying, never switch
+      this.navWeight = damp(this.navWeight, inp.navigating ? 1 : 0, 3, dt);
+      const nw = this.navWeight;
+      const k = K + (K_NAV - K) * nw;
+      const c = C + (C_NAV - C) * nw;
+      const aMax = A_MAX + (A_NAV - A_MAX) * nw;
       for (let s = 0; s < steps; s++) {
         // spring to the target, plus the target's own velocity: pursuit
-        _w.copy(this.target).sub(this.pos).multiplyScalar(K);
-        _v.copy(this.targetVel).sub(this.vel).multiplyScalar(C);
+        _w.copy(this.target).sub(this.pos).multiplyScalar(k);
+        _v.copy(this.targetVel).sub(this.vel).multiplyScalar(c);
         _w.add(_v);
         // the artifacts push it out, harder the deeper it is
         for (const o of inp.obstacles) {
@@ -333,11 +470,12 @@ export class Companion {
         _v.copy(this.pos).sub(cam.position);
         const lc = _v.length();
         if (lc < 1.6) _w.addScaledVector(_v.divideScalar(lc), (1.6 - lc) * 60);
-        _w.clampLength(0, A_MAX);
+        _w.clampLength(0, aMax);
         this.acc.copy(_w);
         this.vel.addScaledVector(_w, h);
         this.pos.addScaledVector(this.vel, h);
       }
+      if (this.born >= 1) this.frame(inp, dt);
     }
 
     // ---------------------------------------------------------- heading
@@ -383,6 +521,9 @@ export class Companion {
     this.pose.tailYaw = -this.bankNow * 0.35;
     this.pose.tailPitch = Math.max(-0.3, Math.min(0.3, -this.vel.y * 0.08));
     bird.update(dt, t, this.pose, this.reduced);
+    // its light tent turns with the camera: lit from the viewer's side
+    _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    bird.face(Math.atan2(-_f.x, -_f.z));
 
     // the arrival: it grows out of a burst of light
     if (this.born < 1) {
