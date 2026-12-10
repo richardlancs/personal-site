@@ -93,7 +93,7 @@ const budgets = {
   // report): three.js r187 and the engine; Jolt's WebAssembly build loads
   // after the first frame, on desktops only
   universeJs: 1_250_000,
-  universeCss: 5_600,
+  universeCss: 5_800,
 };
 
 // ---------- The build ----------

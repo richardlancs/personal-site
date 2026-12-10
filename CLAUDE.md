@@ -404,6 +404,9 @@ The Manifold, the Convergence and direct scroll (9 December 2026):
 `homeInitialJs` 194,518, `universeJs` 230,566, `universeCss` 5,577.
 The origami bird and the section indicators (9 December 2026):
 `homeInitialJs` 195,045, `universeJs` 248,618, `universeCss` 5,587.
+The mobile pass (10 December 2026, the universe's CSS raised to 5,800 at
+my word): `homeInitialJs` 195,346, `universeJs` 251,535, `universeCss`
+5,759 (`docs/universe/mobile/`).
 
 ### Standing rules
 
