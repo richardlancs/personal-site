@@ -48,9 +48,13 @@ export default function Home() {
       organization: e.organization,
       dates: e.endDate ? `${e.startDate} to ${e.endDate}` : e.startDate,
       location: e.location ?? "",
+      points: e.highlights,
     })),
-    // the interests have their own stop: this slide becomes What's next, its words to come
-    about: about.map((a) => ({ heading: a.seeAlso === "interests" ? "What's next" : a.heading })),
+    // the interests have their own stop: this slide becomes What's next,
+    // its words to come (none written yet); the others keep Richard's own
+    // points from the About page (10 December 2026: "use approved existing
+    // content where available")
+    about: about.map((a) => (a.seeAlso === "interests" ? { heading: "What's next", points: [] } : { heading: a.heading, points: a.points })),
     projects: projects.map((p) => {
       const shot = p.screenshots?.[p.cover ?? 0];
       return {
@@ -80,6 +84,7 @@ export default function Home() {
     interests: interests.map((i) => ({
       name: i.name,
       scene: i.scene,
+      description: i.description,
       // stand-in pictures are left out: only real photos
       photos: interestPhotos(i.scene, i.name, i.captions)
         .filter((ph) => !ph.placeholder)
@@ -97,7 +102,18 @@ export default function Home() {
         <h1>{content.name}</h1>
         <p>{content.programme}</p>
         <h2>About</h2>
-        <p>[Text to come]</p>
+        {content.about
+          .filter((a) => a.points.length > 0)
+          .map((a) => (
+            <section key={a.heading}>
+              <h3>{a.heading}</h3>
+              <ul>
+                {a.points.map((pt) => (
+                  <li key={pt}>{pt}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
         <h2>Projects</h2>
         {content.projects.map((p) => (
           <section key={p.title} id={`project-${p.slug}`}>
@@ -146,13 +162,18 @@ export default function Home() {
               {b.role}, {b.organization}
             </h3>
             <p>{b.dates}</p>
+            <ul>
+              {b.points.map((pt) => (
+                <li key={pt}>{pt}</li>
+              ))}
+            </ul>
           </section>
         ))}
         <h2>Interests</h2>
         <ul>
           {content.interests.map((i) => (
             <li key={i.name}>
-              {i.name}
+              {i.name}: {i.description}
             </li>
           ))}
         </ul>

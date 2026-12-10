@@ -25,11 +25,11 @@ export type UniverseContent = {
   intro: { role: string; school: string; lines: string[] };
   plinthLine: string;
   links: { resume: string; github: string; linkedin: string; email: string; emails: { label: string; address: string }[] };
-  background: { role: string; organization: string; dates: string; location: string; }[];
-  about: { heading: string }[];
+  background: { role: string; organization: string; dates: string; location: string; points: string[] }[];
+  about: { heading: string; points: string[] }[];
   projects: (ProjectContent & { cover: { src: string; width: number; height: number; alt: string } | null })[];
   skills: { category: string; skills: string[] }[];
-  interests: { name: string; scene: "basketball" | "badminton" | "chess" | "poker" | "fragrance"; photos: { src: string; alt: string }[] }[];
+  interests: { name: string; scene: "basketball" | "badminton" | "chess" | "poker" | "fragrance"; description: string; photos: { src: string; alt: string }[] }[];
 };
 
 // In journey order; the numbers and names are the interface's own
@@ -158,6 +158,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
       return;
     }
     let disposed = false;
+    let building: World | null = null;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const debug = process.env.NODE_ENV !== "production" || location.search.includes("debug");
     import("./engine/World")
@@ -183,9 +184,21 @@ export default function UniverseShell({ content }: { content: UniverseContent })
             companion: readCompanion(),
             debug,
           });
-          world.current = w;
-          if (debug) (window as unknown as { __uv: World }).__uv = w;
-          if (debug && location.search.includes("gui")) import("./engine/DevPanel").then((m) => m.devPanel(w));
+          // the world builds itself in stages (World.build); it takes
+          // commands once it is running
+          w.ready.then(
+            () => {
+              if (disposed) return;
+              world.current = w;
+              store.set({ mode: "running" });
+              if (debug) (window as unknown as { __uv: World }).__uv = w;
+              if (debug && location.search.includes("gui")) import("./engine/DevPanel").then((m) => m.devPanel(w));
+            },
+            () => {
+              if (!disposed) store.set({ mode: "fallback" });
+            },
+          );
+          building = w;
         } catch {
           store.set({ mode: "fallback" });
         }
@@ -196,15 +209,18 @@ export default function UniverseShell({ content }: { content: UniverseContent })
     return () => {
       disposed = true;
       reduced.removeEventListener("change", onMotion);
-      world.current?.dispose();
+      (world.current ?? building)?.dispose();
       world.current = null;
     };
   }, [content, store]);
 
+  // Before the world is running (it builds in stages), a choice is kept
+  // as the address, which the world goes to as soon as it runs
   const select = useCallback((id: ArtifactId, from?: HTMLElement | null) => {
     returnFocus.current = from ?? null;
     setIndexOpen(false);
-    world.current?.select(id);
+    if (world.current) world.current.select(id);
+    else history.replaceState(history.state, "", hashOf({ id, slug: null }));
   }, []);
 
   const back = useCallback(() => {
@@ -227,7 +243,8 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   const openItem = useCallback((i: number, from?: HTMLElement | null) => {
     if (from) returnFocus.current = from;
     setIndexOpen(false);
-    world.current?.openItem(i);
+    if (world.current) world.current.openItem(i);
+    else history.replaceState(history.state, "", hashOf({ id: PROJECTS.parent as ArtifactId, slug: PROJECTS.items[i].slug }));
   }, []);
 
   // keys: Escape returns; while inspecting, arrows turn and +/- zoom
@@ -448,7 +465,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
       </ol>
 
       {/* the journey: where you are, and a way to any stop */}
-      <ol className="uv-progress" aria-label="Journey">
+      <ol className="uv-progress" aria-label="Journey" inert={!!snap.selected}>
         {ARTIFACTS.map((a, i) => (
           <li key={a.id}>
             <button
@@ -675,7 +692,7 @@ function AboutWords({ c, part, pick }: { c: UniverseContent; part: number | null
       <Eyebrow id="about" />
       <h2 className="uv-title">{part !== null ? c.about[part].heading : "About"}</h2>
       <Parts label="Slides" items={c.about.map((a) => ({ key: a.heading, name: a.heading }))} part={part} pick={pick} />
-      <Placeholder />
+      {part !== null ? <Points items={c.about[part].points} /> : <Placeholder />}
     </div>
   );
 }
@@ -683,6 +700,19 @@ function AboutWords({ c, part, pick }: { c: UniverseContent; part: number | null
 // Where Richard's own words for a section will go
 function Placeholder() {
   return <p className="uv-placeholder">[Text to come]</p>;
+}
+
+// Richard's own points, where he has written them (portfolio.ts); the
+// placeholder where he hasn't yet
+function Points({ items }: { items: string[] }) {
+  if (items.length === 0) return <Placeholder />;
+  return (
+    <ul className="uv-points">
+      {items.map((x) => (
+        <li key={x}>{x}</li>
+      ))}
+    </ul>
+  );
 }
 
 function InterestsWords({ c, part, pick }: { c: UniverseContent; part: number | null; pick: (p: number | null) => void }) {
@@ -694,7 +724,7 @@ function InterestsWords({ c, part, pick }: { c: UniverseContent; part: number | 
       <Parts label="Interests" items={c.interests.map((x) => ({ key: x.scene, name: x.name }))} part={part} pick={pick} />
       {it ? (
         <>
-          <Placeholder />
+          <p className="uv-lede">{it.description}</p>
           {it.photos.length > 0 && (
             <>
               {/* the same photos for screen readers; the mobile shows them */}
@@ -752,7 +782,7 @@ function BackgroundWords({ c, part, pick }: { c: UniverseContent; part: number |
             {b.organization}
             {b.location ? `, ${b.location}` : ""} · {b.dates}
           </p>
-          <Placeholder />
+          <Points items={b.points} />
         </>
       ) : (
         <Placeholder />
