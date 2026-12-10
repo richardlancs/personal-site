@@ -119,3 +119,56 @@ pinch zoom versus drag, dynamic browser bars and orientation changes on a
 device, a screen reader.
 
 Before/after pictures: the project's files, `universe/mobile/`.
+
+## Round 2: faster, with the same picture (10 December 2026)
+
+Richard's words: "find ways to optimize the mobile site without
+comprimising quality at all". Four changes; nothing removed or lowered.
+
+- Shaders compiled once, for the scene as drawn. A program's key counts
+  the scene's lights, and the artifacts were compiled as each joined the
+  ring (2, 3, 4 point lights so far), and three counts the lights of a
+  root that is already in the scene twice (6): those programs were never
+  drawn with, and every one was compiled again for the 5 the page has.
+  Now the artifacts are compiled after the ring is full, each taken out
+  of the scene for the call (`World.build`, `compile`). 93 programs at
+  startup became 56.
+- No compile on the way. Three's transmission pass draws a double-sided
+  glass's back faces with the material turned BackSide, a program of its
+  own, which the first frame at Interests compiled (one more program on
+  arriving there). That variant is compiled with the rest now; no
+  program is made anywhere on the journey, the collection or the six
+  projects (counted at each).
+- The bird's six crystal materials shared one shader under six keys
+  (`origami-0`…`5`); one key now (6 programs became 3).
+- The finish in the output pass (`PostFX.ts`). The clamp, the finish
+  (vignette, grain) and the tone map were three full-screen passes, each
+  reading and writing every pixel of a half-float frame; now the finish
+  runs inside the output pass, and so does the clamp while the bloom is
+  off (its own pass stays before the bloom when it is on). Phones draw 2
+  passes after the scene instead of 4 (3 instead of 4 with the bloom).
+  Not bit-identical: compared frame by frame (`postdiff`, the same frozen
+  frame through the old chain and the new, seven places, bloom off and
+  on), at most 1 level in 255 differs on 0.04 to 0.35% of pixels (7
+  pixels by 2), from no longer rounding to half float between passes.
+- Without parallel shader compiling, the programs are queued with
+  `renderer.compile` and their links waited for one per task, instead of
+  three's `compileAsync`, whose readiness poll is a call that waits.
+
+Measured (local production build, headless Chromium, its software GPU):
+
+| | before | after |
+|---|---|---|
+| Programs at startup | 93 | 56 |
+| Programs made on the journey | 1 (Interests) | 0 |
+| Main thread waiting on program queries, first 20 s | 2,237 ms (1,966 calls) | 1,112 ms (1,088) |
+| Links | 98 | 60 |
+| Lighthouse mobile, 2 runs | 62, 62; TBT 60.7 s, 59.6 s; SI 7.8 s, 8.0 s | 62, 62; TBT 64.5 s, 64.3 s; SI 7.8 s, 7.8 s |
+
+Lighthouse doesn't move: in this lab nearly all of its blocking time is
+the software GPU drawing each frame, which the main thread waits on when
+it reads the canvas back, and that drawing (the scene, 50 to 85 ms a
+frame here) is unchanged. Real phones compile on their GPU drivers,
+where 37 fewer programs (most of them full physical materials) and no
+compile at Interests are the saving; that is unmeasured, as is the post
+pass on a phone GPU.

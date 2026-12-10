@@ -194,7 +194,7 @@ export class CrystalBird {
     for (const w of this.wings) this.emitters.push(w.end);
 
     // its own lighting rig, in every crystal and metal
-    this.crystals.forEach((m, i) => this.rig.attach(m, `origami-${i}`));
+    this.crystals.forEach((m) => this.rig.attach(m, "origami"));
 
     // the pointer's target: a little larger than the bird, invisible
     const proxyMat = new MeshBasicMaterial();

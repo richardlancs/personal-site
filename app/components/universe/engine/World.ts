@@ -5,9 +5,12 @@
 // store (state changes only) and the label element (moved directly).
 
 import {
+  BackSide,
   Color,
   DirectionalLight,
+  DoubleSide,
   type Material,
+  type MeshPhysicalMaterial,
   Box3,
   Euler,
   Sphere as Ball,
@@ -272,19 +275,58 @@ export class World {
     // waited for in a task of its own instead
     const parallel = this.renderer.extensions.has("KHR_parallel_shader_compile");
     const compile = async (root: Object3D) => {
-      this.renderer.setRenderTarget(this.post.composer.readBuffer);
-      const done = this.renderer.compileAsync(root, this.director.camera, this.scene);
-      this.renderer.setRenderTarget(null);
-      await done;
-      if (parallel) return;
-      const programs = new Set<{ getUniforms(): unknown }>();
+      // three gathers the lights of the scene and of the root, so a root
+      // already in the scene counts its own light twice and gets programs
+      // for one point light more than it is ever drawn with: it is taken
+      // out of the scene while the programs are made (synchronously) and
+      // put back in its place
+      const parent = root !== this.scene ? root.parent : null;
+      const at = parent ? parent.children.indexOf(root) : -1;
+      const mats = new Set<Material>();
       root.traverse((x) => {
         const m = (x as Object3D & { material?: Material | Material[] }).material;
-        for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+        for (const mat of Array.isArray(m) ? m : m ? [m] : []) mats.add(mat);
+      });
+      // three's transmission pass draws a double-sided glass's back faces
+      // with the material turned BackSide, a program of its own: compiled
+      // here too, or the first frame a glass is in view compiles it (it
+      // did, arriving at Interests)
+      const flip = [...mats].filter((m) => m.side === DoubleSide && ((m as MeshPhysicalMaterial).transmission ?? 0) > 0);
+      const programs = new Set<{ getUniforms(): unknown }>();
+      const note = () => {
+        for (const mat of mats) {
           const prog = (this.renderer.properties.get(mat) as { currentProgram?: { getUniforms(): unknown } }).currentProgram;
           if (prog) programs.add(prog);
         }
-      });
+      };
+      // with parallel compiling, three's compileAsync waits for the driver;
+      // without it, its readiness poll is a call that waits for every
+      // compile queued (a 0.6 s task on a slow phone, before), so the
+      // programs are only queued here and their links waited for one per
+      // task below
+      const issue = () =>
+        parallel ? this.renderer.compileAsync(root, this.director.camera, this.scene) : (this.renderer.compile(root, this.director.camera, this.scene), null);
+      const done: (Promise<unknown> | null)[] = [];
+      if (parent) parent.children.splice(at, 1);
+      this.renderer.setRenderTarget(this.post.composer.readBuffer);
+      if (flip.length) {
+        for (const m of flip) {
+          m.side = BackSide;
+          m.needsUpdate = true;
+        }
+        done.push(issue());
+        note();
+        for (const m of flip) {
+          m.side = DoubleSide;
+          m.needsUpdate = true;
+        }
+      }
+      done.push(issue());
+      note();
+      this.renderer.setRenderTarget(null);
+      if (parent) parent.children.splice(at, 0, root);
+      await Promise.all(done);
+      if (parallel) return;
       for (const prog of programs) {
         await nextTask();
         if (!this.running) return;
@@ -303,6 +345,13 @@ export class World {
       this.artifacts.push(a);
       this.scene.add(a.root);
       this.useStudio(a.root, studios[stopIndex(s.id)]);
+    }
+    // compiled once every artifact is in, each with its core light: a
+    // program's key counts the scene's lights, so one compiled while the
+    // ring was still filling (2, 3, 4 point lights) was never used and
+    // all of them were compiled again (35 programs of 92, before)
+    for (const a of this.artifacts) {
+      await stage();
       compiling.push(compile(a.root));
     }
     await stage();
