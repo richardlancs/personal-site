@@ -1,5 +1,12 @@
 # Adding a section
 
+> **Retired.** This guide describes the paper site, which `/` stopped
+> serving on 7 December 2026. The live site is the 3D universe
+> (`app/components/universe/`): its stops are listed in
+> `UniverseShell.tsx` (`ARTIFACTS`) and placed in `engine/places.ts`, and
+> a new stop needs its own artifact in `engine/artifacts/`. The guide is
+> kept for the paper site's history.
+
 The site is one page, `/`: six sections on one crumpled sheet of paper,
 the six stops of one journey: read top to bottom on phones, side by side
 on tablets, and a mind map on laptops and desktops (`app/page.tsx`,
