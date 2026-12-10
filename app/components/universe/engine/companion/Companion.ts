@@ -65,6 +65,9 @@ export type CompanionInput = {
   card: { x0: number; y0: number; x1: number; y1: number } | null;
   // a section indicator's words while one shows (World: signBoxNow)
   sign: { x0: number; y0: number; x1: number; y1: number } | null;
+  // more of the screen to keep off (NDC boxes): the open words' panel and
+  // the subject the lens has fitted beside them (World: fitLens)
+  avoid: { x0: number; y0: number; x1: number; y1: number }[];
   idle: number; // seconds since the visitor last did anything
   tall: boolean; // a portrait or narrow screen
   // the colour of the nearest artifact, and how near it is (0..1)
@@ -207,6 +210,13 @@ export class Companion {
 
   // A screen place and a distance to a point in the world
   private fromScreen(cam: PerspectiveCamera, x: number, y: number, d: number, out: Vector3) {
+    // through the lens (World: fitLens; a view offset on the camera): a
+    // place on the screen is a place in the plain picture
+    const v = cam.view;
+    if (v?.enabled) {
+      x = ((v.offsetX + ((x + 1) / 2) * v.width) / v.fullWidth) * 2 - 1;
+      y = 1 - ((v.offsetY + ((1 - y) / 2) * v.height) / v.fullHeight) * 2;
+    }
     const h = Math.tan((cam.fov * Math.PI) / 360) * d;
     _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
     _r.set(1, 0, 0).applyQuaternion(cam.quaternion);
@@ -255,6 +265,39 @@ export class Companion {
     // the open words: the right side (wide), the lower half (tall)
     if (inp.inspecting && !inp.tall && x > 0.1) x = -0.7;
     if (inp.inspecting && inp.tall && y < 0.25) y = 0.6;
+    // the boxes the page says to keep off: the nearest place clear of all
+    // of them, within the frame (if there is none, it stays where it was)
+    if (inp.avoid.length) {
+      const hit = (px: number, py: number) => inp.avoid.some((b) => px + rx > b.x0 - 0.03 && px - rx < b.x1 + 0.03 && py + ry > b.y0 - 0.03 && py - ry < b.y1 + 0.03);
+      // how much of the bird a place would put over the boxes (0 clear)
+      const over = (px: number, py: number) =>
+        inp.avoid.reduce((sum, b) => sum + Math.max(0, Math.min(px + rx, b.x1 + 0.03) - Math.max(px - rx, b.x0 - 0.03)) * Math.max(0, Math.min(py + ry, b.y1 + 0.03) - Math.max(py - ry, b.y0 - 0.03)), 0);
+      if (hit(x, y)) {
+        let best = Infinity;
+        let bx = x;
+        let by = y;
+        const xMax = Math.min((inp.tall ? 0.7 : 0.78) - rx, HARD - rx - 0.05);
+        const xMin = Math.max(-0.86 + rx, -HARD + rx + 0.05);
+        const yMax = Math.min(0.78 - ry, HARD - ry - 0.05);
+        const yMin = Math.max(-0.7 + ry, -HARD + ry + 0.05);
+        for (let i = 0; i <= 12; i++) {
+          for (let j = 0; j <= 12; j++) {
+            const cx = xMin + ((xMax - xMin) * i) / 12;
+            const cy = yMin + ((yMax - yMin) * j) / 12;
+            if (cx > 0.5 && cy < -0.55) continue;
+            // clear places first; where there are none, the least covered
+            const dd = (cx - x) ** 2 + (cy - y) ** 2 + over(cx, cy) * 400;
+            if (dd < best) {
+              best = dd;
+              bx = cx;
+              by = cy;
+            }
+          }
+        }
+        x = bx;
+        y = by;
+      }
+    }
     this.fromScreen(cam, x, y, d, p);
     // the artifacts: outside each one's reach
     for (const o of inp.obstacles) {

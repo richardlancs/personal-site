@@ -5,10 +5,15 @@
 // store (state changes only) and the label element (moved directly).
 
 import {
+  BackSide,
   Color,
   DirectionalLight,
+  DoubleSide,
   type Material,
+  type MeshPhysicalMaterial,
+  Box3,
   Euler,
+  Sphere as Ball,
   FogExp2,
   HemisphereLight,
   NeutralToneMapping,
@@ -44,6 +49,7 @@ import { jewelStudio, studioScene } from "./kit";
 import { detectWide, setGamut, setOutput, swatch } from "./colour";
 import { IDENTITY, PROJECT_SIGNAL } from "./palette";
 import { Backdrop } from "./Backdrop";
+import { Lens, fitLens, projectSphere, type Rect, type Sphere } from "./lens";
 import { Collection } from "./Collection";
 import { PROJECTS } from "./collections";
 import type { SpecimenMedia } from "./specimens/Specimen";
@@ -80,8 +86,17 @@ const _e = new Euler();
 const _up5 = new Vector3(0, 5, 0);
 const _up3 = new Vector3(0, 3, 0);
 const _white = new Color(1, 1, 1);
+const BLOOM = 0.42; // as PostFX
 const smoothstep01 = (x: number) => x * x * (3 - 2 * x);
 
+
+// Hand the main thread back (input, paint) before the next stage
+const nextTask = () =>
+  new Promise<void>((r) => {
+    const sch = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (sch?.yield) sch.yield().then(r);
+    else setTimeout(r, 0);
+  });
 
 export class World {
   readonly renderer: WebGLRenderer;
@@ -89,12 +104,12 @@ export class World {
   readonly director: CameraDirector;
   readonly artifacts: Artifact[] = [];
   readonly trails: StarTrail[] = [];
-  readonly post: PostFX;
+  post!: PostFX;
   readonly sm: StateMachine;
-  private stars: Starfield;
+  private stars!: Starfield;
   // the Living Cosmos: the regions between the artifacts (cosmos/)
-  readonly cosmos: Cosmos;
-  readonly events: Events;
+  cosmos!: Cosmos;
+  events!: Events;
   private backdrop: Backdrop;
   // each stop's colours in the working space, in the stops' order
   private tones: { dominant: Color; secondary: Color }[];
@@ -106,24 +121,24 @@ export class World {
   // stars and the backdrop recede
   private hush = 0;
   private timer = new Timer();
-  private input: Interaction;
+  private input!: Interaction;
   private hovered: Artifact | null = null;
   private selected: Artifact | null = null;
   private raf = 0;
   private quality: number;
   private frameTimes: number[] = [];
   private lastCam = new Vector3();
-  private lights: { key: DirectionalLight; rim: DirectionalLight; fill: HemisphereLight };
+  private lights!: { key: DirectionalLight; rim: DirectionalLight; fill: HemisphereLight };
   private cleanup: (() => void)[] = [];
   private savedScroll = 0;
-  readonly collection: Collection;
+  collection!: Collection;
   // the scroll's intent, kept apart from the camera's smoothing
   readonly journey = new ScrollJourney();
   // the gentle alignment onto a stop after five idle seconds near it
   // (Journey.ts: Alignment): only its clock and its one attempt live here
   readonly align = new Alignment();
   // the crystal swallow that travels with the visitor (companion/)
-  readonly companion: Companion;
+  companion!: Companion;
   private companionIn!: CompanionInput;
   // the section indicators: when each stop's sign shows (signs.ts). They
   // read the journey and never move it
@@ -149,12 +164,40 @@ export class World {
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     setOutput(this.renderer);
-    this.quality = mobile ? 1 : 3;
+    this.mobile = mobile;
+    // a phone starts at the lightest level and steps up once its frames
+    // show it keeps up (measure): the first frames, the costliest, are
+    // drawn lightly; a phone that keeps up is at its full level within
+    // two seconds
+    this.quality = mobile ? 0 : 3;
+    this.maxQuality = mobile ? 1 : 3;
     this.lockQuality = o.debug && location.search.includes("q=");
     if (this.lockQuality) this.quality = Number(new URLSearchParams(location.search).get("q")) || 0;
     const pr = this.pixelRatio();
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight, false);
+    this.sm = new StateMachine((s) => o.store.set({ state: s }));
+    this.director = new CameraDirector(innerWidth / innerHeight);
+    this.director.reduced = this.reduced;
+    // Everything else is built in stages, each its own short task, with
+    // the shaders compiled in parallel off the main thread: the page's
+    // words and keys stay usable while the universe assembles
+    // (9 December 2026, mobile: one 7 s task and a 4.5 s first frame
+    // before; docs/universe/mobile/)
+    this.ready = this.build(mobile, pr);
+  }
+
+  // resolves once the world is running (rejects if it can't be built)
+  readonly ready: Promise<void>;
+  private mobile = false;
+  private compileFor: (root: Object3D) => Promise<unknown> = async () => {};
+
+  private async build(mobile: boolean, pr: number) {
+    const o = this.o;
+    const stage = async () => {
+      await nextTask();
+      if (!this.running) throw new Error("disposed");
+    };
 
     // reflections: a neutral studio for anything without its own, and a
     // version of it for each artifact, its rims and kicker in its colours
@@ -168,7 +211,11 @@ export class World {
     };
     this.scene.environment = bake();
     this.scene.environmentIntensity = 1.25;
-    const studios = this.tones.map((t) => bake({ rim: t.secondary, kick: t.dominant.clone().multiplyScalar(0.9) }));
+    const studios: import("three").Texture[] = [];
+    for (const t of this.tones) {
+      await stage();
+      studios.push(bake({ rim: t.secondary, kick: t.dominant.clone().multiplyScalar(0.9) }));
+    }
     pmrem.dispose();
     // space is black: #000000 on the screen wherever nothing is lit
     this.scene.background = new Color(0, 0, 0);
@@ -195,9 +242,7 @@ export class World {
     this.scene.add(key, rim, fill, key.target, rim.target);
     this.lights = { key, rim, fill };
 
-    this.director = new CameraDirector(innerWidth / innerHeight);
-    this.director.reduced = this.reduced;
-
+    await stage();
     this.stars = new Starfield(mobile ? 4000 : 9000, pr);
     this.stars.setMotion(this.reduced ? 0 : 1);
     this.scene.add(this.stars.points);
@@ -217,7 +262,81 @@ export class World {
       interests: (p) => new CuriositySystem(p, o.text.interests, o.text.interestPhotos),
       contact: (p) => new Convergence(p),
     };
+    // the frame is drawn into the post chain's target, not the canvas, and
+    // three's programs differ by where they draw (tone mapping and colour
+    // space are applied at the end, not per material): the shaders are
+    // compiled for that target, or the first frames compile them all
+    // again (a 3 s stall each on a slow phone, before)
+    this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
+    this.post.setSize(innerWidth, innerHeight, pr);
+    // Where the browser can't compile in parallel (no
+    // KHR_parallel_shader_compile), a program's link is waited for the
+    // first time it is used, all of them in the first frame: here each is
+    // waited for in a task of its own instead
+    const parallel = this.renderer.extensions.has("KHR_parallel_shader_compile");
+    const compile = async (root: Object3D) => {
+      // three gathers the lights of the scene and of the root, so a root
+      // already in the scene counts its own light twice and gets programs
+      // for one point light more than it is ever drawn with: it is taken
+      // out of the scene while the programs are made (synchronously) and
+      // put back in its place
+      const parent = root !== this.scene ? root.parent : null;
+      const at = parent ? parent.children.indexOf(root) : -1;
+      const mats = new Set<Material>();
+      root.traverse((x) => {
+        const m = (x as Object3D & { material?: Material | Material[] }).material;
+        for (const mat of Array.isArray(m) ? m : m ? [m] : []) mats.add(mat);
+      });
+      // three's transmission pass draws a double-sided glass's back faces
+      // with the material turned BackSide, a program of its own: compiled
+      // here too, or the first frame a glass is in view compiles it (it
+      // did, arriving at Interests)
+      const flip = [...mats].filter((m) => m.side === DoubleSide && ((m as MeshPhysicalMaterial).transmission ?? 0) > 0);
+      const programs = new Set<{ getUniforms(): unknown }>();
+      const note = () => {
+        for (const mat of mats) {
+          const prog = (this.renderer.properties.get(mat) as { currentProgram?: { getUniforms(): unknown } }).currentProgram;
+          if (prog) programs.add(prog);
+        }
+      };
+      // with parallel compiling, three's compileAsync waits for the driver;
+      // without it, its readiness poll is a call that waits for every
+      // compile queued (a 0.6 s task on a slow phone, before), so the
+      // programs are only queued here and their links waited for one per
+      // task below
+      const issue = () =>
+        parallel ? this.renderer.compileAsync(root, this.director.camera, this.scene) : (this.renderer.compile(root, this.director.camera, this.scene), null);
+      const done: (Promise<unknown> | null)[] = [];
+      if (parent) parent.children.splice(at, 1);
+      this.renderer.setRenderTarget(this.post.composer.readBuffer);
+      if (flip.length) {
+        for (const m of flip) {
+          m.side = BackSide;
+          m.needsUpdate = true;
+        }
+        done.push(issue());
+        note();
+        for (const m of flip) {
+          m.side = DoubleSide;
+          m.needsUpdate = true;
+        }
+      }
+      done.push(issue());
+      note();
+      this.renderer.setRenderTarget(null);
+      if (parent) parent.children.splice(at, 0, root);
+      await Promise.all(done);
+      if (parallel) return;
+      for (const prog of programs) {
+        await nextTask();
+        if (!this.running) return;
+        prog.getUniforms();
+      }
+    };
+    this.compileFor = compile;
+    const compiling: Promise<unknown>[] = [];
     for (const s of STOPS) {
+      await stage();
       const a = factory[s.id](s.position);
       // each artifact turns its front to the middle of the ring, where
       // the camera travels
@@ -227,6 +346,15 @@ export class World {
       this.scene.add(a.root);
       this.useStudio(a.root, studios[stopIndex(s.id)]);
     }
+    // compiled once every artifact is in, each with its core light: a
+    // program's key counts the scene's lights, so one compiled while the
+    // ring was still filling (2, 3, 4 point lights) was never used and
+    // all of them were compiled again (35 programs of 92, before)
+    for (const a of this.artifacts) {
+      await stage();
+      compiling.push(compile(a.root));
+    }
+    await stage();
 
     const toneOf = (id: string | null) => this.tones[Math.max(0, stopIndex(id as ArtifactId))].dominant;
     TRAILS.forEach((t, i) => {
@@ -237,6 +365,7 @@ export class World {
       this.scene.add(trail.points);
     });
 
+    await stage();
     // Projects opens into a collection of its own pieces
     const archive = this.artifacts.find((a) => a.id === PROJECTS.parent)!;
     this.collection = new Collection(
@@ -257,6 +386,7 @@ export class World {
     this.collection.setLayout(this.isTall());
     this.artifacts.forEach((a) => a instanceof CuriositySystem && a.fit(this.isTall()));
 
+    await stage();
     this.companion = new Companion(pr, innerHeight);
     this.companion.reduced = this.reduced;
     this.companion.enabled = o.companion;
@@ -284,6 +414,7 @@ export class World {
       intro: 1,
       card: null,
       sign: null,
+      avoid: [],
       idle: 0,
       tall: this.isTall(),
       tint: new Color(),
@@ -295,11 +426,7 @@ export class World {
       regionAmount: 0,
     };
 
-    this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
-    this.post.setSize(innerWidth, innerHeight, pr);
     this.applyQuality();
-
-    this.sm = new StateMachine((s) => o.store.set({ state: s }));
 
     this.input = new Interaction(o.canvas, {
       camera: this.director.camera,
@@ -348,7 +475,10 @@ export class World {
     this.cleanup.push(() => removeEventListener("pointermove", onPointer));
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
-      else this.loop();
+      else {
+        this.lastDrawn = 0;
+        this.loop();
+      }
     };
     document.addEventListener("visibilitychange", vis);
     this.cleanup.push(() => document.removeEventListener("visibilitychange", vis));
@@ -359,13 +489,18 @@ export class World {
     this.journey.reset(this.rawScroll());
     this.director.setJourney(this.director.stopsAt(this.journey.target), true);
 
-    // compile every material before the first frame, so nothing stalls
-    // the first time it comes into view
-    for (const s of this.collection.specimens) s.root.visible = true;
-    this.renderer.compile(this.scene, this.director.camera);
-    for (const s of this.collection.specimens) s.root.visible = false;
-    o.store.set({ mode: "running" });
+    // every material in view is compiled before the first frame, in
+    // parallel where the browser can (KHR_parallel_shader_compile), so
+    // nothing stalls the main thread or the first time it comes into view
+    await Promise.all(compiling);
+    // then the rest (stars, the cosmos, trails, the bird, the backdrop)
+    await compile(this.scene);
+    await stage();
+    // (the host marks the world running once this resolves)
     this.loop();
+    // the collection's pieces only come out at Projects: compiled after
+    // the world is running, quietly
+    void this.compilePieces();
 
     // pictures uploaded ahead, after things have settled, so arriving at
     // a stop never stalls. (Jolt is no longer fetched: the hero's shell
@@ -377,6 +512,16 @@ export class World {
         for (const a of this.artifacts) a.preload(this.renderer);
       });
     }
+  }
+
+  private async compilePieces() {
+    await nextTask();
+    if (!this.running) return;
+    const shown = this.collection.specimens.map((s) => s.root.visible);
+    for (const s of this.collection.specimens) s.root.visible = true;
+    const pieces = this.compileFor(this.scene);
+    this.collection.specimens.forEach((s, i) => (s.root.visible = shown[i]));
+    await pieces;
   }
 
   // Give everything under root this studio in its reflections
@@ -392,9 +537,13 @@ export class World {
     });
   }
 
+  // The drawing's pixel ratio: by quality, and never more pixels than a
+  // budget (about a million on a phone, a 1440p screen's worth elsewhere)
   private pixelRatio() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    return [1, 1.25, 1.5, dpr][this.quality] ?? 1;
+    const pr = [1, 1.25, 1.5, dpr][this.quality] ?? 1;
+    const budget = this.mobile ? 1.0e6 : 3.7e6;
+    return Math.max(0.75, Math.min(pr, Math.sqrt(budget / Math.max(1, innerWidth * innerHeight))));
   }
 
   private applyQuality() {
@@ -402,6 +551,8 @@ export class World {
     this.renderer.setPixelRatio(pr);
     this.renderer.transmissionResolutionScale = this.quality >= 2 ? 1 : 0.6;
     this.post.setSize(innerWidth, innerHeight, pr);
+    // the bloom comes in gently when a level brings it (frame)
+    if (this.quality > 0 && !this.post.bloom.enabled) this.bloomIn = 0;
     this.post.bloom.enabled = this.quality > 0;
     this.stars.setPixelRatio(pr);
     this.cosmos.setPixelRatio(pr, innerHeight, this.director.camera.fov);
@@ -762,6 +913,7 @@ export class World {
 
   private resize() {
     this.card = undefined;
+    this.rects = null;
     this.signBox = undefined;
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.director.camera.aspect = innerWidth / innerHeight;
@@ -805,11 +957,38 @@ export class World {
   private loop = () => {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.loop);
+    // The frame governor: a device that can't draw a frame in a frame's
+    // time draws fewer of them, so the main thread keeps room for the
+    // visitor's taps, scrolling and reading (at most half of it while
+    // they act, a third while the scene only drifts). A device that keeps
+    // up is never held back
+    // A frame's cost is its own work plus any time the page was held up
+    // between frames beyond what was planned: a GPU still busy with the
+    // last frame holds the next commit, outside this code
+    const now = performance.now();
+    const interval = this.minInterval(now);
+    if (now - this.lastDrawn < interval) return;
+    this.lastDrawn = now;
     this.timer.update();
-    const dt = Math.min(this.timer.getDelta(), 0.05);
+    const dt = Math.min(this.timer.getDelta(), 0.1);
     const t = this.timer.getElapsed();
     this.frame(dt, t);
   };
+  private lastDrawn = 0;
+  // how long the page stayed busy after the frame's own code: the commit
+  // that follows it (with a GPU that is behind, it waits there), measured
+  // by a message that can only arrive once that work is done
+  private stall = 0;
+  private probe = new MessageChannel();
+  private probeSent = 0;
+  private bloomIn = 1;
+  private cost = 0; // a frame's time on the main thread, smoothed (ms)
+  private minInterval(now: number) {
+    if (this.cost < 24) return 0;
+    const d = this.director;
+    const busy = now - this.lastActive < 2000 || d.tweening || d.flying || !d.caughtUp || !this.sm.inWorld;
+    return Math.min(1000, this.cost * (busy ? 2 : 3));
+  }
 
   // The opening's presence: 1 at Home (the first stop, or any turn of the
   // loop back to it), easing to 0 as the journey leaves; the camera's
@@ -835,6 +1014,7 @@ export class World {
       else host?.removeAttribute("data-intro");
     }
     this.director.update(dt);
+    this.fitLens(dt);
     this.alignTick();
     this.signTick();
     Artifact.eye.copy(this.director.camera.position);
@@ -869,8 +1049,24 @@ export class World {
 
     this.placeLabel();
     this.placeItemLabels();
+    if (this.bloomIn < 1) {
+      this.bloomIn = Math.min(1, this.bloomIn + dt / 0.8);
+      this.post.bloom.strength = BLOOM * smoothstep01(this.bloomIn);
+    }
     this.post.render(t);
-    this.measure(performance.now() - start, dt);
+    const cpu = performance.now() - start;
+    const spent = cpu + this.stall;
+    this.stall = 0;
+    if (!this.probeSent) {
+      this.probeSent = performance.now();
+      this.probe.port1.onmessage = () => {
+        this.stall = Math.min(2000, Math.max(0, performance.now() - this.probeSent - 4));
+        this.probeSent = 0;
+      };
+      this.probe.port2.postMessage(0);
+    }
+    this.cost = this.cost ? this.cost + (spent - this.cost) * (spent > this.cost ? 0.5 : 0.15) : spent;
+    this.measure(spent, dt);
   }
 
   // The gentle alignment: every condition is checked here, this frame,
@@ -902,6 +1098,147 @@ export class World {
     this.putPage(z.stop);
     d.settle(z.stop, Alignment.duration(z));
   }
+
+  // ------------------------------------------------------------- the lens
+
+  // The lens (lens.ts): only where the screen is narrow or short; a wide
+  // screen keeps its composition as designed
+  private lens = new Lens();
+  private focusW = 0; // 0..1: how far the lens has gone over to an open subject
+  private rects: { at: number; card: Rect | null; panel: Rect | null; bar: number; inspect: number } | null = null;
+  private spheres = new WeakMap<Object3D, Sphere>();
+  // the subject's box on the screen as drawn (NDC), for the bird to keep off
+  subjectBox: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  panelBox: { x0: number; y0: number; x1: number; y1: number } | null = null;
+
+  private compact() {
+    return this.isTall() || innerHeight < 560;
+  }
+
+  // Where the interface is (measured at most five times a second): the
+  // bar's foot, the opening card, an open panel, the inspect keys' top
+  private measureUi(now: number) {
+    if (this.rects && now - this.rects.at < 200) return this.rects;
+    const host = this.o.canvas.parentElement;
+    const rect = (el: Element | null | undefined) => {
+      const q = el?.getBoundingClientRect();
+      return q && q.width > 0 && q.height > 0 ? { x: q.left, y: q.top, w: q.width, h: q.height } : null;
+    };
+    const card = this.cardBox();
+    const bar = host?.querySelector(".uv-bar")?.getBoundingClientRect().bottom ?? 60;
+    const panelEl = host?.querySelector(".uv-panel-detail") ?? host?.querySelector(".uv-panel:not([hidden])");
+    const keys = host?.querySelector(".uv-inspect:not([hidden])")?.getBoundingClientRect();
+    return (this.rects = {
+      at: now,
+      card: card ? { x: ((card.x0 + 1) / 2) * innerWidth, y: ((1 - card.y1) / 2) * innerHeight, w: ((card.x1 - card.x0) / 2) * innerWidth, h: ((card.y1 - card.y0) / 2) * innerHeight } : null,
+      panel: rect(panelEl),
+      bar,
+      inspect: keys && keys.height > 0 ? keys.top : innerHeight,
+    });
+  }
+
+  // a subject's bounding sphere: an artifact's own radius (some are shaped
+  // on the GPU, so their geometry's bounds say little), a project piece's
+  // measured once with everything that hangs from it
+  private sphereOf(root: Object3D, a: { radius: number } | null) {
+    let s = this.spheres.get(root);
+    if (!s) {
+      if (a) s = { centre: new Vector3(), radius: a.radius };
+      else {
+        const ball = new Box3().setFromObject(root).getBoundingSphere(new Ball());
+        s = { centre: ball.center.clone().applyMatrix4(root.matrixWorld.clone().invert()), radius: ball.radius };
+      }
+      this.spheres.set(root, s);
+    }
+    return s;
+  }
+
+  private fitLens(dt: number) {
+    const cam = this.director.camera;
+    const W = innerWidth;
+    const H = innerHeight;
+    this.subjectBox = null;
+    this.panelBox = null;
+    if (!this.compact()) {
+      this.lens.k = 1;
+      this.lens.tx = this.lens.ty = 0;
+      this.focusW = 0;
+      this.lens.apply(cam, W, H);
+      return;
+    }
+    const ui = this.measureUi(performance.now());
+    const railW = 52;
+    // the open subject, if any: a project piece inspected, or an artifact
+    const c = this.collection;
+    const piece = c.current !== null && (c.phase === "focusing" || c.phase === "inspecting") ? c.specimens[c.current] : null;
+    const open = piece ?? (this.selected && this.selected !== c.gateway && this.sm.state !== "RETURNING_TO_WORLD" ? this.selected : null);
+    const k = this.reduced ? 60 : 2.6;
+    this.focusW += ((open && ui.panel ? 1 : 0) - this.focusW) * (1 - Math.exp(-k * dt));
+    let K = 1;
+    let TX = 0;
+    let TY = 0;
+    const blend = (sub: Artifact<string>, rect: Rect | null, w: number, zoom: number) => {
+      if (!rect || w <= 0.001 || rect.w < 60 || rect.h < 60) return;
+      const sp = this.sphereOf(sub.root, piece === sub ? null : sub);
+      const ball = { centre: _v.copy(sp.centre), radius: sp.radius };
+      if (piece === sub) sub.root.localToWorld(ball.centre);
+      else sub.worldCentre(ball.centre);
+      const at = projectSphere(cam, ball, W, H);
+      if (!at) return;
+      const f = fitLens({ x: at.x, y: at.y, r: at.r * zoom }, rect);
+      // with the visitor's own zoom kept: fitted as at zoom 1
+      K += (f.k - 1) * w;
+      TX += (rect.x + rect.w / 2 - f.k * at.x) * w;
+      TY += (rect.y + rect.h / 2 - f.k * at.y) * w;
+      const r = at.r * f.k;
+      const cx = rect.x + rect.w / 2;
+      const cy = rect.y + rect.h / 2;
+      this.subjectBox = { x0: ((cx - r) / W) * 2 - 1, x1: ((cx + r) / W) * 2 - 1, y0: 1 - ((cy + r) / H) * 2, y1: 1 - ((cy - r) / H) * 2 };
+    };
+    // the open subject: above the words (tall), or beside them
+    if (open && ui.panel) {
+      const p = ui.panel;
+      const beside = p.x > W * 0.35;
+      const rect: Rect = beside ? { x: 8, y: ui.bar + 4, w: p.x - 16, h: Math.min(H, ui.inspect) - ui.bar - 12 } : { x: 8, y: ui.bar + 4, w: W - 16, h: p.y - ui.bar - 10 };
+      blend(open, rect, this.focusW, this.director.zoom);
+      this.panelBox = { x0: (p.x / W) * 2 - 1, x1: ((p.x + p.w) / W) * 2 - 1, y0: 1 - ((p.y + p.h) / H) * 2, y1: 1 - (p.y / H) * 2 };
+    }
+    // Home: the Richard artifact in the sky the opening card leaves
+    const intro = Math.max(0, this.introShown) * (1 - this.focusW);
+    if (intro > 0.001 && ui.card) {
+      const cd = ui.card;
+      const below = cd.w > W * 0.55;
+      const rect: Rect = below
+        ? { x: 10, y: ui.bar + 6, w: W - railW - 14, h: cd.y - ui.bar - 14 }
+        : { x: cd.x + cd.w + 8, y: ui.bar + 6, w: W - (cd.x + cd.w) - railW - 12, h: H - ui.bar - 22 };
+      const home = this.artifacts[0];
+      const save = this.subjectBox;
+      blend(home, rect, intro, 1);
+      if (this.focusW > 0.5) this.subjectBox = save;
+    }
+    // where nothing is open, the lens follows the opening at once (it is
+    // the scroll's place); toward an open subject it eases (focusW)
+    this.lens.k = K;
+    this.lens.tx = TX;
+    this.lens.ty = TY;
+    this.lens.apply(cam, W, H);
+    // a project piece's own box on the screen, as drawn: tighter than its
+    // sphere, so the bird can use the sky above and below it
+    if (piece && this.focusW > 0.5) {
+      const bb = this.boxes.get(piece.root) ?? this.boxes.set(piece.root, new Box3().setFromObject(piece.root).applyMatrix4(piece.root.matrixWorld.clone().invert())).get(piece.root)!;
+      let x0 = 1, y0 = 1, x1 = -1, y1 = -1;
+      for (let i = 0; i < 8; i++) {
+        _v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z);
+        piece.root.localToWorld(_v).project(cam);
+        x0 = Math.min(x0, _v.x);
+        x1 = Math.max(x1, _v.x);
+        y0 = Math.min(y0, _v.y);
+        y1 = Math.max(y1, _v.y);
+      }
+      this.subjectBox = { x0, y0, x1, y1 };
+    }
+  }
+  private boxes = new WeakMap<Object3D, Box3>();
 
   // The section indicators: arrivals only (signs.ts). Independent of the
   // alignment above: neither reads the other
@@ -968,11 +1305,24 @@ export class World {
     }
     c.settled = Math.abs(d.speed) < 0.03 && Math.abs(d.progress - Math.round(d.progress)) < 0.02;
     const sel = this.selected;
+    const col = this.collection;
+    const piece = col.current !== null && (col.phase === "focusing" || col.phase === "inspecting") ? col.specimens[col.current] : null;
     if (sel && !this.sm.inWorld) {
       c.inspecting = c.inspecting ?? { centre: new Vector3(), radius: 1 };
-      sel.worldCentre(c.inspecting.centre);
-      c.inspecting.radius = sel.radius;
+      // a project piece inspected is the thing to keep clear of, with all
+      // that hangs from it (the Empyrean's lit bottle), not the archive
+      if (piece) {
+        const sp = this.sphereOf(piece.root, null);
+        piece.root.localToWorld(c.inspecting.centre.copy(sp.centre));
+        c.inspecting.radius = sp.radius;
+      } else {
+        sel.worldCentre(c.inspecting.centre);
+        c.inspecting.radius = sel.radius;
+      }
     } else c.inspecting = null;
+    c.avoid.length = 0;
+    if (this.subjectBox) c.avoid.push(this.subjectBox);
+    if (this.panelBox) c.avoid.push(this.panelBox);
     const i = d.nearestStop;
     const a = this.artifacts[i];
     c.stop.id = a.id;
@@ -1099,19 +1449,39 @@ export class World {
   // Adaptive quality: if frames run long for a few seconds, step down
   // the pixel ratio (and at the bottom, the bloom); never step back up
   // within a visit, so it can't oscillate
+  // Judged by time, not a count of frames: a slow device steps down in
+  // about a second and a half, not after 120 of its slow frames (at four
+  // frames a second, half a minute). A frame's cost is its own work on
+  // the main thread (the governor above spaces frames out, so the gaps
+  // between them say nothing about the device)
   lockQuality = false;
+  private maxQuality = 3;
+  private steppedDown = false;
+  private cpuTimes: number[] = [];
+  private windowStart = 0;
   private measure(cpu: number, dt: number) {
     if (this.lockQuality) return;
-    this.frameTimes.push(dt * 1000);
-    if (this.frameTimes.length < 120) return;
-    const sorted = [...this.frameTimes].sort((a, b) => a - b);
-    const median = sorted[60];
+    const now = performance.now();
+    if (!this.windowStart) this.windowStart = now;
+    // a frame's time: the gap since the last while frames aren't being
+    // spaced out (a GPU that can't keep up shows there), else its own work
+    this.frameTimes.push(Math.max(cpu, this.cost < 24 ? dt * 1000 : 0));
+    this.cpuTimes.push(cpu);
+    if (now - this.windowStart < 1500 || this.frameTimes.length < 4) return;
+    const mid = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1];
+    const median = mid(this.frameTimes);
+    const work = mid(this.cpuTimes);
     this.frameTimes.length = 0;
+    this.cpuTimes.length = 0;
+    this.windowStart = now;
     if (median > 22 && this.quality > 0) {
       this.quality--;
+      this.steppedDown = true;
+      this.applyQuality();
+    } else if (median < 20 && work < 12 && this.quality < this.maxQuality && !this.steppedDown) {
+      this.quality++;
       this.applyQuality();
     }
-    void cpu;
   }
 
   // Tests and screenshots: run the world forward by a fixed step without
@@ -1121,6 +1491,7 @@ export class World {
     for (let s = 0; s < seconds; s += step) {
       t += step;
       this.director.update(step);
+      this.fitLens(step);
       this.signTick();
       Artifact.eye.copy(this.director.camera.position);
       for (const a of this.artifacts) a.update(step, t);
@@ -1147,16 +1518,18 @@ export class World {
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.cleanup.forEach((c) => c());
-    this.input.dispose();
-    this.collection.dispose();
-    this.companion.dispose();
+    this.probe.port1.close();
+    // (a world disposed while it was still being built has only some parts)
+    this.input?.dispose();
+    this.collection?.dispose();
+    this.companion?.dispose();
     this.artifacts.forEach((a) => a.dispose());
     this.trails.forEach((t) => t.dispose());
-    this.stars.dispose();
-    this.cosmos.dispose();
-    this.events.dispose();
+    this.stars?.dispose();
+    this.cosmos?.dispose();
+    this.events?.dispose();
     this.backdrop.dispose();
-    this.post.dispose();
+    this.post?.dispose();
     this.renderer.dispose();
     this.timer.dispose();
     document.documentElement.style.overflow = "";

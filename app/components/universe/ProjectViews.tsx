@@ -240,14 +240,38 @@ export function Lightbox({ shots, at, onAt, onClose }: { shots: ProjectShot[]; a
   const close = useRef<HTMLButtonElement>(null);
   const [loadedAt, setLoadedAt] = useState(-1);
   const loaded = loadedAt === at;
+  const box = useRef<HTMLDivElement>(null);
+  // A modal: everything else on the page is inert while it is open (out
+  // of the tab order, out of reach of the pointer and of screen readers),
+  // Tab goes round inside it, and focus goes back to the key that opened it
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
+    const me = box.current;
+    const others = me?.parentElement ? [...me.parentElement.children].filter((el): el is HTMLElement => el !== me && el instanceof HTMLElement && !el.inert) : [];
+    others.forEach((el) => (el.inert = true));
     close.current?.focus();
-    return () => prev?.focus();
+    return () => {
+      others.forEach((el) => (el.inert = false));
+      prev?.focus({ preventScroll: true });
+    };
   }, []);
+  const trap = (e: React.KeyboardEvent) => {
+    if (e.key !== "Tab") return;
+    const keys = [...(box.current?.querySelectorAll<HTMLElement>("button, a[href]") ?? [])];
+    if (keys.length === 0) return;
+    const first = keys[0];
+    const last = keys[keys.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   const s = shots[at];
   return (
-    <div className="uv-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={box} className="uv-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot" onKeyDown={trap} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <button ref={close} type="button" className="uv-key uv-lb-close" onClick={onClose}>
         Close <kbd>Esc</kbd>
       </button>

@@ -121,6 +121,9 @@ body:has(.uv-doc)::after {
 .uv-link[aria-expanded="true"] { color: var(--uv-live); }
 @media (hover: hover) { .uv-link:hover { color: var(--uv-live); } }
 
+/* never taller than the screen below the bar: it scrolls inside, and its
+   scroll never moves the universe; a solid ground, so the words under it
+   don't compete (10 December 2026) */
 .uv-index {
   position: fixed;
   top: calc(max(18px, env(safe-area-inset-top)) + 48px);
@@ -128,10 +131,14 @@ body:has(.uv-doc)::after {
   z-index: 11;
   list-style: none;
   margin: 0;
-  padding: 6px 0;
-  border-top: 1px solid var(--uv-line);
+  padding: 6px 10px;
+  border: 1px solid var(--uv-line);
+  border-radius: 10px;
   min-width: 13rem;
-  background: rgb(2 2 3 / 0.72);
+  max-height: calc(100dvh - 78px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(4 4 6 / 0.94);
 }
 .uv-index button {
   width: 100%;
@@ -195,7 +202,7 @@ body:has(.uv-doc)::after {
 .uv-progress [aria-current="location"] .uv-tick-label,
 .uv-progress button:focus-visible .uv-tick-label { opacity: 1; transform: none; }
 @media (hover: hover) { .uv-progress button:hover .uv-tick-label { opacity: 1; transform: none; } }
-.uv[data-selected] .uv-progress { opacity: 0; pointer-events: none; }
+.uv[data-selected] .uv-progress { visibility: hidden; }
 /* a scrim behind the words, so they read over any part of the sky */
 .uv::after {
   content: "";
@@ -428,7 +435,9 @@ body:has(.uv-doc)::after {
   }
   .uv-inspect-hint { display: none; }
   .uv-progress { right: 6px; }
+  /* only the current stop named, once the opening has gone */
   .uv-tick-label { display: none; }
+  .uv[data-intro] [aria-current] > .uv-tick-label { display: block; padding: 5px 7px; background: rgb(4 4 6 / 0.8); font-size: 10.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -912,3 +921,25 @@ body:has(.uv-doc)::after {
 .uv-sign .uv-intro-line { font-size: 15px; text-wrap: balance; }
 .uv-sign .uv-intro-plate { margin-top: 16px; }
 .uv-sign[data-phase="out"] { opacity: 0; }
+
+/* Mobile (10 December 2026): "Scroll to begin" on its own line; a short
+   portrait screen's card smaller, leaving sky for the artifact; on a
+   phone on its side the card from under the bar down, sized by the
+   height, scrolling inside if it must (docs/universe/mobile/) */
+@media (max-aspect-ratio: 1/1), (max-width: 759px), (max-height: 500px) {
+  .uv-intro-begin { flex-basis: 100%; margin: 0; }
+  .uv-intro-go .uv-link { padding: 0 8px; }
+  .uv-intro-begin + .uv-link { margin-left: -8px; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+  .uv-intro .uv-intro-name { font-size: 44px; }
+  .uv-intro-line { font-size: 15px; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 500px) {
+  .uv-intro:not(.uv-sign) { top: 68px; bottom: 10px; overflow-y: auto; }
+  .uv-intro-plate { display: none; }
+  .uv-intro .uv-intro-name { font-size: 11vh; }
+  .uv-intro-line { font-size: 14px; }
+  .uv-intro-eyebrow, .uv-intro-go { margin-top: 0; }
+  .uv-progress { gap: 0; }
+}
