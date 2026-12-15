@@ -884,8 +884,13 @@ body:has(.uv-doc)::after {
 .uv-intro-go { --d: 0.5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; margin-top: 22px; pointer-events: auto; }
 .uv-intro-go .uv-link { color: var(--uv-muted); }
 .uv-intro-begin { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-right: 14px; padding: 0; border: 0; background: none; color: var(--uv-ink); font: 500 13px/1 var(--uv-mono); letter-spacing: 0.04em; cursor: pointer; }
-.uv-intro-rule { width: 34px; height: 1px; background: var(--uv-live); transition: width 280ms var(--uv-ease); }
-@media (hover: hover) { .uv-intro-begin:hover .uv-intro-rule { width: 52px; } }
+.uv-intro-rule { width: 34px; height: 1px; background: var(--uv-live); }
+/* the key's rule grows on hover by scale, in a slot that never changes
+   size: growing its width re-wrapped the row and lifted the bottom-
+   anchored card out from under the pointer, which let go of the hover and
+   dropped it back, over and over (15 December 2026) */
+.uv-intro-begin .uv-intro-rule { width: 52px; transform: scaleX(0.654); transform-origin: left; transition: transform 280ms var(--uv-ease); }
+@media (hover: hover) { .uv-intro-begin:hover .uv-intro-rule { transform: none; } }
 .uv[data-intro="off"] .uv-intro, .uv[data-selected] .uv-intro { visibility: hidden; }
 .uv:not([data-intro="off"]) .uv-hint { opacity: 0; }
 @keyframes uv-intro-in { from { filter: opacity(0); translate: 0 14px; } }
