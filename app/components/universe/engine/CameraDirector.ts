@@ -194,17 +194,18 @@ export class CameraDirector {
   // A composed view of one artifact: from the side the camera is already
   // on, level-ish, far enough to frame it, and shifted so it sits left of
   // the words (wide screens) or above them (tall ones)
-  focusOn(centre: Vector3, radius: number, layout: "side" | "below", done: () => void) {
+  // (tall: the artifact's own framing on an upright screen, Artifact.framing)
+  focusOn(centre: Vector3, radius: number, layout: "side" | "below", done: () => void, tall = { closer: 1, lift: 1 }) {
     this.focusCentre.copy(centre);
     this.focusDir.copy(this.camera.position).sub(centre);
     this.focusDir.y *= 0.35;
     this.focusDir.normalize();
     const fov = MathUtils.degToRad(this.camera.fov);
     const fit = layout === "side" ? fov / 2 : Math.min(fov / 2, Math.atan(Math.tan(fov / 2) * this.camera.aspect));
-    this.focusDist = (radius / Math.sin(fit)) * (layout === "side" ? 1.12 : 1.5);
+    this.focusDist = (radius / Math.sin(fit)) * (layout === "side" ? 1.12 : 1.5 * tall.closer);
     const right = _a.copy(this.focusDir).negate().cross(_up).normalize();
     if (layout === "side") this.focusShift.copy(right).multiplyScalar(radius * 0.62);
-    else this.focusShift.set(0, -radius * 1.05, 0);
+    else this.focusShift.set(0, -radius * 1.05 * tall.lift, 0);
     this.zoom = this.zoomTarget = 1;
     this.composeFocus(this.focusEye, this.focusLook);
     this.fly(this.focusEye, this.focusLook, () => {

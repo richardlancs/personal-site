@@ -34,7 +34,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Artifact } from "../engine/artifacts/Artifact";
 import { Manifold, MANIFOLD_VARIANTS } from "../engine/artifacts/Manifold";
-import { Folio } from "../engine/artifacts/Folio";
+import { EmergentCrystal } from "../engine/artifacts/EmergentCrystal";
 import { Archive } from "../engine/artifacts/Archive";
 import { Lattice } from "../engine/artifacts/Lattice";
 import { CuriositySystem } from "../engine/artifacts/Curiosity";
@@ -133,7 +133,7 @@ export class Lab {
     const p = new Vector3();
     const make: Record<ArtifactId, () => Artifact> = {
       identity: () => new Manifold(p, { ...(MANIFOLD_VARIANTS[this.variant] ?? {}), ...this.params }),
-      about: () => new Folio(p, this.text.about),
+      about: () => new EmergentCrystal(p),
       projects: () => new Archive(p, this.text.projects.map((title) => ({ title, cover: null }))),
       background: () => new Lattice(p),
       interests: () => new CuriositySystem(p, ["basketball", "badminton", "chess", "poker", "fragrance"], [[], [], [], [], []]),

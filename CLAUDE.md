@@ -462,7 +462,7 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   `engine/StateMachine.ts`.
 - Six stops in the site's order (Phase 3, 7 December 2026, my words:
   "make the travel more smoothly, and add my other sections"): Identity
-  (Monolith), About (Folio: three glass aces, spades, hearts and diamonds, silver rims, the A and pips violet on red suits and silver on black, lit on hover), Projects (Archive: a card
+  (Monolith), About (the Emergent Crystal since 15 December 2026, below), Projects (Archive: a card
   per project carrying its cover, Skills in its words), Background
   (Assembly), Interests (Mobile: five hanging objects, photos in its
   words), Contact (Beacon). Positions and trails: `engine/places.ts`.
@@ -616,6 +616,16 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   explicit journey, never between stops, never moving the camera), drawn
   as the opening card itself (`.uv-intro.uv-sign`). Details and
   measurements: `docs/universe/origami/`.
+- The Emergent Crystal (15 December 2026, the brief "The Emergent
+  Crystal"; on a branch until my yes): About is no longer the folio but a
+  quasicrystal sculpture (`artifacts/EmergentCrystal.ts`): a rhombic
+  triacontahedron core with a window onto its φ²-deflated inner lattice,
+  three unequal branches of golden rhombohedra grown by the Fibonacci word
+  (Who I am, Building and learning, What's next), seams on the growth
+  fronts, a few satellites. Picking a part turns the sculpture to present
+  its branch, lights its seams and parts its cells from the glowing spine.
+  Portrait phones frame it closer (`Artifact.framing`). Details and
+  measurements: `docs/universe/crystal/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

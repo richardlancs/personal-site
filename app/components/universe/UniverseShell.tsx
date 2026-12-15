@@ -46,7 +46,7 @@ const readGamut = () => CSS.supports("color", "color(display-p3 1 0 0)") && matc
 // the old address #identity still leads there (ALIASES)
 const ARTIFACTS: { id: ArtifactId; title: string; kind: string; figure: string }[] = [
   { id: "identity", title: "Richard", kind: "Manifold", figure: "Manifold, circles of the Hopf fibration, each linked with every other" },
-  { id: "about", title: "About", kind: "Folio", figure: "Folio, three aces of blue glass" },
+  { id: "about", title: "About", kind: "Emergent Crystal", figure: "Emergent Crystal, three branches grown from one quasicrystal core" },
   { id: "projects", title: "Projects", kind: "Forge", figure: "Forge, a card index of smoked glass, one card per project" },
   { id: "background", title: "Background", kind: "Lattice", figure: "Lattice, two Goldberg shells, a degree and what grows from it" },
   { id: "interests", title: "Interests", kind: "Curiosity System", figure: "Curiosity System, five interests on Kepler orbits" },
@@ -674,7 +674,7 @@ function AboutWords({ c, part, pick }: { c: UniverseContent; part: number | null
     <div className="uv-words">
       <Eyebrow id="about" />
       <h2 className="uv-title">{part !== null ? c.about[part].heading : "About"}</h2>
-      <Parts label="Slides" items={c.about.map((a) => ({ key: a.heading, name: a.heading }))} part={part} pick={pick} />
+      <Parts label="Branches" items={c.about.map((a) => ({ key: a.heading, name: a.heading }))} part={part} pick={pick} />
       <Placeholder />
     </div>
   );

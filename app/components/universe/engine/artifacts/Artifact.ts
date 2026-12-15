@@ -213,6 +213,14 @@ export abstract class Artifact<Id extends string = ArtifactId> {
     void object;
   }
 
+  // On a screen held upright (the words below it): how close the camera
+  // comes and how far the artifact sits above the words, as fractions of
+  // the general framing (CameraDirector.focusOn)
+  framing(aspect: number) {
+    void aspect;
+    return { closer: 1, lift: 1 };
+  }
+
   // The angle (about its own up axis, in the drift's frame) that faces
   // the camera
   protected facing() {

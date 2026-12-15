@@ -24,7 +24,7 @@ import { Artifact } from "./artifacts/Artifact";
 import { Manifold } from "./artifacts/Manifold";
 import { Lattice } from "./artifacts/Lattice";
 import { Convergence } from "./artifacts/Convergence";
-import { Folio } from "./artifacts/Folio";
+import { EmergentCrystal } from "./artifacts/EmergentCrystal";
 import { Archive, type ArchiveCard } from "./artifacts/Archive";
 import { CuriositySystem, type InterestKind } from "./artifacts/Curiosity";
 import { CameraDirector } from "./CameraDirector";
@@ -211,7 +211,7 @@ export class World {
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
       identity: (p) => new Manifold(p),
-      about: (p) => new Folio(p, o.text.about),
+      about: (p) => new EmergentCrystal(p),
       projects: (p) => new Archive(p, o.text.projects),
       background: (p) => new Lattice(p),
       interests: (p) => new CuriositySystem(p, o.text.interests, o.text.interestPhotos),
@@ -541,11 +541,17 @@ export class World {
     }
     a.worldCentre(_v);
     const wide = innerWidth / innerHeight > 1.05 && innerWidth >= 760;
-    this.director.focusOn(_v, a.radius, wide ? "side" : "below", () => {
-      if (this.selected !== a) return;
-      this.sm.send({ type: "FOCUSED" });
-      a.setReveal(true);
-    });
+    this.director.focusOn(
+      _v,
+      a.radius,
+      wide ? "side" : "below",
+      () => {
+        if (this.selected !== a) return;
+        this.sm.send({ type: "FOCUSED" });
+        a.setReveal(true);
+      },
+      a.framing(innerWidth / innerHeight),
+    );
   }
 
   back() {
