@@ -1,0 +1,157 @@
+/* Celestial Awakening: the loading screen (Awakening.tsx). Black, the
+   picture on its canvas, three lines of type: the name where the bar's name
+   will be (so it simply stays as the page appears), the stage under the
+   path's start, and (drawn in the picture) the percentage under its end.
+   Shown only while the script runs it (html[data-awakening]) and while it
+   dissolves (.is-revealing); without scripts it is never there. */
+
+.uv-awaken {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  /* as tall as the universe's canvas (100lvh), so the bird's size and
+     place match the companion's when it hands over */
+  height: 100vh;
+  height: 100lvh;
+  z-index: 40;
+  overflow: hidden;
+  contain: strict;
+  font-family: Ronzino, "Helvetica Neue", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --aw-sl: env(safe-area-inset-left, 0px);
+  --aw-sr: env(safe-area-inset-right, 0px);
+  --aw-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --aw-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+html[data-awakening] .uv-awaken,
+.uv-awaken.is-revealing {
+  display: block;
+}
+.uv-awaken.is-gone {
+  display: none;
+}
+/* while it loads, the opening card waits to make its entrance until the
+   universe shows */
+html[data-awakening] .uv-intro > * {
+  animation-play-state: paused;
+}
+
+.uv-awaken-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: opacity 900ms var(--aw-ease);
+}
+.uv-awaken-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* the name: exactly the bar's (.uv-bar, .uv-name in universe.css) */
+.uv-awaken-mark {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  left: max(24px, env(safe-area-inset-left));
+  margin: 0;
+  line-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #f5f5f7;
+}
+
+/* the stage at work, under the path's start */
+.uv-awaken-status {
+  position: absolute;
+  left: var(--aw-x0, 20vw);
+  top: calc(var(--aw-y, 58vh) + 22px);
+  margin: 0;
+  font: 500 12px/1 var(--aw-mono);
+  letter-spacing: 0.04em;
+  color: rgb(201 226 235 / 0.72);
+  white-space: nowrap;
+  transition: opacity 400ms var(--aw-ease);
+}
+
+.uv-awaken-bar,
+.uv-awaken-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+}
+
+/* a failure or a long stall: plain words and two ways on */
+.uv-awaken-help {
+  position: absolute;
+  left: var(--aw-x0, 20vw);
+  right: calc(100% - var(--aw-x1, 80vw));
+  top: calc(var(--aw-y, 58vh) + 52px);
+  font: 400 13px/1.55 var(--aw-mono);
+}
+.uv-awaken-help[hidden] {
+  display: none;
+}
+.uv-awaken-help p {
+  margin: 0 0 6px;
+  max-width: 34rem;
+  color: rgb(201 226 235 / 0.86);
+}
+.uv-awaken-help button {
+  min-height: 44px;
+  min-width: 44px;
+  margin-right: 14px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgb(112 231 255 / 0.5);
+  background: none;
+  color: #f0faff;
+  font: 500 12px/1 var(--aw-mono);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .uv-awaken-help button:hover {
+    color: #70e7ff;
+  }
+}
+.uv-awaken-help button:focus-visible {
+  outline: 2px solid #70e7ff;
+  outline-offset: 3px;
+}
+
+/* the reveal: the black lifts, the words go, nothing takes the pointer */
+.uv-awaken.is-revealing {
+  pointer-events: none;
+}
+.uv-awaken.is-revealing .uv-awaken-veil {
+  opacity: 0;
+}
+.uv-awaken.is-revealing .uv-awaken-status,
+.uv-awaken.is-revealing .uv-awaken-help {
+  opacity: 0;
+}
+/* the name stays until the bar's own name is there beneath it */
+.uv-awaken.is-revealing .uv-awaken-mark {
+  opacity: 0;
+  transition: opacity 200ms var(--aw-ease) 700ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uv-awaken-veil {
+    transition-duration: 350ms;
+  }
+}
+@media (forced-colors: active) {
+  .uv-awaken-veil {
+    background: Canvas;
+  }
+}

@@ -261,6 +261,16 @@ export class CrystalBird {
     this.rig.update(camQuat, dt, reduced);
   }
 
+  // Take the loading screen's bird's place mid-stroke: its wingbeat's
+  // phase and its pose (awakening/scene.ts flies the same rig); the
+  // companion's own pose is eased into from here
+  adopt(phase: number, pose: Partial<FlightPose>) {
+    this.phase = phase;
+    Object.assign(this.now, pose);
+    if (pose.freq !== undefined) this.now.freq = pose.freq * STROKE;
+    this.body.rotation.set(0, 0, 0);
+  }
+
   // Ease the bird toward the asked pose and turn every fold
   update(dt: number, t: number, want: FlightPose, reduced: boolean) {
     const n = this.now;

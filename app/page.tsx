@@ -6,13 +6,22 @@
 // rendered here as a plain document: what search engines read, what a
 // browser without WebGL shows, and what the page is without scripts.
 
+import type { Viewport } from "next";
 import { sectionMetadata } from "./sections/metadata";
 import { experience, profile, about, projects, skillGroups, interests } from "./data/portfolio";
 import { interestPhotos } from "./lib/interestPhotos";
 import UniverseShell, { type UniverseContent } from "./components/universe/UniverseShell";
+import Awakening from "./components/universe/awakening/Awakening";
 import "./universe.css";
 
 export const metadata = sectionMetadata("home");
+
+// The universe is black: the browser's own bars too, on phones
+export const viewport: Viewport = {
+  themeColor: "#000000",
+  colorScheme: "dark",
+  viewportFit: "cover",
+};
 
 // The pictures the 3D view draws as textures go through Next's image
 // optimizer: AVIF or WebP at the size they are drawn, cached for a month,
@@ -91,6 +100,8 @@ export default function Home() {
     <>
       {/* without scripts, the plain document is the page */}
       <noscript dangerouslySetInnerHTML={{ __html: "<style>.uv{display:none}</style>" }} />
+      {/* the first scene: the universe waking while it loads (awakening/) */}
+      <Awakening name={content.name} />
       <UniverseShell content={content} />
       {/* The plain document: shown without WebGL or scripts, read by search */}
       <main className="uv-doc" id="uv-doc">
