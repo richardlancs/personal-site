@@ -404,6 +404,9 @@ The Manifold, the Convergence and direct scroll (9 December 2026):
 `homeInitialJs` 194,518, `universeJs` 230,566, `universeCss` 5,577.
 The origami bird and the section indicators (9 December 2026):
 `homeInitialJs` 195,045, `universeJs` 248,618, `universeCss` 5,587.
+Celestial Awakening (20 December 2026, `universeCss` raised to 6,100 at
+my word): `homeInitialJs` 195,365, `universeJs` 251,289, `universeCss`
+6,052.
 
 ### Standing rules
 
