@@ -444,9 +444,48 @@ export class Companion {
   private camVel = new Vector3();
   private camPrev = new Vector3();
 
+  // Waiting for the loading screen's bird to arrive and hand over
+  // (awakening/): not drawn, not flying
+  held = false;
+
+  // Where it lives now: the place it steers to while hovering (the target
+  // the loading screen's bird flies to)
+  homeAt(inp: CompanionInput, t: number, out: Vector3) {
+    this.region(inp, t, _v);
+    this.fromScreen(inp.camera, _v.x, _v.y, _v.z, out);
+    return this.keepClear(inp, out);
+  }
+
+  // Take over from the loading screen's bird: here, turned so, mid-stroke,
+  // already arrived (no burst, no growth), hovering in its place
+  adopt(pos: Vector3, quat: Quaternion, phase: number, pose: Partial<FlightPose>, cam: PerspectiveCamera) {
+    this.held = false;
+    this.started = true;
+    this.camPrev.copy(cam.position);
+    this.pos.copy(pos);
+    this.vel.set(0, 0, 0);
+    this.born = 1;
+    this.fade = 1;
+    this.setState("hovering");
+    this.target.copy(pos);
+    this.targetPrev.copy(pos);
+    this.targetVel.set(0, 0, 0);
+    this.bankNow = pose.bank ?? 0;
+    const bird = this.bird;
+    bird.root.position.copy(pos);
+    bird.root.quaternion.copy(quat);
+    bird.root.scale.setScalar(this.scale);
+    bird.root.visible = this.enabled;
+    bird.adopt(phase, pose);
+  }
+
   update(dt: number, t: number, inp: CompanionInput) {
     const cam = inp.camera;
     const bird = this.bird;
+    if (this.held) {
+      bird.root.visible = false;
+      return;
+    }
     if (!this.started) {
       this.started = true;
       this.camPrev.copy(cam.position);

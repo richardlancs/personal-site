@@ -15,6 +15,7 @@ import type { ArtifactId } from "./engine/places";
 import { PROJECTS } from "./engine/collections";
 import { accentCss } from "./engine/palette";
 import { Lightbox, ProjectDetail, ProjectsOverview, type ProjectContent } from "./ProjectViews";
+import { awakening } from "./awakening/channel";
 
 // as in engine/places.ts (not imported: that module brings three.js)
 const LOOPS = 3;
@@ -94,6 +95,14 @@ function supportsWebGL2() {
   }
 }
 
+// Has the loading screen lifted (or is there none)? It says so with an
+// event (boot.ts: uv:awake)
+const subscribeAwake = (cb: () => void) => {
+  addEventListener("uv:awake", cb);
+  return () => removeEventListener("uv:awake", cb);
+};
+const readAwake = () => awakening()?.awake ?? true;
+
 // The companion (the origami bird) may be switched off; the choice is
 // remembered on this device
 const COMPANION_KEY = "uv-companion";
@@ -152,19 +161,43 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   const lightbox = lightboxOf.item === snap.item ? lightboxOf.at : null;
   const setLightbox = useCallback((at: number | null) => setLightboxOf({ item: store.get().item, at }), [store]);
 
+  // The loading screen (awakening/): it covers the page until the universe
+  // is ready; the page underneath stays out of reach (inert) until then
+  const awake = useSyncExternalStore(subscribeAwake, readAwake, () => false);
   useEffect(() => {
+    if (awake) world.current?.start();
+  }, [awake]);
+
+  useEffect(() => {
+    const aw = awakening();
+    aw?.report("interface", 1);
     if (!supportsWebGL2()) {
       store.set({ mode: "fallback" });
+      aw?.fail("unsupported");
       return;
     }
     let disposed = false;
+    // ends the world's build between steps if the page goes away first
+    const stop = { aborted: false };
+    let built: World | null = null;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const debug = process.env.NODE_ENV !== "production" || location.search.includes("debug");
+    // the visitor chose the simple version while it loaded
+    const simple = () => {
+      disposed = true;
+      stop.aborted = true;
+      store.set({ mode: "fallback" });
+      built?.dispose();
+      built = null;
+      world.current = null;
+    };
+    addEventListener("uv:simple", simple);
     import("./engine/World")
       .then(({ World }) => {
+        aw?.report("engine", 1);
         if (disposed || !canvas.current || !label.current || !runway.current || !constellation.current) return;
-        try {
-          const w = new World({
+        const create = World.create(
+          {
             canvas: canvas.current,
             store,
             label: label.current,
@@ -182,19 +215,48 @@ export default function UniverseShell({ content }: { content: UniverseContent })
             reduced: reduced.matches,
             companion: readCompanion(),
             debug,
-          });
-          world.current = w;
-          if (debug) (window as unknown as { __uv: World }).__uv = w;
-          if (debug && location.search.includes("gui")) import("./engine/DevPanel").then((m) => m.devPanel(w));
-        } catch {
-          store.set({ mode: "fallback" });
-        }
+            awaitBird: !!aw,
+          },
+          (stage, f) => aw?.report(stage, f),
+          stop,
+        );
+        return create.then(
+          (w) => {
+            if (disposed) return w.dispose();
+            built = w;
+            world.current = w;
+            // the loading screen already lifted (it gave up waiting)
+            if (aw?.awake) w.start();
+            if (debug) (window as unknown as { __uv: World }).__uv = w;
+            if (debug && location.search.includes("gui")) import("./engine/DevPanel").then((m) => m.devPanel(w));
+            // the loading screen's bird flies to where the companion lives
+            // and hands over (none when the companion is off, or in still view)
+            const bird = readCompanion() && !reduced.matches;
+            aw?.ready({
+              ...(bird ? w.birdHome() : { home: null, cam: null }),
+              adopt: (st: Parameters<World["adoptBird"]>[0]) => w.adoptBird(st),
+              release: () => w.releaseBird(),
+            });
+          },
+          (e) => {
+            if (disposed) return;
+            store.set({ mode: "fallback" });
+            // no WebGL context at all is "unsupported"; anything else, a try again
+            aw?.fail(String(e?.message ?? e).includes("WebGL") ? "unsupported" : "load");
+          },
+        );
       })
-      .catch(() => store.set({ mode: "fallback" }));
+      .catch(() => {
+        if (disposed) return;
+        store.set({ mode: "fallback" });
+        aw?.fail("load");
+      });
     const onMotion = () => world.current?.setReduced(reduced.matches);
     reduced.addEventListener("change", onMotion);
     return () => {
       disposed = true;
+      stop.aborted = true;
+      removeEventListener("uv:simple", simple);
       reduced.removeEventListener("change", onMotion);
       world.current?.dispose();
       world.current = null;
@@ -354,7 +416,7 @@ export default function UniverseShell({ content }: { content: UniverseContent })
   if (snap.mode === "fallback") return <div className="uv-fallback-note">This browser can&apos;t show the 3D view, so here is the plain version.</div>;
 
   return (
-    <div className="uv" style={{ "--uv-live": accent } as React.CSSProperties} data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined} data-collection={inProjects ? snap.collection : undefined} data-item-open={itemOpen || undefined}>
+    <div className="uv" inert={!awake} style={{ "--uv-live": accent } as React.CSSProperties} data-mode={snap.mode} data-state={snap.state} data-selected={snap.selected ?? undefined} data-revealed={snap.revealed || undefined} data-collection={inProjects ? snap.collection : undefined} data-item-open={itemOpen || undefined}>
       <canvas ref={canvas} className="uv-canvas" aria-hidden="true" />
       {/* the journey's scroll: a stop every STEP screens, for LOOPS turns
           of the loop (the world keeps to the middle turn) */}

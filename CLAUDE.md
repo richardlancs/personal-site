@@ -626,6 +626,18 @@ licences and architecture: `DESIGN_RESEARCH.md`; assets:
   its branch, lights its seams and parts its cells from the glowing spine.
   Portrait phones frame it closer (`Artifact.framing`). Details and
   measurements: `docs/universe/crystal/`.
+- Celestial Awakening (20 December 2026, the brief "CELESTIAL AWAKENING:
+  FUTURISTIC LOADING EXPERIENCE"; on a branch until my yes): a loading
+  screen in the HTML (`awakening/Awakening.tsx`, its script `/awaken.js`,
+  static and immutable) whose progress is measured, never timed
+  (`awakening/stages.ts`: the page's scripts, the engine chunk by the byte,
+  then `World.create`'s steps, shader compiles and a GPU fence on the first
+  frame). The companion drawn from its own plates (`birdMesh.ts`, generated
+  from `origami.ts`: rerun `scripts/awakening/make-bird-mesh.mjs` after
+  changing the bird) in a worker canvas, gliding along a stellar path, then
+  flying to the companion's place and handing over to the 3D bird
+  (`World.birdHome`, `adoptBird`). Details and measurements:
+  `docs/universe/awakening/`.
 - Reduced motion: no drift or burst, cuts. Test hooks: `?gui` (dev panel),
   `?q=N` (lock quality), `window.__uv` in dev or with `?debug`.
 

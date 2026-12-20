@@ -15,7 +15,9 @@ import {
   Object3D,
   PerspectiveCamera,
   PMREMGenerator,
+  Quaternion,
   Scene,
+  type Texture,
   Timer,
   Vector3,
   WebGLRenderer,
@@ -31,6 +33,7 @@ import { CameraDirector } from "./CameraDirector";
 import { ALIGN, Alignment, ScrollJourney } from "./Journey";
 import { SectionSigns } from "./signs";
 import { Companion, type CompanionInput, type Obstacle } from "./companion/Companion";
+import type { FlightPose } from "./companion/OrigamiBird";
 import { Interaction } from "./Interaction";
 import { LOOPS, RING_CENTRE, STOPS, TRAILS, type ArtifactId, stopIndex } from "./places";
 import { PostFX } from "./PostFX";
@@ -47,6 +50,7 @@ import { Backdrop } from "./Backdrop";
 import { Collection } from "./Collection";
 import { PROJECTS } from "./collections";
 import type { SpecimenMedia } from "./specimens/Specimen";
+import type { Progress, StageId } from "../awakening/stages";
 
 export type WorldText = {
   name: string;
@@ -71,7 +75,22 @@ export type WorldOptions = {
   text: WorldText;
   reduced: boolean;
   debug: boolean;
+  // the loading screen's bird will hand over to the companion (awakening/)
+  awaitBird?: boolean;
 };
+
+// Give the main thread back for a moment (input, paint, the loading
+// screen), without waiting for a frame: a hidden tab keeps building
+const yieldToPage = () =>
+  new Promise<void>((r) => {
+    const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (s?.yield) s.yield().then(r, r);
+    else {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => r();
+      c.port2.postMessage(0);
+    }
+  });
 
 const _v = new Vector3();
 const _r = new Vector3();
@@ -84,20 +103,20 @@ const smoothstep01 = (x: number) => x * x * (3 - 2 * x);
 
 
 export class World {
-  readonly renderer: WebGLRenderer;
+  renderer!: WebGLRenderer;
   readonly scene = new Scene();
-  readonly director: CameraDirector;
+  director!: CameraDirector;
   readonly artifacts: Artifact[] = [];
   readonly trails: StarTrail[] = [];
-  readonly post: PostFX;
-  readonly sm: StateMachine;
-  private stars: Starfield;
+  post!: PostFX;
+  sm!: StateMachine;
+  private stars!: Starfield;
   // the Living Cosmos: the regions between the artifacts (cosmos/)
-  readonly cosmos: Cosmos;
-  readonly events: Events;
-  private backdrop: Backdrop;
+  cosmos!: Cosmos;
+  events!: Events;
+  private backdrop!: Backdrop;
   // each stop's colours in the working space, in the stops' order
-  private tones: { dominant: Color; secondary: Color }[];
+  private tones!: { dominant: Color; secondary: Color }[];
   // every material with an artifact's own studio in its reflections:
   // their studios turn with the camera (envMapRotation), as the one
   // scene environment did
@@ -106,24 +125,24 @@ export class World {
   // stars and the backdrop recede
   private hush = 0;
   private timer = new Timer();
-  private input: Interaction;
+  private input!: Interaction;
   private hovered: Artifact | null = null;
   private selected: Artifact | null = null;
   private raf = 0;
-  private quality: number;
+  private quality = 0;
   private frameTimes: number[] = [];
   private lastCam = new Vector3();
-  private lights: { key: DirectionalLight; rim: DirectionalLight; fill: HemisphereLight };
+  private lights!: { key: DirectionalLight; rim: DirectionalLight; fill: HemisphereLight };
   private cleanup: (() => void)[] = [];
   private savedScroll = 0;
-  readonly collection: Collection;
+  collection!: Collection;
   // the scroll's intent, kept apart from the camera's smoothing
   readonly journey = new ScrollJourney();
   // the gentle alignment onto a stop after five idle seconds near it
   // (Journey.ts: Alignment): only its clock and its one attempt live here
   readonly align = new Alignment();
   // the crystal swallow that travels with the visitor (companion/)
-  readonly companion: Companion;
+  companion!: Companion;
   private companionIn!: CompanionInput;
   // the section indicators: when each stop's sign shows (signs.ts). They
   // read the journey and never move it
@@ -133,8 +152,38 @@ export class World {
   reduced: boolean;
   running = true;
 
-  constructor(private o: WorldOptions) {
+  // Build the universe a step at a time, giving the page back between
+  // steps and reporting each to the loading screen (awakening/stages.ts),
+  // then start it. `stop.aborted` (the page went away) ends the build
+  // between steps: what was made is disposed, and it rejects
+  static async create(o: WorldOptions, progress: Progress = () => {}, stop: { aborted: boolean } = { aborted: false }) {
+    const w = new World(o);
+    w.stop = stop;
+    try {
+      await w.build(progress);
+    } catch (e) {
+      w.dispose();
+      throw e;
+    }
+    return w;
+  }
+  private stop = { aborted: false };
+
+  private constructor(private o: WorldOptions) {
     this.reduced = o.reduced;
+  }
+
+  private building = true;
+  private async build(progress: Progress) {
+    // the mark is also how the page finds this chunk to preload it
+    // (awakening/engineChunk.ts: ENGINE_MARK)
+    performance.mark("uv:world-build");
+    const o = this.o;
+    const step = async (stage: StageId, f: number) => {
+      progress(stage, f);
+      await yieldToPage();
+      if (!this.running || this.stop.aborted) throw new Error("disposed");
+    };
     // the colour pipeline first: every colour made from here on is read
     // into its working space (colour.ts)
     setGamut(detectWide());
@@ -155,6 +204,7 @@ export class World {
     const pr = this.pixelRatio();
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight, false);
+    await step("light", 0.1);
 
     // reflections: a neutral studio for anything without its own, and a
     // version of it for each artifact, its rims and kicker in its colours
@@ -168,7 +218,12 @@ export class World {
     };
     this.scene.environment = bake();
     this.scene.environmentIntensity = 1.25;
-    const studios = this.tones.map((t) => bake({ rim: t.secondary, kick: t.dominant.clone().multiplyScalar(0.9) }));
+    await step("light", 0.25);
+    const studios: Texture[] = [];
+    for (const t of this.tones) {
+      studios.push(bake({ rim: t.secondary, kick: t.dominant.clone().multiplyScalar(0.9) }));
+      await step("light", 0.25 + (0.75 * studios.length) / this.tones.length);
+    }
     pmrem.dispose();
     // space is black: #000000 on the screen wherever nothing is lit
     this.scene.background = new Color(0, 0, 0);
@@ -201,12 +256,14 @@ export class World {
     this.stars = new Starfield(mobile ? 4000 : 9000, pr);
     this.stars.setMotion(this.reduced ? 0 : 1);
     this.scene.add(this.stars.points);
+    await step("constellations", 0.3);
     this.cosmos = new Cosmos((x, e, l) => this.director.journeyView(x, e, l), mobile ? 0.45 : 1);
     this.cosmos.motion = this.reduced ? 0 : 1;
     this.scene.add(...this.cosmos.objects);
     this.events = new Events(this.cosmos);
     this.events.setMotion(this.reduced ? 0 : 1);
     this.scene.add(...this.events.objects);
+    await step("constellations", 0.7);
 
     // the artifacts
     const factory: Record<ArtifactId, (p: Vector3) => Artifact> = {
@@ -217,6 +274,18 @@ export class World {
       interests: (p) => new CuriositySystem(p, o.text.interests, o.text.interestPhotos),
       contact: (p) => new Convergence(p),
     };
+    const trails = async () => {
+      TRAILS.forEach((t, i) => {
+        const trail = new StarTrail(t, 300 + i * 17, mobile ? 0.55 : 1, pr, { from: toneOf(t.from), to: toneOf(t.to ?? t.from) });
+        trail.setPixelRatio(pr, innerHeight);
+        trail.setMotion(this.reduced ? 0 : 1);
+        this.trails.push(trail);
+        this.scene.add(trail.points);
+      });
+      await step("constellations", 1);
+    };
+    const toneOf = (id: string | null) => this.tones[Math.max(0, stopIndex(id as ArtifactId))].dominant;
+    await trails();
     for (const s of STOPS) {
       const a = factory[s.id](s.position);
       // each artifact turns its front to the middle of the ring, where
@@ -226,16 +295,8 @@ export class World {
       this.artifacts.push(a);
       this.scene.add(a.root);
       this.useStudio(a.root, studios[stopIndex(s.id)]);
+      await step("geometry", this.artifacts.length / 9);
     }
-
-    const toneOf = (id: string | null) => this.tones[Math.max(0, stopIndex(id as ArtifactId))].dominant;
-    TRAILS.forEach((t, i) => {
-      const trail = new StarTrail(t, 300 + i * 17, mobile ? 0.55 : 1, pr, { from: toneOf(t.from), to: toneOf(t.to ?? t.from) });
-      trail.setPixelRatio(pr, innerHeight);
-      trail.setMotion(this.reduced ? 0 : 1);
-      this.trails.push(trail);
-      this.scene.add(trail.points);
-    });
 
     // Projects opens into a collection of its own pieces
     const archive = this.artifacts.find((a) => a.id === PROJECTS.parent)!;
@@ -256,10 +317,14 @@ export class World {
     this.collection.reduced = this.reduced;
     this.collection.setLayout(this.isTall());
     this.artifacts.forEach((a) => a instanceof CuriositySystem && a.fit(this.isTall()));
+    await step("geometry", 7 / 9);
 
     this.companion = new Companion(pr, innerHeight);
     this.companion.reduced = this.reduced;
     this.companion.enabled = o.companion;
+    // the loading screen's bird is the companion until it hands over
+    // (adoptBird); without it, the companion arrives on its own
+    this.companion.held = !!o.awaitBird && o.companion && !this.reduced;
     this.scene.add(this.companion.bird.root, this.companion.dust.points);
     // the bird's own light tent (kit.ts: jewelStudio): only in its
     // reflections; the universe behind it stays black
@@ -294,10 +359,12 @@ export class World {
       regionTone: new Color(),
       regionAmount: 0,
     };
+    await step("geometry", 8 / 9);
 
     this.post = new PostFX(this.renderer, this.scene, this.director.camera, innerWidth, innerHeight, mobile ? 0 : 4);
     this.post.setSize(innerWidth, innerHeight, pr);
     this.applyQuality();
+    await step("geometry", 1);
 
     this.sm = new StateMachine((s) => o.store.set({ state: s }));
 
@@ -348,7 +415,7 @@ export class World {
     this.cleanup.push(() => removeEventListener("pointermove", onPointer));
     const vis = () => {
       if (document.hidden) cancelAnimationFrame(this.raf);
-      else this.loop();
+      else if (this.started) this.loop();
     };
     document.addEventListener("visibilitychange", vis);
     this.cleanup.push(() => document.removeEventListener("visibilitychange", vis));
@@ -360,23 +427,60 @@ export class World {
     this.director.setJourney(this.director.stopsAt(this.journey.target), true);
 
     // compile every material before the first frame, so nothing stalls
-    // the first time it comes into view
+    // the first time it comes into view: a group at a time, on the GPU's
+    // own threads where it has them (KHR_parallel_shader_compile)
+    const cam = this.director.camera;
+    const groups: Object3D[][] = [
+      ...this.artifacts.map((a) => [a.root]),
+      this.collection.specimens.map((s) => s.root),
+      [this.companion.bird.root, this.companion.dust.points],
+      [this.stars.points, this.backdrop.mesh, ...this.trails.map((t) => t.points), ...this.cosmos.objects, ...this.events.objects],
+    ];
     for (const s of this.collection.specimens) s.root.visible = true;
-    this.renderer.compile(this.scene, this.director.camera);
-    for (const s of this.collection.specimens) s.root.visible = false;
-    o.store.set({ mode: "running" });
-    this.loop();
-
-    // pictures uploaded ahead, after things have settled, so arriving at
-    // a stop never stalls. (Jolt is no longer fetched: the hero's shell
-    // no longer bursts in zero gravity; the seed divides on a spring of
-    // its own, Origin.ts, and 1 MB of physics is saved)
-    if (!this.reduced && !mobile) {
-      const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500));
-      idle(() => {
-        for (const a of this.artifacts) a.preload(this.renderer);
-      });
+    const birdShown = this.companion.bird.root.visible;
+    this.companion.bird.root.visible = true;
+    for (let i = 0; i < groups.length; i++) {
+      for (const obj of groups[i]) await this.renderer.compileAsync(obj, cam, this.scene);
+      await step("shaders", (i + 1) / (groups.length + 1));
     }
+    await this.renderer.compileAsync(this.scene, cam);
+    for (const s of this.collection.specimens) s.root.visible = false;
+    this.companion.bird.root.visible = birdShown;
+    await step("shaders", 1);
+    // the first frame: the opening on the screen, and the GPU really done
+    // with it (a fence, waited on without blocking), so "ready" is true
+    this.timer.update();
+    this.frame(0, 0);
+    progress("journey", 0.3);
+    await this.gpuDone();
+    if (!this.running || this.stop.aborted) throw new Error("disposed");
+    this.building = false;
+    progress("journey", 1);
+    o.store.set({ mode: "running" });
+    // behind the loading screen, the loop waits for the reveal (start), so
+    // the screen's last moments have the machine to themselves
+    if (!o.awaitBird) this.start();
+
+    this.preloadPictures = !this.reduced && !mobile;
+  }
+
+  // Pictures uploaded ahead, after things have settled, so arriving at a
+  // stop never stalls: once the universe is showing (start) and the
+  // loading screen's last moments are over, never during them. (Jolt is
+  // no longer fetched: the hero's shell no longer bursts in zero gravity;
+  // the seed divides on a spring of its own, Origin.ts, and 1 MB of
+  // physics is saved)
+  private preloadPictures = false;
+  private preloadSoon() {
+    if (!this.preloadPictures) return;
+    const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500));
+    setTimeout(
+      () =>
+        idle(() => {
+          if (this.running) for (const a of this.artifacts) a.preload(this.renderer);
+        }),
+      this.o.awaitBird ? 2500 : 0,
+    );
   }
 
   // Give everything under root this studio in its reflections
@@ -808,6 +912,36 @@ export class World {
 
   // ----------------------------------------------------------------- loop
 
+  // Resolves when the GPU has finished everything asked of it so far
+  // (WebGL2 fence sync, polled: the main thread stays free meanwhile)
+  private gpuDone() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!sync) return Promise.resolve();
+    gl.flush();
+    return new Promise<void>((resolve) => {
+      const poll = () => {
+        const s = gl.clientWaitSync(sync, 0, 0);
+        if (s === gl.TIMEOUT_EXPIRED && this.running) setTimeout(poll, 8);
+        else {
+          gl.deleteSync(sync);
+          resolve();
+        }
+      };
+      poll();
+    });
+  }
+
+  // Begin drawing (once built): at once, or when the loading screen lifts
+  private started = false;
+  start() {
+    if (this.started || this.building || !this.running) return;
+    this.started = true;
+    this.timer.reset();
+    this.loop();
+    this.preloadSoon();
+  }
+
   private loop = () => {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.loop);
@@ -1145,25 +1279,64 @@ export class World {
     this.events.fire(kind, this.lastT, { camera: this.director.camera, progress: this.director.progress });
   }
 
+  // ------------------------------------------------------------ awakening
+  // Where the companion lives at the opening: on the screen (CSS px, as
+  // the canvas lies on the page) and how far from the lens; and the
+  // camera's projection, so the loading screen's bird can arrive exactly
+  // in its place, at its size (awakening/scene.ts)
+  birdHome() {
+    const cam = this.director.camera;
+    cam.updateMatrixWorld();
+    const p = this.companion.homeAt(this.companionIn, this.lastT, new Vector3());
+    _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    const depth = _v.copy(p).sub(cam.position).dot(_f);
+    const ndc = _v.copy(p).project(cam);
+    const r = this.o.canvas.getBoundingClientRect();
+    const tan = Math.tan((cam.fov * Math.PI) / 360);
+    return {
+      home: { x: r.left + ((ndc.x + 1) / 2) * r.width, y: r.top + ((1 - ndc.y) / 2) * r.height, depth },
+      cam: { fx: r.width / 2 / (tan * cam.aspect), fy: r.height / 2 / tan, cx: r.left + r.width / 2, cy: r.top + r.height / 2 },
+    };
+  }
+
+  // The loading screen's bird has arrived: the companion takes over in
+  // the same place and pose (camera space, from scene.ts). Resolves once a
+  // frame with it has been drawn
+  adoptBird(s: { cam: [number, number, number]; quat: [number, number, number, number]; phase: number; pose: Partial<FlightPose> }) {
+    const cam = this.director.camera;
+    cam.updateMatrixWorld();
+    const pos = cam.localToWorld(new Vector3(...s.cam));
+    const quat = cam.quaternion.clone().multiply(new Quaternion(...s.quat).normalize());
+    this.companion.adopt(pos, quat, s.phase, s.pose, cam);
+    return new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  }
+
+  // No handover (the tab was hidden, or the picture failed): the
+  // companion arrives on its own, as it always has
+  releaseBird() {
+    this.companion.held = false;
+  }
+
   get qualityLevel() {
     return this.quality;
   }
 
+  // Also safe while it is still being built (what exists so far)
   dispose() {
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.cleanup.forEach((c) => c());
-    this.input.dispose();
-    this.collection.dispose();
-    this.companion.dispose();
+    this.input?.dispose();
+    this.collection?.dispose();
+    this.companion?.dispose();
     this.artifacts.forEach((a) => a.dispose());
     this.trails.forEach((t) => t.dispose());
-    this.stars.dispose();
-    this.cosmos.dispose();
-    this.events.dispose();
-    this.backdrop.dispose();
-    this.post.dispose();
-    this.renderer.dispose();
+    this.stars?.dispose();
+    this.cosmos?.dispose();
+    this.events?.dispose();
+    this.backdrop?.dispose();
+    this.post?.dispose();
+    this.renderer?.dispose();
     this.timer.dispose();
     document.documentElement.style.overflow = "";
   }

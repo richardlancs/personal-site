@@ -1,0 +1,27 @@
+const { chromium } = await import(process.env.PLAYWRIGHT || "playwright");
+const vp = (process.env.VP || "1440x900").split("x").map(Number);
+const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"] });
+const ctx = await b.newContext({ viewport: { width: vp[0], height: vp[1] }, ...(process.env.MOBILE ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
+const p = await ctx.newPage();
+p.on("pageerror", (e) => console.log("pageerror", e.message));
+await p.addInitScript(() => (window.__awakenHold = true));
+await p.goto("http://localhost:3100/?debug");
+await p.waitForFunction(() => window.__uv, null, { timeout: 90000, polling: 50 });
+await p.evaluate(() => {
+  const w = window.__uv;
+  const orig = w.adoptBird.bind(w);
+  w.adoptBird = (st) => { window.__state = st; return orig(st).then(() => { w.running = false; }); };
+});
+await p.waitForFunction(() => window.__awakenRelease && window.__uv.running === false, null, { timeout: 90000, polling: 100 });
+const out = process.env.OUT || "/tmp/aw/hand";
+await (await import("node:fs")).promises.mkdir(out, { recursive: true });
+await p.waitForTimeout(400);
+await p.screenshot({ path: `${out}/both.png` });
+await p.evaluate(() => (document.querySelector(".uv-awaken-canvas").style.visibility = "hidden"));
+await p.waitForTimeout(300);
+await p.screenshot({ path: `${out}/3d.png` });
+await p.evaluate(() => { document.querySelector(".uv-awaken-canvas").style.visibility = ""; document.querySelector(".uv-canvas").style.visibility = "hidden"; });
+await p.waitForTimeout(300);
+await p.screenshot({ path: `${out}/2d.png` });
+console.log(JSON.stringify(await p.evaluate(() => window.__state)));
+await b.close();
